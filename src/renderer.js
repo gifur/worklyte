@@ -149,21 +149,28 @@ async function listCameras () {
 }
 
 async function startCamera () {
+  stopCamera()
   const deviceId = cameraSelect.value
   const constraints = {
     audio: false,
     video: {
       deviceId: deviceId ? { exact: deviceId } : undefined,
-      width: 640,
-      height: 480
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 15, max: 20 }
     }
   }
-  const stream = await navigator.mediaDevices.getUserMedia(constraints)
-  video.srcObject = stream
-  await video.play()
-  if (toggleVideo.checked) video.style.display = 'block'
-  else video.style.display = 'none'
-  startDetectionLoop()
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(constraints)
+    video.srcObject = stream
+    await video.play()
+    if (toggleVideo.checked) video.style.display = 'block'
+    else video.style.display = 'none'
+    startDetectionLoop()
+  } catch (err) {
+    console.error('Failed to open camera', err)
+  }
 }
 
 function stopCamera () {
@@ -172,6 +179,7 @@ function stopCamera () {
     const tracks = stream.getTracks()
     tracks.forEach(t => t.stop())
   }
+  video.pause()
   video.srcObject = null
   stopDetectionLoop()
 }
