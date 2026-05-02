@@ -17,7 +17,7 @@ const DEFAULTS = {
   blinkTimeoutSec: 20,
   sitTimeoutMin: 30,
   drinkTimeoutMin: 10,
-  detectionIntervalMs: 300,
+  detectionIntervalMs: 100,
   earThreshold: 0.21,
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
@@ -25,7 +25,7 @@ const DEFAULTS = {
 }
 
 let settings = loadSettings()
-let detectionInterval = null
+let detectionActive = false
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
@@ -258,10 +258,15 @@ function startDetectionLoop () {
     console.warn('FaceMesh instance is not ready')
     return
   }
-  if (detectionInterval) clearInterval(detectionInterval)
+  detectionActive = true
 
-  detectionInterval = setInterval(async () => {
-    if (video.readyState < 2) return
+  const detectionCallback = async () => {
+    if (!detectionActive) return
+    if (video.readyState < 2) {
+      requestAnimationFrame(detectionCallback)
+      return
+    }
+
     ctx.clearRect(0, 0, overlay.width, overlay.height)
 
     try {
@@ -288,14 +293,17 @@ function startDetectionLoop () {
       detectSittingByPose(pose)
       detectFocusByPose(pose)
     }
-  }, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
+
+    setTimeout(() => {
+      requestAnimationFrame(detectionCallback)
+    }, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
+  }
+
+  requestAnimationFrame(detectionCallback)
 }
 
 function stopDetectionLoop () {
-  if (detectionInterval) {
-    clearInterval(detectionInterval)
-    detectionInterval = null
-  }
+  detectionActive = false
 }
 
 function updatePresence (present) {
