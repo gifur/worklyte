@@ -1,4 +1,4 @@
-import i18next from 'i18next'
+// import i18next from 'i18next'
 
 const resources = {
   'zh-CN': {
@@ -20,7 +20,7 @@ const resources = {
 }
 
 export default async function initI18n (lng = 'zh-CN') {
-  await i18next.init({
+  await window.i18next.init({
     lng,
     resources,
     fallbackLng: 'zh-CN',
@@ -28,5 +28,5 @@ export default async function initI18n (lng = 'zh-CN') {
       escapeValue: false
     }
   })
-  return i18next
+  return window.i18next
 }

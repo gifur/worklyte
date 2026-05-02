@@ -1,6 +1,5 @@
 import { showOptionsModal } from './ui/optionsModal.js'
 import initI18n from './i18n.js'
-import * as faceapi from './../assets/face-api.min.js'
 
 const video = document.getElementById('video')
 const overlay = document.getElementById('overlay')
@@ -66,22 +65,22 @@ function saveSettings () {
 }
 
 async function loadModels () {
-  const MODEL_URL = './models'
+  const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights'
   await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL)
   await faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL)
   modelsLoaded = true
 }
 
 async function loadPoseModel () {
-  const tfModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js')
-  const poseModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@0.0.7/dist/pose-detection.esm.js')
+  // const tfModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
+  // const poseModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.esm.js')
 
-  const tf = tfModule
+  // const tf = tfModule
   await tf.setBackend('webgl')
   await tf.ready()
 
-  const posedetection = poseModule
-  const detectorConfig = { modelType: posedetection.movenet.modelType.SINGLEPOSE_LIGHTNING }
+  const posedetection = window.poseDetection
+  const detectorConfig = { modelType: 'SinglePose.Lightning' }
   poseDetector = await posedetection.createDetector(posedetection.SupportedModels.MoveNet, detectorConfig)
 }
 
