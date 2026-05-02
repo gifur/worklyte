@@ -28,6 +28,7 @@ let settings = loadSettings()
 let detectionInterval = null
 let modelsLoaded = false
 let poseDetector = null
+let faceMesh = null
 
 async function setup () {
 
@@ -65,9 +66,20 @@ function saveSettings () {
 }
 
 async function loadModels () {
-  const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights'
-  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL)
-  await faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL)
+  faceMesh = new FaceMesh({
+    locateFile: (file) => {
+      return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    }
+  })
+
+  faceMesh.setOptions({
+    maxNumFaces: 1,
+    refineLandmarks: true,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  })
+
+  await faceMesh.initialize()
   modelsLoaded = true
 }
 
@@ -144,19 +156,87 @@ let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 
+function onFaceResults(results) {
+  if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+    updatePresence(false)
+    const now = Date.now()
+    if (now - lastFaceSeenTime > 1000) {
+      localStorage.setItem('worklyte.lastAbsent', JSON.stringify({ at: now }))
+    }
+    return
+  }
+
+  // 有人
+  updatePresence(true)
+  lastFaceSeenTime = Date.now()
+
+  const landmarks = results.multiFaceLandmarks[0]
+
+  // Draw face mesh
+  ctx.strokeStyle = 'rgba(0,255,0,0.8)'
+  ctx.lineWidth = 1
+  for (let i = 0; i < landmarks.length; i++) {
+    const x = landmarks[i].x * overlay.width
+    const y = landmarks[i].y * overlay.height
+    ctx.beginPath()
+    ctx.arc(x, y, 1, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  // Get eye landmarks
+  const leftEye = [
+    landmarks[33], // left eye outer corner
+    landmarks[160], // left eye top
+    landmarks[158], // left eye bottom
+    landmarks[133], // left eye inner corner
+    landmarks[153], // left eye left
+    landmarks[144]  // left eye right
+  ]
+
+  const rightEye = [
+    landmarks[362], // right eye inner corner
+    landmarks[385], // right eye top
+    landmarks[387], // right eye bottom
+    landmarks[263], // right eye outer corner
+    landmarks[373], // right eye left
+    landmarks[380]  // right eye right
+  ]
+
+  // 眨眼检测
+  const ear = computeEAR(leftEye, rightEye)
+  const earThresh = settings.earThreshold || DEFAULTS.earThreshold
+  if (ear < earThresh) {
+    blinkFrameCount += 1
+  } else {
+    if (blinkFrameCount >= (settings.earConsecutiveFrames || DEFAULTS.earConsecutiveFrames)) {
+      lastBlinkTime = Date.now()
+    }
+    blinkFrameCount = 0
+  }
+  updateBlinkStatus()
+
+  // 基于脸框判断是否坐着（占位）
+  const faceBox = getFaceBoundingBox(landmarks)
+  const isSitting = faceBox.height > overlay.height * 0.25
+  updateSitting(isSitting)
+}
+
 function startDetectionLoop () {
   if (!modelsLoaded) {
     console.warn('models not loaded yet')
     return
   }
   if (detectionInterval) clearInterval(detectionInterval)
+
+  // Set up MediaPipe results callback
+  faceMesh.onResults(onFaceResults)
+
   detectionInterval = setInterval(async () => {
     if (video.readyState < 2) return
     ctx.clearRect(0, 0, overlay.width, overlay.height)
 
-    // face detection + landmarks
-    const fdOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })
-    const faceResult = await faceapi.detectSingleFace(video, fdOptions).withFaceLandmarks(true)
+    // Send video frame to MediaPipe
+    await faceMesh.send({ image: video })
 
     // pose detection (MoveNet)
     let poses = []
@@ -166,49 +246,6 @@ function startDetectionLoop () {
       } catch (err) {
         console.warn('pose detect error', err)
       }
-    }
-
-    if (!faceResult && (!poses || poses.length === 0)) {
-      updatePresence(false)
-      const now = Date.now()
-      if (now - lastFaceSeenTime > 1000) {
-        localStorage.setItem('worklyte.lastAbsent', JSON.stringify({ at: now }))
-      }
-      return
-    }
-
-    // 有人
-    updatePresence(true)
-    lastFaceSeenTime = Date.now()
-
-    if (faceResult) {
-      const dims = { width: overlay.width, height: overlay.height }
-      const resized = faceapi.resizeResults(faceResult, dims)
-      const box = resized.detection.box
-      ctx.strokeStyle = 'rgba(0,255,0,0.8)'
-      ctx.lineWidth = 2
-      ctx.strokeRect(box.x, box.y, box.width, box.height)
-
-      const landmarks = resized.landmarks
-      const leftEye = landmarks.getLeftEye()
-      const rightEye = landmarks.getRightEye()
-
-      // 眨眼检测
-      const ear = computeEAR(leftEye, rightEye)
-      const earThresh = settings.earThreshold || DEFAULTS.earThreshold
-      if (ear < earThresh) {
-        blinkFrameCount += 1
-      } else {
-        if (blinkFrameCount >= (settings.earConsecutiveFrames || DEFAULTS.earConsecutiveFrames)) {
-          lastBlinkTime = Date.now()
-        }
-        blinkFrameCount = 0
-      }
-      updateBlinkStatus()
-
-      // 基于脸框判断是否坐着（占位）
-      const isSitting = box.height > overlay.height * 0.25
-      updateSitting(isSitting)
     }
 
     // Pose-based drinking & improved sitting/standing detection
@@ -352,15 +389,34 @@ function detectFocusByPose (pose) {
   updateFocus(isFacing)
 }
 
-function averagePoint (pts) {
-  const sum = pts.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 })
-  return { x: sum.x / pts.length, y: sum.y / pts.length }
+function getFaceBoundingBox(landmarks) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  landmarks.forEach(point => {
+    const x = point.x * overlay.width
+    const y = point.y * overlay.height
+    minX = Math.min(minX, x)
+    minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x)
+    maxY = Math.max(maxY, y)
+  })
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX,
+    height: maxY - minY
+  }
 }
 
 function eyeAspectRatio (eye) {
-  const a = distance(eye[1], eye[5])
-  const b = distance(eye[2], eye[4])
-  const c = distance(eye[0], eye[3])
+  // Convert normalized coordinates to pixel coordinates
+  const points = eye.map(p => ({
+    x: p.x * overlay.width,
+    y: p.y * overlay.height
+  }))
+
+  const a = distance(points[1], points[5]) // vertical distance 1-5
+  const b = distance(points[2], points[4]) // vertical distance 2-4
+  const c = distance(points[0], points[3]) // horizontal distance 0-3
   return (a + b) / (2.0 * c)
 }
 
