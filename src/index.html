@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: blob:;
+        connect-src 'self';
+        font-src 'self';
+    ">
+  <title>Worklyte</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 data-i18n="app.title">Worklyte</h1>
+    </header>
+
+    <section class="controls">
+      <label for="cameraSelect">摄像头</label>
+      <select id="cameraSelect"></select>
+      <button id="btnStart">开启摄像头</button>
+      <button id="btnStop">关闭摄像头</button>
+      <label><input type="checkbox" id="toggleVideo"> 显示画面</label>
+    </section>
+
+    <section class="status">
+      <div id="statusPresence">状态：初始化</div>
+      <div id="statusBlink">眨眼：-</div>
+      <div id="statusSit">久坐：-</div>
+      <div id="statusFocus">注视：-</div>
+    </section>
+
+    <video id="video" autoplay playsinline style="display:none"></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <!-- 全局选项 Modal -->
+  <div id="optionsModal" class="modal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">请选择</h3>
+      <div id="modalOptions"></div>
+      <div class="modal-actions">
+        <button id="modalCancel">取消</button>
+        <button id="modalOk">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./renderer.js"></script>
+  <script src="assets/face-api.min.js"></script>
+</body>
+</html>
