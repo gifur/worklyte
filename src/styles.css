@@ -39,7 +39,7 @@ body {
   box-shadow: 0 10px 35px rgba(15,23,42,0.06);
 }
 .control-group {
-  display: flex;
+  display: inline;
   flex-direction: column;
   gap: 4px;
 }
