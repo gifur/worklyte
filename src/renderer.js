@@ -66,7 +66,11 @@ function saveSettings () {
 }
 
 async function loadModels () {
-  faceMesh = new FaceMesh({
+  if (!window.FaceMesh) {
+    throw new Error('FaceMesh is not available on window. Ensure MediaPipe FaceMesh script is loaded before renderer.js.')
+  }
+
+  faceMesh = new window.FaceMesh({
     locateFile: (file) => {
       return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
     }
@@ -78,6 +82,8 @@ async function loadModels () {
     minDetectionConfidence: 0.5,
     minTrackingConfidence: 0.5
   })
+
+  faceMesh.onResults(onFaceResults)
 
   await faceMesh.initialize()
   modelsLoaded = true
@@ -151,6 +157,12 @@ function attachEvents () {
 let lastBlinkTime = Date.now()
 let lastFaceSeenTime = Date.now()
 let blinkFrameCount = 0
+let eyeClosedFrameCount = 0
+let eyeOpenFrameCount = 0
+let isEyesClosed = false
+let blinkStartTime = 0
+let baselineOpenEAR = 0.28
+let baselineClosedEAR = 0.12
 let sittingStart = null
 let focusStart = null
 let totalFocusMsToday = 0
@@ -170,6 +182,7 @@ function onFaceResults(results) {
   updatePresence(true)
   lastFaceSeenTime = Date.now()
 
+  console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
   const landmarks = results.multiFaceLandmarks[0]
 
   // Draw face mesh
@@ -204,15 +217,30 @@ function onFaceResults(results) {
 
   // 眨眼检测
   const ear = computeEAR(leftEye, rightEye)
-  const earThresh = settings.earThreshold || DEFAULTS.earThreshold
-  if (ear < earThresh) {
-    blinkFrameCount += 1
-  } else {
-    if (blinkFrameCount >= (settings.earConsecutiveFrames || DEFAULTS.earConsecutiveFrames)) {
-      lastBlinkTime = Date.now()
+  updateEyeBaseline(ear)
+  const earThresh = getDynamicEarThreshold()
+  const reopenThresh = earThresh + 0.05
+  const closed = isEyesClosed ? ear < reopenThresh : ear < earThresh
+
+  if (closed) {
+    eyeClosedFrameCount += 1
+    eyeOpenFrameCount = 0
+    if (!isEyesClosed) {
+      isEyesClosed = true
+      blinkStartTime = Date.now()
     }
-    blinkFrameCount = 0
+  } else {
+    eyeOpenFrameCount += 1
+    if (isEyesClosed && eyeOpenFrameCount >= 2) {
+      const duration = Date.now() - blinkStartTime
+      isEyesClosed = false
+      eyeClosedFrameCount = 0
+      if (duration >= 40 && duration < 1400) {
+        lastBlinkTime = Date.now()
+      }
+    }
   }
+
   updateBlinkStatus()
 
   // 基于脸框判断是否坐着（占位）
@@ -226,17 +254,21 @@ function startDetectionLoop () {
     console.warn('models not loaded yet')
     return
   }
+  if (!faceMesh) {
+    console.warn('FaceMesh instance is not ready')
+    return
+  }
   if (detectionInterval) clearInterval(detectionInterval)
-
-  // Set up MediaPipe results callback
-  faceMesh.onResults(onFaceResults)
 
   detectionInterval = setInterval(async () => {
     if (video.readyState < 2) return
     ctx.clearRect(0, 0, overlay.width, overlay.height)
 
-    // Send video frame to MediaPipe
-    await faceMesh.send({ image: video })
+    try {
+      await faceMesh.send({ image: video })
+    } catch (err) {
+      console.warn('faceMesh.send error', err)
+    }
 
     // pose detection (MoveNet)
     let poses = []
@@ -414,9 +446,9 @@ function eyeAspectRatio (eye) {
     y: p.y * overlay.height
   }))
 
-  const a = distance(points[1], points[5]) // vertical distance 1-5
-  const b = distance(points[2], points[4]) // vertical distance 2-4
-  const c = distance(points[0], points[3]) // horizontal distance 0-3
+  const a = distance(points[1], points[5])
+  const b = distance(points[2], points[4])
+  const c = distance(points[0], points[3])
   return (a + b) / (2.0 * c)
 }
 
@@ -424,6 +456,24 @@ function computeEAR (leftEye, rightEye) {
   const leftEAR = eyeAspectRatio(leftEye)
   const rightEAR = eyeAspectRatio(rightEye)
   return (leftEAR + rightEAR) / 2.0
+}
+
+function updateEyeBaseline (ear) {
+  if (ear > baselineOpenEAR) {
+    baselineOpenEAR = baselineOpenEAR * 0.92 + ear * 0.08
+  }
+  if (ear < baselineClosedEAR) {
+    baselineClosedEAR = baselineClosedEAR * 0.92 + ear * 0.08
+  }
+}
+
+function getDynamicEarThreshold () {
+  const base = settings.earThreshold || DEFAULTS.earThreshold
+  const openEar = Math.max(baselineOpenEAR, 0.28)
+  const closedEar = Math.min(baselineClosedEAR, 0.10)
+  const dynamic = closedEar + (openEar - closedEar) * 0.50
+  const threshold = Math.max(0.16, Math.min(0.28, dynamic))
+  return Math.min(base, threshold)
 }
 
 function distance (p1, p2) {
