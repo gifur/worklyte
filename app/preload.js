@@ -15,6 +15,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getUserMedia: async (constraints) => {
     return navigator.mediaDevices.getUserMedia(constraints)
   },
+  getSettings: async () => {
+    return ipcRenderer.invoke('get-settings')
+  },
+  setSettings: async (settings) => {
+    return ipcRenderer.invoke('set-settings', settings)
+  },
+  resetSettings: async () => {
+    return ipcRenderer.invoke('reset-settings')
+  },
   showNotification: async (title, body) => {
     return ipcRenderer.invoke('show-notification', { title, body })
   }

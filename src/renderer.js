@@ -1,4 +1,3 @@
-import { showOptionsModal } from './ui/optionsModal.js'
 import initI18n from './i18n.js'
 
 const video = document.getElementById('video')
@@ -7,7 +6,11 @@ const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
 const btnStop = document.getElementById('btnStop')
+const btnSettings = document.getElementById('btnSettings')
 const toggleVideo = document.getElementById('toggleVideo')
+const settingsModal = document.getElementById('settingsModal')
+const settingsForm = document.getElementById('settingsForm')
+const btnModalCancel = document.getElementById('modalCancel')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusSit = document.getElementById('statusSit')
@@ -20,38 +23,89 @@ const DEFAULTS = {
   detectionIntervalMs: 100,
   earThreshold: 0.21,
   earConsecutiveFrames: 2,
-  drinkDistanceThresholdPx: 60,
-  poseModel: 'MoveNet'
+  drinkDistanceThresholdPx: 60
 }
 
-let settings = loadSettings()
+let settings = {}
 let detectionActive = false
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
 
 async function setup () {
-
+  settings = await loadSettings()
   await initI18n('zh-CN')
   await loadModels()
   await loadPoseModel()
   await listCameras()
   attachEvents()
   resizeCanvas(640, 480)
+  populateSettingsForm()
 }
 
-function loadSettings () {
+async function loadSettings () {
+  let merged = { ...DEFAULTS }
   try {
-    const raw = localStorage.getItem('worklyte.settings')
-    if (!raw) return { ...DEFAULTS }
-    return { ...DEFAULTS, ...JSON.parse(raw) }
+    if (window.electronAPI && window.electronAPI.getSettings) {
+      const stored = await window.electronAPI.getSettings()
+      if (stored && Object.keys(stored).length > 0) {
+        merged = { ...DEFAULTS, ...stored }
+      } else {
+        const raw = localStorage.getItem('worklyte.settings')
+        if (raw) {
+          merged = { ...DEFAULTS, ...JSON.parse(raw) }
+          await window.electronAPI.setSettings(merged)
+        }
+      }
+    } else {
+      const raw = localStorage.getItem('worklyte.settings')
+      if (raw) merged = { ...DEFAULTS, ...JSON.parse(raw) }
+    }
   } catch (err) {
-    return { ...DEFAULTS }
+    const raw = localStorage.getItem('worklyte.settings')
+    if (raw) merged = { ...DEFAULTS, ...JSON.parse(raw) }
   }
+  return merged
 }
 
-function saveSettings () {
+async function saveSettings () {
+  try {
+    if (window.electronAPI && window.electronAPI.setSettings) {
+      await window.electronAPI.setSettings(settings)
+    }
+  } catch (err) {
+    console.warn('settings save failed, fallback to localStorage', err)
+  }
   localStorage.setItem('worklyte.settings', JSON.stringify(settings))
+}
+
+function populateSettingsForm () {
+  if (!settingsForm) return
+  const fields = ['blinkTimeoutSec', 'sitTimeoutMin', 'drinkTimeoutMin', 'detectionIntervalMs', 'earThreshold', 'drinkDistanceThresholdPx']
+  fields.forEach(name => {
+    const input = settingsForm.elements[name]
+    if (input) input.value = settings[name]
+  })
+}
+
+function applySettingsFromForm () {
+  if (!settingsForm) return
+  settings.blinkTimeoutSec = Number(settingsForm.elements['blinkTimeoutSec'].value)
+  settings.sitTimeoutMin = Number(settingsForm.elements['sitTimeoutMin'].value)
+  settings.drinkTimeoutMin = Number(settingsForm.elements['drinkTimeoutMin'].value)
+  settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
+  settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
+  settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
+}
+
+function openSettingsModal () {
+  if (!settingsModal) return
+  settingsModal.setAttribute('aria-hidden', 'false')
+}
+
+function closeSettingsModal () {
+  if (!settingsModal) return
+  settingsModal.setAttribute('aria-hidden', 'true')
 }
 
 async function loadModels () {
@@ -134,6 +188,22 @@ function attachEvents () {
 
   btnStop.addEventListener('click', () => {
     stopCamera()
+  })
+
+  btnSettings.addEventListener('click', () => {
+    populateSettingsForm()
+    openSettingsModal()
+  })
+
+  btnModalCancel.addEventListener('click', () => {
+    closeSettingsModal()
+  })
+
+  settingsForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    applySettingsFromForm()
+    await saveSettings()
+    closeSettingsModal()
   })
 
   toggleVideo.addEventListener('change', () => {

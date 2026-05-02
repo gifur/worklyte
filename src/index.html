@@ -17,38 +17,78 @@
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1 data-i18n="app.title">Worklyte</h1>
-    </header>
+    <div class="top-bar">
+      <header>
+        <div>
+          <h1 data-i18n="app.title">Worklyte</h1>
+          <p class="subtitle">参考 Stretchly 风格的健康提醒与摄像头行为分析</p>
+        </div>
+        <button id="btnSettings" class="secondary">设置</button>
+      </header>
+    </div>
 
     <section class="controls">
-      <label for="cameraSelect">摄像头</label>
-      <select id="cameraSelect"></select>
-      <button id="btnStart">开启摄像头</button>
-      <button id="btnStop">关闭摄像头</button>
-      <label><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
+      <div class="control-group">
+        <label for="cameraSelect">摄像头</label>
+        <select id="cameraSelect"></select>
+      </div>
+      <button id="btnStart" class="primary">开启摄像头</button>
+      <button id="btnStop" class="secondary">关闭摄像头</button>
+      <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
     </section>
 
-    <section class="status">
-      <div id="statusPresence">状态：初始化</div>
-      <div id="statusBlink">眨眼：-</div>
-      <div id="statusSit">久坐：-</div>
-      <div id="statusFocus">注视：-</div>
+    <section class="cards">
+      <article class="card">
+        <h2>存在检测</h2>
+        <div id="statusPresence">初始化中...</div>
+      </article>
+      <article class="card">
+        <h2>眨眼提醒</h2>
+        <div id="statusBlink">-</div>
+      </article>
+      <article class="card">
+        <h2>久坐提示</h2>
+        <div id="statusSit">-</div>
+      </article>
+      <article class="card">
+        <h2>注视状态</h2>
+        <div id="statusFocus">-</div>
+      </article>
     </section>
 
-    <video id="video" autoplay playsinline style="display:none"></video>
-    <canvas id="overlay"></canvas>
+    <div class="video-pane">
+      <video id="video" autoplay playsinline></video>
+      <canvas id="overlay" class="overlay"></canvas>
+    </div>
   </div>
 
-  <!-- 全局选项 Modal -->
-  <div id="optionsModal" class="modal" aria-hidden="true">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <h3 id="modalTitle">请选择</h3>
-      <div id="modalOptions"></div>
-      <div class="modal-actions">
-        <button id="modalCancel">取消</button>
-        <button id="modalOk">确认</button>
-      </div>
+  <div id="settingsModal" class="modal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <h3 id="settingsTitle">应用设置</h3>
+      <form id="settingsForm">
+        <label>眨眼提醒间隔（秒）
+          <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
+        </label>
+        <label>久坐提醒（分钟）
+          <input type="number" name="sitTimeoutMin" min="5" max="120" step="1" />
+        </label>
+        <label>喝水提醒（分钟）
+          <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
+        </label>
+        <label>检测间隔（毫秒）
+          <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
+        </label>
+        <label>EAR 阈值
+          <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
+        </label>
+        <label>喝水检测距离（像素）
+          <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="modalCancel">取消</button>
+          <button type="submit" id="modalSave" class="primary">保存</button>
+        </div>
+      </form>
     </div>
   </div>
 
