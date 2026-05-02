@@ -105,7 +105,7 @@ async function startCamera () {
       height: 480
     }
   }
-  const stream = await window.electronAPI.getUserMedia(constraints)
+  const stream = await navigator.mediaDevices.getUserMedia(constraints)
   video.srcObject = stream
   await video.play()
   if (toggleVideo.checked) video.style.display = 'block'
