@@ -14,7 +14,7 @@ const statusSit = document.getElementById('statusSit')
 const statusFocus = document.getElementById('statusFocus')
 
 const DEFAULTS = {
-  blinkTimeoutSec: 5,
+  blinkTimeoutSec: 20,
   sitTimeoutMin: 30,
   drinkTimeoutMin: 10,
   detectionIntervalMs: 300,
@@ -72,16 +72,8 @@ async function loadModels () {
 }
 
 async function loadPoseModel () {
-  // const tfModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
-  // const poseModule = await import('https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.esm.js')
-
-  // const tf = tfModule
-  await tf.setBackend('webgl')
-  await tf.ready()
-
-  const posedetection = window.poseDetection
-  const detectorConfig = { modelType: 'SinglePose.Lightning' }
-  poseDetector = await posedetection.createDetector(posedetection.SupportedModels.MoveNet, detectorConfig)
+  // Temporarily disable pose detection to avoid TensorFlow conflicts
+  poseDetector = null
 }
 
 async function listCameras () {
@@ -153,7 +145,7 @@ let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 
 function startDetectionLoop () {
-  if (!modelsLoaded || !poseDetector) {
+  if (!modelsLoaded) {
     console.warn('models not loaded yet')
     return
   }
@@ -168,10 +160,12 @@ function startDetectionLoop () {
 
     // pose detection (MoveNet)
     let poses = []
-    try {
-      poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
-    } catch (err) {
-      console.warn('pose detect error', err)
+    if (poseDetector) {
+      try {
+        poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+      } catch (err) {
+        console.warn('pose detect error', err)
+      }
     }
 
     if (!faceResult && (!poses || poses.length === 0)) {
