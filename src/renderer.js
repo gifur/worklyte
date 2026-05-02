@@ -14,7 +14,7 @@ const statusSit = document.getElementById('statusSit')
 const statusFocus = document.getElementById('statusFocus')
 
 const DEFAULTS = {
-  blinkTimeoutSec: 20,
+  blinkTimeoutSec: 15,
   sitTimeoutMin: 30,
   drinkTimeoutMin: 10,
   detectionIntervalMs: 100,
@@ -38,17 +38,6 @@ async function setup () {
   await listCameras()
   attachEvents()
   resizeCanvas(640, 480)
-
-  const choice = await showOptionsModal('首次使用，是否允许本地统计（仅本地存储）？', [
-    { label: '允许', value: 'allow' },
-    { label: '拒绝', value: 'deny' }
-  ])
-  // 根据选择处理
-  if (choice === 'allow') {
-    console.log('用户允许本地统计')
-  } else {
-    console.log('用户拒绝本地统计')
-  }
 }
 
 function loadSettings () {
