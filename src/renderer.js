@@ -143,7 +143,6 @@ function setMode(mode, reason = '') {
     setStatusText(statusBlink, '勿扰模式已暂停')
     setStatusText(statusSit, '勿扰模式已暂停')
     setStatusText(statusFocus, '勿扰模式已暂停')
-    notifyReminder('Worklyte', '已进入勿扰模式')
   } else {
     stopDetectionLoop() // Ensure clean state
     resetBlinkTimer()
@@ -151,7 +150,6 @@ function setMode(mode, reason = '') {
     setStatusText(statusSit, '正在检测...')
     setStatusText(statusFocus, '正在检测...')
     startDetectionLoop()
-    notifyReminder('Worklyte', '已进入检测模式')
   }
   sendFloatingData()
 }
