@@ -20,12 +20,23 @@
     <div id="statusMessage" class="status-message" aria-hidden="true"></div>
     <div class="top-bar">
       <header>
-        <div>
-          <h1 data-i18n="app.title">Worklyte</h1>
-          <p class="subtitle">轻工作，慢健康</p>
+        <div class="brand">
+          <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="app-logo" />
+          <div>
+            <h1 data-i18n="app.title">Worklyte</h1>
+            <p class="subtitle">轻工作，慢健康</p>
+          </div>
         </div>
         <button id="btnSettings" class="secondary">设置</button>
       </header>
+    </div>
+    <div id="appNotification" class="app-notification" aria-live="polite" aria-atomic="true">
+      <div class="app-notification-content">
+        <div class="app-notification-header">
+          <span id="notifTitle">提醒</span>
+        </div>
+        <div id="notifBody" class="app-notification-body"></div>
+      </div>
     </div>
 
     <section class="controls">

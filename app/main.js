@@ -23,9 +23,12 @@ let appIsQuiting = false
 
 function createWindow() {
     mainWindow = new BrowserWindow({
-        width: 1000,
-        height: 700,
+        width: 1120,
+        height: 780,
+        minWidth: 980,
+        minHeight: 720,
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -35,7 +38,7 @@ function createWindow() {
     });
 
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
-    mainWindow.webContents.openDevTools()
+    mainWindow.setMenuBarVisibility(false)
 
     mainWindow.on('close', (event) => {
         if (!appIsQuiting) {
@@ -76,6 +79,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+    Menu.setApplicationMenu(null)
     createWindow();
     createTray();
 

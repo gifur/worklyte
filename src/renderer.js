@@ -18,6 +18,9 @@ const statusFocus = document.getElementById('statusFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
+const appNotification = document.getElementById('appNotification')
+const notifTitle = document.getElementById('notifTitle')
+const notifBody = document.getElementById('notifBody')
 
 function showStatusMessage(message) {
   statusMessage.textContent = message
@@ -26,6 +29,28 @@ function showStatusMessage(message) {
 
 function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
+}
+
+let notificationTimeout = null
+function showAppNotification(title, message, duration = 4500) {
+  if (!appNotification || !notifTitle || !notifBody) return
+  notifTitle.textContent = title
+  notifBody.textContent = message
+  appNotification.classList.add('show')
+  if (notificationTimeout) {
+    clearTimeout(notificationTimeout)
+  }
+  notificationTimeout = setTimeout(() => {
+    appNotification.classList.remove('show')
+    notificationTimeout = null
+  }, duration)
+}
+
+function notifyReminder(title, message) {
+  showAppNotification(title, message)
+  if (window.electronAPI?.showNotification) {
+    window.electronAPI.showNotification(title, message)
+  }
 }
 
 const DEFAULTS = {
@@ -171,7 +196,7 @@ async function autoStartCamera () {
 
   try {
     if (cams.length === 0) {
-      window.electronAPI?.showNotification?.('Worklyte', '未识别到摄像头，请接入摄像头')
+      notifyReminder('Worklyte', '未识别到摄像头，请接入摄像头')
       return false
     }
 
@@ -186,7 +211,7 @@ async function autoStartCamera () {
       }
     }
 
-    window.electronAPI?.showNotification?.('Worklyte', '所有摄像头打开失败，请检测设备')
+    notifyReminder('Worklyte', '所有摄像头打开失败，请检测设备')
     return false
   } finally {
     hideStatusMessage()
@@ -409,7 +434,7 @@ function startDetectionLoop () {
   const detectionCallback = async () => {
     if (!detectionActive) return
     if (video.readyState < 2) {
-      requestAnimationFrame(detectionCallback)
+      setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
       return
     }
 
@@ -440,12 +465,10 @@ function startDetectionLoop () {
       detectFocusByPose(pose)
     }
 
-    setTimeout(() => {
-      requestAnimationFrame(detectionCallback)
-    }, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
+    setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
   }
 
-  requestAnimationFrame(detectionCallback)
+  setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
 }
 
 function stopDetectionLoop () {
@@ -468,7 +491,7 @@ function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   statusBlink.textContent = `眨眼：${sinceBlink.toFixed(1)}s 已上次`
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
-    window.electronAPI.showNotification('Worklyte', '请记得眨眼')
+    notifyReminder('Worklyte', '请记得眨眼')
     lastBlinkTime = Date.now()
   }
 }
@@ -479,7 +502,7 @@ function updateSitting (isSitting) {
     const elapsedMin = (Date.now() - sittingStart) / 1000 / 60
     statusSit.textContent = `久坐：${elapsedMin.toFixed(1)} 分钟`
     if (elapsedMin > (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin)) {
-      window.electronAPI.showNotification('Worklyte', '久坐已超时，请活动一下')
+      notifyReminder('Worklyte', '久坐已超时，请活动一下')
       sittingStart = Date.now()
     }
   } else {
@@ -536,7 +559,7 @@ function detectDrinking (pose) {
   // 检查未喝水时间
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
-    window.electronAPI.showNotification('Worklyte', '请记得喝水')
+    notifyReminder('Worklyte', '请记得喝水')
     lastDrinkTime = Date.now()
   }
 }
@@ -671,9 +694,7 @@ async function setup () {
   if (window.electronAPI?.minimizeToTray) {
     await window.electronAPI.minimizeToTray()
   }
-  if (window.electronAPI?.showNotification) {
-    await window.electronAPI.showNotification('Worklyte', '程序已启动')
-  }
+  notifyReminder('Worklyte', '程序已启动')
 }
 
 function updateWorkTime() {
