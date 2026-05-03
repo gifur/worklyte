@@ -86,6 +86,12 @@ function updateModeUI() {
   toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
 }
 
+function setStatusText(element, text) {
+  if (element) {
+    element.textContent = text
+  }
+}
+
 function checkDelayEnd() {
   if (!delayEndTime) return
   if (Date.now() >= delayEndTime) {
@@ -113,16 +119,16 @@ function setMode(mode, reason = '') {
   if (mode === 'dnd') {
     stopDetectionLoop()
     resetBlinkTimer()
-    statusBlink.textContent = '勿扰模式已暂停'
-    statusSit.textContent = '勿扰模式已暂停'
-    statusFocus.textContent = '勿扰模式已暂停'
+    setStatusText(statusBlink, '勿扰模式已暂停')
+    setStatusText(statusSit, '勿扰模式已暂停')
+    setStatusText(statusFocus, '勿扰模式已暂停')
     notifyReminder('Worklyte', '已进入勿扰模式')
   } else {
     stopDetectionLoop() // Ensure clean state
     resetBlinkTimer()
-    statusBlink.textContent = '正在检测...'
-    statusSit.textContent = '正在检测...'
-    statusFocus.textContent = '正在检测...'
+    setStatusText(statusBlink, '正在检测...')
+    setStatusText(statusSit, '正在检测...')
+    setStatusText(statusFocus, '正在检测...')
     startDetectionLoop()
     notifyReminder('Worklyte', '已进入检测模式')
   }
@@ -159,6 +165,7 @@ let currentMode = 'detect'
 let delayEndTime = null
 let delayTimer = null
 let detectionActive = false
+let detectionTimerId = null
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
@@ -549,52 +556,76 @@ function startDetectionLoop () {
     console.info('detection loop already active, skipping start')
     return
   }
+  if (detectionTimerId) {
+    clearTimeout(detectionTimerId)
+    detectionTimerId = null
+  }
   detectionActive = true
   console.info('startDetectionLoop triggered')
 
   const detectionCallback = async () => {
     if (!detectionActive) return
-    console.debug('detection loop tick')
-    if (video.readyState < 2) {
-      setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
-      return
-    }
-
-    ctx.clearRect(0, 0, overlay.width, overlay.height)
+    console.debug('detection loop tick', { videoReadyState: video.readyState, paused: video.paused, mode: currentMode })
 
     try {
-      await faceMesh.send({ image: video })
-    } catch (err) {
-      console.warn('faceMesh.send error', err)
-    }
+      if (video.paused && currentMode === 'detect') {
+        try {
+          await video.play()
+          console.info('video playback resumed during detection')
+        } catch (err) {
+          console.warn('video.play failed during detection', err)
+        }
+      }
 
-    // pose detection (MoveNet)
-    let poses = []
-    if (poseDetector) {
+      if (video.readyState < 2) {
+        console.debug('video not ready, retrying detection tick')
+        return
+      }
+
+      ctx.clearRect(0, 0, overlay.width, overlay.height)
+
       try {
-        poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+        await faceMesh.send({ image: video })
       } catch (err) {
-        console.warn('pose detect error', err)
+        console.warn('faceMesh.send error', err)
+      }
+
+      // pose detection (MoveNet)
+      let poses = []
+      if (poseDetector) {
+        try {
+          poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+        } catch (err) {
+          console.warn('pose detect error', err)
+        }
+      }
+
+      // Pose-based drinking & improved sitting/standing detection
+      if (poses && poses.length > 0) {
+        const pose = poses[0]
+        renderPose(pose)
+        detectDrinking(pose)
+        detectSittingByPose(pose)
+        detectFocusByPose(pose)
+      }
+    } catch (err) {
+      console.error('unexpected detection error', err)
+    } finally {
+      if (detectionActive) {
+        detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
       }
     }
-
-    // Pose-based drinking & improved sitting/standing detection
-    if (poses && poses.length > 0) {
-      const pose = poses[0]
-      renderPose(pose)
-      detectDrinking(pose)
-      detectSittingByPose(pose)
-      detectFocusByPose(pose)
-    }
-
-    setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
   }
 
-  setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
+  detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
 }
 
 function stopDetectionLoop () {
   detectionActive = false
+  if (detectionTimerId) {
+    clearTimeout(detectionTimerId)
+    detectionTimerId = null
+  }
   console.info('detection loop stopped')
 }
 
@@ -633,7 +664,16 @@ function updateSitting (isSitting) {
     sittingStart = null
     statusSit.textContent = '久坐：未检测'
   }
-    sendFloatingData()
+  sendFloatingData()
+}
+
+function updateFocus (isFocused) {
+  statusFocus.textContent = isFocused ? '注视中' : '未注视'
+  if (!isFocused && currentMode === 'detect') {
+    // 在检测模式下，未注视也可以继续跟踪状态
+    console.debug('focus lost, continuing detection')
+  }
+  sendFloatingData()
 }
 
 function renderPose (pose) {
@@ -805,6 +845,22 @@ async function setup () {
   loadDailyStats()
   updateModeUI()
   await autoStartCamera()
+
+  document.addEventListener('visibilitychange', () => {
+    console.info('document visibility changed', document.visibilityState)
+    if (document.visibilityState === 'visible' && currentMode === 'detect' && !detectionActive) {
+      console.info('restoring detection after visibility change')
+      startDetectionLoop()
+    }
+  })
+
+  window.addEventListener('focus', () => {
+    console.info('window focused')
+    if (currentMode === 'detect' && !detectionActive) {
+      console.info('restoring detection after focus')
+      startDetectionLoop()
+    }
+  })
 
   if (window.electronAPI?.minimizeToTray) {
     await window.electronAPI.minimizeToTray()
