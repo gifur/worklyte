@@ -324,6 +324,24 @@ async function autoStartCamera () {
   }
 }
 
+async function ensureVideoPlaying () {
+  if (!video.srcObject) return false
+  if (video.paused) {
+    video.muted = true
+    video.setAttribute('playsinline', '')
+    video.setAttribute('autoplay', '')
+    try {
+      await video.play()
+      console.info('video playback restored')
+      return true
+    } catch (err) {
+      console.warn('ensureVideoPlaying: video.play failed', err)
+      return false
+    }
+  }
+  return true
+}
+
 async function startCamera () {
   stopCamera()
   const deviceId = cameraSelect.value
@@ -340,6 +358,9 @@ async function startCamera () {
   try {
     const stream = await navigator.mediaDevices.getUserMedia(constraints)
     video.srcObject = stream
+    video.muted = true
+    video.setAttribute('playsinline', '')
+    video.setAttribute('autoplay', '')
     await video.play()
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
@@ -565,15 +586,25 @@ function startDetectionLoop () {
 
   const detectionCallback = async () => {
     if (!detectionActive) return
-    console.debug('detection loop tick', { videoReadyState: video.readyState, paused: video.paused, mode: currentMode })
+    console.debug('detection loop tick', {
+      videoReadyState: video.readyState,
+      paused: video.paused,
+      visibility: document.visibilityState,
+      mode: currentMode
+    })
+
+    if (document.visibilityState === 'hidden') {
+      console.debug('document hidden, continuing background detection')
+      console.debug('hidden-state detection keepalive tick')
+    }
 
     try {
       if (video.paused && currentMode === 'detect') {
-        try {
-          await video.play()
+        const resumed = await ensureVideoPlaying()
+        if (resumed) {
           console.info('video playback resumed during detection')
-        } catch (err) {
-          console.warn('video.play failed during detection', err)
+        } else {
+          console.warn('video playback could not be restored during detection')
         }
       }
 
@@ -847,7 +878,7 @@ async function setup () {
   await autoStartCamera()
 
   document.addEventListener('visibilitychange', () => {
-    console.info('document visibility changed', document.visibilityState)
+    console.info('document visibility changed: ', document.visibilityState)
     if (document.visibilityState === 'visible' && currentMode === 'detect' && !detectionActive) {
       console.info('restoring detection after visibility change')
       startDetectionLoop()
