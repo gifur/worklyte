@@ -21,6 +21,10 @@ const statusMessage = document.getElementById('statusMessage')
 const appNotification = document.getElementById('appNotification')
 const notifTitle = document.getElementById('notifTitle')
 const notifBody = document.getElementById('notifBody')
+const modeStatus = document.getElementById('modeStatus')
+const toggleModeBtn = document.getElementById('toggleMode')
+const delayModeSelect = document.getElementById('delayMode')
+const delayButton = document.getElementById('delayButton')
 
 function showStatusMessage(message) {
   statusMessage.textContent = message
@@ -53,6 +57,90 @@ function notifyReminder(title, message) {
   }
 }
 
+function resetBlinkTimer() {
+  lastBlinkTime = Date.now()
+  blinkFrameCount = 0
+  eyeClosedFrameCount = 0
+  eyeOpenFrameCount = 0
+  isEyesClosed = false
+}
+
+function sendFloatingData() {
+  if (!window.electronAPI?.updateFloatingData) return
+  const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
+  const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
+  const payload = {
+    blinkSeconds,
+    sittingMinutes,
+    workTime: dailyWorkTime,
+    overtime: dailyOvertime,
+    mode: currentMode
+  }
+  console.debug('sending floating overlay data', payload)
+  window.electronAPI.updateFloatingData(payload)
+}
+
+function updateModeUI() {
+  if (!modeStatus || !toggleModeBtn) return
+  modeStatus.textContent = currentMode === 'dnd' ? '勿扰' : '检测'
+  toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
+}
+
+function checkDelayEnd() {
+  if (!delayEndTime) return
+  if (Date.now() >= delayEndTime) {
+    console.info('delay ended, restoring detect mode')
+    delayEndTime = null
+    clearInterval(delayTimer)
+    delayTimer = null
+    notifyReminder('Worklyte', '延后结束，恢复检测模式')
+    setMode('detect', 'delayEnd')
+  }
+}
+
+function setMode(mode, reason = '') {
+  if (mode === currentMode) {
+    if (mode === 'detect' && !detectionActive) {
+      console.info('mode remains detect but detection loop was inactive; restoring detection')
+      startDetectionLoop()
+    }
+    return
+  }
+  currentMode = mode
+  updateModeUI()
+  console.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
+
+  if (mode === 'dnd') {
+    stopDetectionLoop()
+    resetBlinkTimer()
+    statusBlink.textContent = '勿扰模式已暂停'
+    statusSit.textContent = '勿扰模式已暂停'
+    statusFocus.textContent = '勿扰模式已暂停'
+    notifyReminder('Worklyte', '已进入勿扰模式')
+  } else {
+    stopDetectionLoop() // Ensure clean state
+    resetBlinkTimer()
+    statusBlink.textContent = '正在检测...'
+    statusSit.textContent = '正在检测...'
+    statusFocus.textContent = '正在检测...'
+    startDetectionLoop()
+    notifyReminder('Worklyte', '已进入检测模式')
+  }
+  sendFloatingData()
+}
+
+function applyDelay(minutes) {
+  const label = minutes === 1440 ? '第二天' : `${minutes} 分钟`
+  console.info(`delay mode enabled for ${label}`)
+  delayEndTime = Date.now() + minutes * 60000
+  if (delayTimer) {
+    clearInterval(delayTimer)
+  }
+  delayTimer = setInterval(checkDelayEnd, 10000)
+  setMode('dnd', 'delay')
+  notifyReminder('Worklyte', `已延后检测 ${label}`)
+}
+
 const DEFAULTS = {
   blinkTimeoutSec: 15,
   sitTimeoutMin: 30,
@@ -60,10 +148,16 @@ const DEFAULTS = {
   detectionIntervalMs: 100,
   earThreshold: 0.21,
   earConsecutiveFrames: 2,
-  drinkDistanceThresholdPx: 60
+  drinkDistanceThresholdPx: 60,
+  showFloatingBall: true,
+  showFloatingBallOnMain: true,
+  mode: 'detect'
 }
 
 let settings = {}
+let currentMode = 'detect'
+let delayEndTime = null
+let delayTimer = null
 let detectionActive = false
 let modelsLoaded = false
 let poseDetector = null
@@ -96,6 +190,7 @@ async function loadSettings () {
 
 async function saveSettings () {
   try {
+    settings.mode = currentMode
     if (window.electronAPI && window.electronAPI.setSettings) {
       await window.electronAPI.setSettings(settings)
     }
@@ -120,6 +215,8 @@ function applySettingsFromForm () {
   settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
   settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
   settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
+  settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
+  settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
 }
 
 function populateSettingsForm () {
@@ -130,6 +227,8 @@ function populateSettingsForm () {
   settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
   settingsForm.elements['earThreshold'].value = settings.earThreshold
   settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
+  settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
+  settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
 }
 
 function openSettingsModal () {
@@ -237,7 +336,9 @@ async function startCamera () {
     await video.play()
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
-    startDetectionLoop()
+    if (currentMode === 'detect') {
+      startDetectionLoop()
+    }
   } catch (err) {
     console.error('Failed to open camera', err)
   }
@@ -288,6 +389,21 @@ function attachEvents () {
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
   })
+
+  if (toggleModeBtn) {
+    toggleModeBtn.addEventListener('click', () => {
+      setMode(currentMode === 'dnd' ? 'detect' : 'dnd', 'manual')
+    })
+  }
+
+  if (delayButton && delayModeSelect) {
+    delayButton.addEventListener('click', () => {
+      const minutes = Number(delayModeSelect.value)
+      if (Number.isFinite(minutes) && minutes > 0) {
+        applyDelay(minutes)
+      }
+    })
+  }
 }
 
 // detection state
@@ -429,10 +545,16 @@ function startDetectionLoop () {
     console.warn('FaceMesh instance is not ready')
     return
   }
+  if (detectionActive) {
+    console.info('detection loop already active, skipping start')
+    return
+  }
   detectionActive = true
+  console.info('startDetectionLoop triggered')
 
   const detectionCallback = async () => {
     if (!detectionActive) return
+    console.debug('detection loop tick')
     if (video.readyState < 2) {
       setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
       return
@@ -473,6 +595,7 @@ function startDetectionLoop () {
 
 function stopDetectionLoop () {
   detectionActive = false
+  console.info('detection loop stopped')
 }
 
 function updatePresence (present) {
@@ -494,6 +617,7 @@ function updateBlinkStatus () {
     notifyReminder('Worklyte', '请记得眨眼')
     lastBlinkTime = Date.now()
   }
+  sendFloatingData()
 }
 
 function updateSitting (isSitting) {
@@ -509,18 +633,7 @@ function updateSitting (isSitting) {
     sittingStart = null
     statusSit.textContent = '久坐：未检测'
   }
-}
-
-function updateFocus (isFacing) {
-  if (isFacing) {
-    if (!focusStart) focusStart = Date.now()
-    const elapsed = Date.now() - focusStart
-    statusFocus.textContent = `注视：${Math.floor(elapsed / 1000)}s`
-    totalFocusMsToday += settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs
-  } else {
-    focusStart = null
-    statusFocus.textContent = '注视：未检测'
-  }
+    sendFloatingData()
 }
 
 function renderPose (pose) {
@@ -682,6 +795,7 @@ function updateActivityDisplay() {
 
 async function setup () {
   settings = await loadSettings()
+  currentMode = settings.mode || 'detect'
   await initI18n('zh-CN')
   await loadModels()
   await loadPoseModel()
@@ -689,6 +803,7 @@ async function setup () {
   resizeCanvas(640, 480)
   populateSettingsForm()
   loadDailyStats()
+  updateModeUI()
   await autoStartCamera()
 
   if (window.electronAPI?.minimizeToTray) {
@@ -713,6 +828,7 @@ function updateWorkTime() {
     localStorage.setItem('worklyte.dailyWorkTime', dailyWorkTime.toString())
     localStorage.setItem('worklyte.dailyOvertime', dailyOvertime.toString())
     updateWorkTimeDisplay()
+    sendFloatingData()
   }
 }
 
