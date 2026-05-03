@@ -6,6 +6,7 @@
   "main": "app/main.js",
   "scripts": {
     "start": "electron .",
+    "install-deps": "npm install",
     "dev": "cross-env NODE_ENV=development electron . --trace-warnings --trace-deprecation --enable-logging --remote-debugging-port=9222",
     "build": "electron-builder",
     "test": "vitest run",

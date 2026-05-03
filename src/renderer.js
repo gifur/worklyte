@@ -15,6 +15,18 @@ const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusSit = document.getElementById('statusSit')
 const statusFocus = document.getElementById('statusFocus')
+const statusWorkTime = document.getElementById('statusWorkTime')
+const statusActivity = document.getElementById('statusActivity')
+const statusMessage = document.getElementById('statusMessage')
+
+function showStatusMessage(message) {
+  statusMessage.textContent = message
+  statusMessage.setAttribute('aria-hidden', 'false')
+}
+
+function hideStatusMessage() {
+  statusMessage.setAttribute('aria-hidden', 'true')
+}
 
 const DEFAULTS = {
   blinkTimeoutSec: 15,
@@ -31,17 +43,6 @@ let detectionActive = false
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
-
-async function setup () {
-  settings = await loadSettings()
-  await initI18n('zh-CN')
-  await loadModels()
-  await loadPoseModel()
-  await listCameras()
-  attachEvents()
-  resizeCanvas(640, 480)
-  populateSettingsForm()
-}
 
 async function loadSettings () {
   let merged = { ...DEFAULTS }
@@ -79,13 +80,11 @@ async function saveSettings () {
   localStorage.setItem('worklyte.settings', JSON.stringify(settings))
 }
 
-function populateSettingsForm () {
-  if (!settingsForm) return
-  const fields = ['blinkTimeoutSec', 'sitTimeoutMin', 'drinkTimeoutMin', 'detectionIntervalMs', 'earThreshold', 'drinkDistanceThresholdPx']
-  fields.forEach(name => {
-    const input = settingsForm.elements[name]
-    if (input) input.value = settings[name]
-  })
+function loadDailyStats() {
+  const savedWork = localStorage.getItem('worklyte.dailyWorkTime')
+  const savedOvertime = localStorage.getItem('worklyte.dailyOvertime')
+  if (savedWork) dailyWorkTime = parseFloat(savedWork)
+  if (savedOvertime) dailyOvertime = parseFloat(savedOvertime)
 }
 
 function applySettingsFromForm () {
@@ -96,6 +95,16 @@ function applySettingsFromForm () {
   settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
   settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
   settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
+}
+
+function populateSettingsForm () {
+  if (!settingsForm) return
+  settingsForm.elements['blinkTimeoutSec'].value = settings.blinkTimeoutSec
+  settingsForm.elements['sitTimeoutMin'].value = settings.sitTimeoutMin
+  settingsForm.elements['drinkTimeoutMin'].value = settings.drinkTimeoutMin
+  settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
+  settingsForm.elements['earThreshold'].value = settings.earThreshold
+  settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
 }
 
 function openSettingsModal () {
@@ -146,6 +155,27 @@ async function listCameras () {
     opt.textContent = c.label || c.deviceId
     cameraSelect.appendChild(opt)
   })
+  return cams
+}
+
+async function autoStartCamera () {
+  const cams = await listCameras()
+  if (cams.length === 0) {
+    showStatusMessage('未识别到摄像头，请接入摄像头')
+    return
+  }
+  showStatusMessage('初始化中……')
+  for (let i = 0; i < cams.length; i++) {
+    cameraSelect.value = cams[i].deviceId
+    try {
+      await startCamera()
+      hideStatusMessage()
+      return
+    } catch (err) {
+      console.warn(`Failed to open camera ${cams[i].label}`, err)
+    }
+  }
+  showStatusMessage('所有摄像头打开失败，请人工检测')
 }
 
 async function startCamera () {
@@ -235,8 +265,39 @@ let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 
+// Presence tracking
+let isPresent = false
+let lastPresenceChangeTime = Date.now()
+let presenceDuration = 0
+let absenceDuration = 0
+let lastPresenceTime = null
+let lastAbsenceTime = null
+
+// Work time tracking
+let dailyWorkTime = 0 // in minutes
+let dailyOvertime = 0 // in minutes
+let lastWorkCheckTime = Date.now()
+
 function onFaceResults(results) {
-  if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+  const now = Date.now()
+  const hasFace = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0
+
+  if (hasFace !== isPresent) {
+    // State change
+    const duration = now - lastPresenceChangeTime
+    if (isPresent) {
+      presenceDuration += duration
+      lastAbsenceTime = now
+    } else {
+      absenceDuration += duration
+      lastPresenceTime = now
+    }
+    isPresent = hasFace
+    lastPresenceChangeTime = now
+    updateActivityDisplay()
+  }
+
+  if (!hasFace) {
     updatePresence(false)
     const now = Date.now()
     if (now - lastFaceSeenTime > 1000) {
@@ -314,6 +375,9 @@ function onFaceResults(results) {
   const faceBox = getFaceBoundingBox(landmarks)
   const isSitting = faceBox.height > overlay.height * 0.25
   updateSitting(isSitting)
+
+  // Update work time
+  updateWorkTime()
 }
 
 function startDetectionLoop () {
@@ -514,17 +578,25 @@ function getFaceBoundingBox(landmarks) {
   }
 }
 
+function distance (p1, p2) {
+  if (!p1 || !p2) return 0
+  const dx = p1.x - p2.x
+  const dy = p1.y - p2.y
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
 function eyeAspectRatio (eye) {
+  if (!eye || eye.length < 6) return 0
   // Convert normalized coordinates to pixel coordinates
   const points = eye.map(p => ({
-    x: p.x * overlay.width,
-    y: p.y * overlay.height
+    x: (p?.x || 0) * overlay.width,
+    y: (p?.y || 0) * overlay.height
   }))
 
   const a = distance(points[1], points[5])
   const b = distance(points[2], points[4])
   const c = distance(points[0], points[3])
-  return (a + b) / (2.0 * c)
+  return c === 0 ? 0 : (a + b) / (2.0 * c)
 }
 
 function computeEAR (leftEye, rightEye) {
@@ -551,11 +623,54 @@ function getDynamicEarThreshold () {
   return Math.min(base, threshold)
 }
 
-function distance (p1, p2) {
-  if (!p1 || !p2) return 1e6
-  const dx = p1.x - p2.x
-  const dy = p1.y - p2.y
-  return Math.hypot(dx, dy)
+function isWorkTime() {
+  const now = new Date()
+  const hour = now.getHours()
+  const minute = now.getMinutes()
+  const time = hour * 60 + minute
+  // 9:00-12:00 (540-720 min), 14:00-17:30 (840-1050 min)
+  return (time >= 540 && time <= 720) || (time >= 840 && time <= 1050)
+}
+
+function updateWorkTimeDisplay() {
+  statusWorkTime.textContent = `正常：${dailyWorkTime.toFixed(1)} 分钟，加班：${dailyOvertime.toFixed(1)} 分钟`
+}
+
+function updateActivityDisplay() {
+  const lastEnter = lastPresenceTime ? new Date(lastPresenceTime).toLocaleTimeString() : '-'
+  const lastLeave = lastAbsenceTime ? new Date(lastAbsenceTime).toLocaleTimeString() : '-'
+  statusActivity.textContent = `最后进入：${lastEnter}, 最后离开：${lastLeave}`
+}
+
+async function setup () {
+  settings = await loadSettings()
+  await initI18n('zh-CN')
+  await loadModels()
+  await loadPoseModel()
+  attachEvents()
+  resizeCanvas(640, 480)
+  populateSettingsForm()
+  loadDailyStats()
+  await autoStartCamera()
+}
+
+function updateWorkTime() {
+  const now = Date.now()
+  const elapsedMs = now - lastWorkCheckTime
+  const elapsedMin = elapsedMs / 60000
+  lastWorkCheckTime = now
+
+  if (isPresent) {
+    if (isWorkTime()) {
+      dailyWorkTime += elapsedMin
+    } else {
+      dailyOvertime += elapsedMin
+    }
+    // Save to localStorage
+    localStorage.setItem('worklyte.dailyWorkTime', dailyWorkTime.toString())
+    localStorage.setItem('worklyte.dailyOvertime', dailyOvertime.toString())
+    updateWorkTimeDisplay()
+  }
 }
 
 setup()

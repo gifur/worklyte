@@ -1,12 +1,19 @@
-html, body {
-  height: 100%;
+.status-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #2563eb;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.3);
+  z-index: 1001;
+  font-size: 0.95rem;
+  display: none;
 }
-body {
-  font-family: Inter, 'Segoe UI', Arial, Helvetica, sans-serif;
-  margin: 0;
-  padding: 16px;
-  background: linear-gradient(180deg, #f5f8ff 0%, #eff3f9 100%);
-  color: #1f2937;
+.status-message[aria-hidden="false"] {
+  display: block;
 }
 .container {
   max-width: 1080px;
