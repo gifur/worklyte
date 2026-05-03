@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   resetSettings: async () => {
     return ipcRenderer.invoke('reset-settings')
   },
+  minimizeToTray: async () => {
+    return ipcRenderer.invoke('minimize-to-tray')
+  },
   showNotification: async (title, body) => {
     return ipcRenderer.invoke('show-notification', { title, body })
   }

@@ -1,6 +1,6 @@
 import path from 'path'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Notification } from 'electron'
+import { app, BrowserWindow, ipcMain, Notification, Tray, Menu } from 'electron'
 import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,12 +17,15 @@ const configDefaults = {
 }
 
 const store = new Store({ defaults: configDefaults })
-let mainWindow = null;
+let mainWindow = null
+let tray = null
+let appIsQuiting = false
 
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1000,
         height: 700,
+        icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -33,15 +36,57 @@ function createWindow() {
 
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.webContents.openDevTools()
+
+    mainWindow.on('close', (event) => {
+        if (!appIsQuiting) {
+            event.preventDefault()
+            mainWindow.hide()
+        }
+    });
+}
+
+function showMainWindow() {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, '../assets/app-icons/icon.ico')
+  tray = new Tray(iconPath)
+  const contextMenu = Menu.buildFromTemplate([
+    { label: '打开 Worklyte', click: showMainWindow },
+    { type: 'separator' },
+    { label: '退出', click: () => {
+      appIsQuiting = true
+      app.quit()
+    } }
+  ])
+  tray.setToolTip('Worklyte')
+  tray.setContextMenu(contextMenu)
+  tray.on('double-click', showMainWindow)
+  tray.on('click', () => {
+    if (mainWindow && mainWindow.isVisible()) {
+      mainWindow.hide()
+    } else {
+      showMainWindow()
+    }
+  })
 }
 
 app.whenReady().then(() => {
     createWindow();
+    createTray();
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
 });
+
+app.on('before-quit', () => {
+  appIsQuiting = true
+})
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
@@ -61,7 +106,17 @@ ipcMain.handle('reset-settings', () => {
   return store.store
 })
 
+ipcMain.handle('minimize-to-tray', () => {
+  if (mainWindow) {
+    mainWindow.hide()
+  }
+})
+
 // IPC for notifications from renderer
 ipcMain.handle('show-notification', (_event, { title, body }) => {
-    new Notification({ title, body }).show();
+    new Notification({
+      title,
+      body,
+      icon: path.join(__dirname, '../assets/app-icons/icon.ico')
+    }).show();
 });

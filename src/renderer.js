@@ -159,23 +159,38 @@ async function listCameras () {
 }
 
 async function autoStartCamera () {
-  const cams = await listCameras()
-  if (cams.length === 0) {
-    showStatusMessage('未识别到摄像头，请接入摄像头')
-    return
-  }
   showStatusMessage('初始化中……')
-  for (let i = 0; i < cams.length; i++) {
-    cameraSelect.value = cams[i].deviceId
-    try {
-      await startCamera()
-      hideStatusMessage()
-      return
-    } catch (err) {
-      console.warn(`Failed to open camera ${cams[i].label}`, err)
-    }
+  let opened = false
+  let cams = []
+
+  try {
+    cams = await listCameras()
+  } catch (err) {
+    console.warn('listCameras failed', err)
   }
-  showStatusMessage('所有摄像头打开失败，请人工检测')
+
+  try {
+    if (cams.length === 0) {
+      window.electronAPI?.showNotification?.('Worklyte', '未识别到摄像头，请接入摄像头')
+      return false
+    }
+
+    for (let i = 0; i < cams.length; i++) {
+      cameraSelect.value = cams[i].deviceId
+      try {
+        await startCamera()
+        opened = true
+        return true
+      } catch (err) {
+        console.warn(`Failed to open camera ${cams[i].label}`, err)
+      }
+    }
+
+    window.electronAPI?.showNotification?.('Worklyte', '所有摄像头打开失败，请检测设备')
+    return false
+  } finally {
+    hideStatusMessage()
+  }
 }
 
 async function startCamera () {
@@ -652,6 +667,13 @@ async function setup () {
   populateSettingsForm()
   loadDailyStats()
   await autoStartCamera()
+
+  if (window.electronAPI?.minimizeToTray) {
+    await window.electronAPI.minimizeToTray()
+  }
+  if (window.electronAPI?.showNotification) {
+    await window.electronAPI.showNotification('Worklyte', '程序已启动')
+  }
 }
 
 function updateWorkTime() {
