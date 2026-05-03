@@ -54,20 +54,83 @@
 .container {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 20px 16px 30px;
+  padding: 5px 16px 30px;
 }
 .top-bar header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+  flex-wrap: wrap;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 14px;
 }
-.mode-bar {
+.app-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #4b5563;
+  font-size: 0.95rem;
+  text-align: right;
+}
+.app-nav {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.nav-item {
+  border: 1px solid #d1d5db;
+  border-radius: 14px;
+  background: #fff;
+  color: #111827;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.nav-item.active,
+.nav-item:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.page {
+  display: none;
+}
+.page.active {
+  display: block;
+}
+.page-header {
+  margin-bottom: 20px;
+}
+.settings-form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.95);
+  border: 1px solid rgba(148,163,184,0.18);
+  box-shadow: 0 10px 35px rgba(15,23,42,0.06);
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.about-card {
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.95);
+  border: 1px solid rgba(148,163,184,0.18);
+  box-shadow: 0 10px 35px rgba(15,23,42,0.06);
+  display: grid;
+  gap: 12px;
+  font-size: 1rem;
+}
+.video-pane {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
@@ -80,10 +143,17 @@
   border: 1px solid rgba(148,163,184,0.18);
   box-shadow: 0 10px 25px rgba(15,23,42,0.06);
 }
+
+.mode-bar {
+  margin-top: 12px;
+}
+
 .mode-panel {
   font-size: 0.98rem;
   color: #111827;
+  margin-bottom: 12px;
 }
+
 .mode-panel strong {
   margin-left: 8px;
   color: #2563eb;

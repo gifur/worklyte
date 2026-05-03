@@ -6,11 +6,14 @@ const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
 const btnStop = document.getElementById('btnStop')
-const btnSettings = document.getElementById('btnSettings')
 const toggleVideo = document.getElementById('toggleVideo')
-const settingsModal = document.getElementById('settingsModal')
+const navMain = document.getElementById('navMain')
+const navSettings = document.getElementById('navSettings')
+const navAbout = document.getElementById('navAbout')
+const mainPage = document.getElementById('mainPage')
+const settingsPage = document.getElementById('settingsPage')
+const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
-const btnModalCancel = document.getElementById('modalCancel')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusSit = document.getElementById('statusSit')
@@ -84,6 +87,24 @@ function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
   modeStatus.textContent = currentMode === 'dnd' ? '勿扰' : '检测'
   toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
+}
+
+function showPage(pageId) {
+  const pageList = [mainPage, settingsPage, aboutPage]
+  const navMap = {
+    mainPage: navMain,
+    settingsPage: navSettings,
+    aboutPage: navAbout
+  }
+  pageList.forEach(page => {
+    if (!page) return
+    page.classList.toggle('active', page.id === pageId)
+  })
+  Object.entries(navMap).forEach(([page, nav]) => {
+    if (!nav) return
+    nav.classList.toggle('active', page === pageId)
+  })
+  console.info(`页面切换到：${pageId}`)
 }
 
 function setStatusText(element, text) {
@@ -238,16 +259,6 @@ function populateSettingsForm () {
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
 }
 
-function openSettingsModal () {
-  if (!settingsModal) return
-  settingsModal.setAttribute('aria-hidden', 'false')
-}
-
-function closeSettingsModal () {
-  if (!settingsModal) return
-  settingsModal.setAttribute('aria-hidden', 'true')
-}
-
 async function loadModels () {
   if (!window.FaceMesh) {
     throw new Error('FaceMesh is not available on window. Ensure MediaPipe FaceMesh script is loaded before renderer.js.')
@@ -397,20 +408,29 @@ function attachEvents () {
     stopCamera()
   })
 
-  btnSettings.addEventListener('click', () => {
-    populateSettingsForm()
-    openSettingsModal()
-  })
-
-  btnModalCancel.addEventListener('click', () => {
-    closeSettingsModal()
-  })
+  if (navMain) {
+    navMain.addEventListener('click', () => {
+      showPage('mainPage')
+    })
+  }
+  if (navSettings) {
+    navSettings.addEventListener('click', () => {
+      populateSettingsForm()
+      showPage('settingsPage')
+    })
+  }
+  if (navAbout) {
+    navAbout.addEventListener('click', () => {
+      showPage('aboutPage')
+    })
+  }
 
   settingsForm.addEventListener('submit', async (event) => {
     event.preventDefault()
     applySettingsFromForm()
     await saveSettings()
-    closeSettingsModal()
+    showStatusMessage('设置已保存')
+    setTimeout(hideStatusMessage, 1800)
   })
 
   toggleVideo.addEventListener('change', () => {
@@ -875,6 +895,7 @@ async function setup () {
   populateSettingsForm()
   loadDailyStats()
   updateModeUI()
+  if (typeof showPage === 'function') showPage('mainPage')
   await autoStartCamera()
 
   document.addEventListener('visibilitychange', () => {

@@ -27,80 +27,91 @@
             <p class="subtitle">轻工作，慢健康</p>
           </div>
         </div>
-        <button id="btnSettings" class="secondary">设置</button>
-      </header>
-    </div>
-    <section class="mode-bar">
-      <div class="mode-panel">
-        <span>当前模式：</span>
-        <strong id="modeStatus">检测</strong>
-      </div>
-      <div class="mode-actions">
-        <button id="toggleMode" class="secondary">切换到勿扰</button>
-        <label class="mode-delay">
-          延后检测
-          <select id="delayMode">
-            <option value="30">30分钟</option>
-            <option value="60">1小时</option>
-            <option value="120">2小时</option>
-            <option value="1440">第二天</option>
-          </select>
-        </label>
-        <button id="delayButton" class="primary">延后</button>
-      </div>
-    </section>
-    <div id="appNotification" class="app-notification" aria-live="polite" aria-atomic="true">
-      <div class="app-notification-content">
-        <div class="app-notification-header">
-          <span id="notifTitle">提醒</span>
+        <div class="app-meta">
+          <div>版本：<span id="appVersion">1.0.0</span></div>
+          <div>创建者：Worklyte 团队</div>
         </div>
-        <div id="notifBody" class="app-notification-body"></div>
-      </div>
+      </header>
+      <nav class="app-nav" role="navigation" aria-label="主导航">
+        <button id="navMain" class="nav-item active">主界面</button>
+        <button id="navSettings" class="nav-item">设置</button>
+        <button id="navAbout" class="nav-item">关于</button>
+      </nav>
     </div>
 
-    <section class="controls">
-      <div class="control-group">
-        <label for="cameraSelect">摄像头</label>
-        <select id="cameraSelect"></select>
+    <section id="mainPage" class="page active">
+      <section class="mode-bar">
+        <div class="mode-panel">
+          <span>当前模式：</span>
+          <strong id="modeStatus">检测</strong>
+        </div>
+        <div class="mode-actions">
+          <button id="toggleMode" class="secondary">切换到勿扰</button>
+          <label class="mode-delay">
+            延后检测
+            <select id="delayMode">
+              <option value="30">30分钟</option>
+              <option value="60">1小时</option>
+              <option value="120">2小时</option>
+              <option value="1440">第二天</option>
+            </select>
+          </label>
+          <button id="delayButton" class="primary">延后</button>
+        </div>
+      </section>
+      <div id="appNotification" class="app-notification" aria-live="polite" aria-atomic="true">
+        <div class="app-notification-content">
+          <div class="app-notification-header">
+            <span id="notifTitle">提醒</span>
+          </div>
+          <div id="notifBody" class="app-notification-body"></div>
+        </div>
       </div>
-      <button id="btnStart" class="primary">开启摄像头</button>
-      <button id="btnStop" class="secondary">关闭摄像头</button>
-      <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
+      <section class="controls">
+        <div class="control-group">
+          <label for="cameraSelect">摄像头</label>
+          <select id="cameraSelect"></select>
+        </div>
+        <button id="btnStart" class="primary">开启摄像头</button>
+        <button id="btnStop" class="secondary">关闭摄像头</button>
+        <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
+      </section>
+
+      <section class="cards">
+        <article class="card">
+          <h2>存在检测</h2>
+          <div id="statusPresence">初始化中...</div>
+        </article>
+        <article class="card">
+          <h2>眨眼提醒</h2>
+          <div id="statusBlink">-</div>
+        </article>
+        <article class="card">
+          <h2>久坐提示</h2>
+          <div id="statusSit">-</div>
+        </article>
+        <article class="card">
+          <h2>工作时间统计</h2>
+          <div id="statusWorkTime">正常：0.0 分钟，加班：0.0 分钟</div>
+        </article>
+        <article class="card">
+          <h2>人体活动记录</h2>
+          <div id="statusActivity">最后进入：-, 最后离开：-</div>
+        </article>
+      </section>
+
+      <div class="video-pane">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay" class="overlay"></canvas>
+      </div>
     </section>
 
-    <section class="cards">
-      <article class="card">
-        <h2>存在检测</h2>
-        <div id="statusPresence">初始化中...</div>
-      </article>
-      <article class="card">
-        <h2>眨眼提醒</h2>
-        <div id="statusBlink">-</div>
-      </article>
-      <article class="card">
-        <h2>久坐提示</h2>
-        <div id="statusSit">-</div>
-      </article>
-      <article class="card">
-        <h2>工作时间统计</h2>
-        <div id="statusWorkTime">正常：0.0 分钟，加班：0.0 分钟</div>
-      </article>
-      <article class="card">
-        <h2>人体活动记录</h2>
-        <div id="statusActivity">最后进入：-, 最后离开：-</div>
-      </article>
-    </section>
-
-    <div class="video-pane">
-      <video id="video" autoplay playsinline></video>
-      <canvas id="overlay" class="overlay"></canvas>
-    </div>
-  </div>
-
-  <div id="settingsModal" class="modal" aria-hidden="true">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <h3 id="settingsTitle">应用设置</h3>
-      <form id="settingsForm">
+    <section id="settingsPage" class="page">
+      <div class="page-header">
+        <h2>应用设置</h2>
+        <p>调整检测行为和提醒阈值。</p>
+      </div>
+      <form id="settingsForm" class="settings-form">
         <label>眨眼提醒间隔（秒）
           <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
         </label>
@@ -125,12 +136,25 @@
         <label class="checkbox-label">
           <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示悬浮球
         </label>
-        <div class="modal-actions">
-          <button type="button" id="modalCancel" class="secondary">取消</button>
-          <button type="submit" id="modalSave" class="primary">保存</button>
+        <div class="settings-actions">
+          <button type="reset" class="secondary">重置</button>
+          <button type="submit" class="primary">保存</button>
         </div>
       </form>
-    </div>
+    </section>
+
+    <section id="aboutPage" class="page">
+      <div class="page-header">
+        <h2>关于 Worklyte</h2>
+        <p>Worklyte 是一款专注工作健康监测的桌面应用。</p>
+      </div>
+      <div class="about-card">
+        <div><strong>软件名称：</strong>Worklyte</div>
+        <div><strong>版本：</strong><span id="aboutVersion">1.0.0</span></div>
+        <div><strong>创建者：</strong>Worklyte 团队</div>
+        <div><strong>说明：</strong>提供眨眼提醒、久坐提示和工作时长统计，支持勿扰与延后模式。</div>
+      </div>
+    </section>
   </div>
 
   <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>
