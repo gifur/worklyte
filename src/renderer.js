@@ -41,6 +41,7 @@ const sitRemindersCountEl = document.getElementById('sitRemindersCount')
 const drinkRemindersCountEl = document.getElementById('drinkRemindersCount')
 const totalWorkTimeEl = document.getElementById('totalWorkTime')
 const totalOvertimeEl = document.getElementById('totalOvertime')
+const detailsGrid = document.getElementById('detailsGrid')
 
 function updateAutoStartStatus() {
   const statusEl = document.getElementById('autoStartStatus')
@@ -405,7 +406,69 @@ function refreshStats() {
 
   const stats = getStatsForPeriod(startDate, endDate)
   updateStatsDisplay(stats)
+  renderStatsDetails(startDate, endDate, period)
   console.log(`Refreshed stats for period ${period}:`, stats)
+}
+
+function renderStatsDetails(startDate, endDate, period) {
+  if (!detailsGrid) {
+    console.warn('detailsGrid element not found, cannot render details')
+    return
+  }
+
+  const cells = []
+  const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+  cells.push(...weekdays.map(day => `<div class="detail-weekday">${day}</div>`))
+
+  const current = new Date(startDate)
+  const end = new Date(endDate)
+  const isMonthView = period === 'month'
+
+  if (isMonthView) {
+    const firstDay = new Date(startDate)
+    const offset = (firstDay.getDay() + 6) % 7
+    for (let i = 0; i < offset; i += 1) {
+      cells.push('<div class="detail-card placeholder"></div>')
+    }
+  } else {
+    const offset = (new Date(startDate).getDay() + 6) % 7
+    for (let i = 0; i < offset; i += 1) {
+      cells.push('<div class="detail-card placeholder"></div>')
+    }
+  }
+
+  let renderedDays = 0
+  while (current <= end) {
+    const dateStr = current.toISOString().split('T')[0]
+    const stats = loadDailyStatsForDate(dateStr)
+    const details = []
+
+    if (stats.blinkReminders) details.push(`<span class="detail-badge">眨眼 ${stats.blinkReminders}</span>`)
+    if (stats.sitReminders) details.push(`<span class="detail-badge">久坐 ${stats.sitReminders}</span>`)
+    if (stats.drinkReminders) details.push(`<span class="detail-badge">喝水 ${stats.drinkReminders}</span>`)
+    if (stats.workTime) details.push(`<span class="detail-badge">工作 ${stats.workTime.toFixed(0)}m</span>`)
+    if (stats.overtime) details.push(`<span class="detail-badge">加班 ${stats.overtime.toFixed(0)}m</span>`)
+
+    cells.push(`
+      <article class="detail-card${details.length === 0 ? ' empty-day' : ''}">
+        <div class="detail-date">${dateStr}</div>
+        <div class="detail-items">
+          ${details.join('')}
+        </div>
+      </article>
+    `)
+
+    renderedDays += 1
+    current.setDate(current.getDate() + 1)
+  }
+
+  const remainder = (7 - (cells.length % 7)) % 7
+  for (let i = 0; i < remainder; i += 1) {
+    cells.push('<div class="detail-card placeholder"></div>')
+  }
+
+  detailsGrid.innerHTML = cells.join('')
+  console.info(`Rendered stats calendar for ${startDate.toISOString().split('T')[0]} - ${endDate.toISOString().split('T')[0]} with ${renderedDays} day blocks`)  
 }
 
 function resetAllStats() {
