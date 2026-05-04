@@ -259,9 +259,12 @@ const DEFAULTS = {
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
-  showFloatingBallOnMain: true,
+  showFloatingBallOnMain: false,
   mode: 'detect',
-  closeAction: 'ask'
+  autoStartOnBoot: false,
+  startMinimized: false,
+  closeAction: 'ask',
+  dontAskCloseAction: false
 }
 
 let settings = {}
@@ -326,7 +329,7 @@ function loadDailyStats() {
 function saveDailyStats(date, stats) {
   const key = `worklyte.stats.${date}`
   localStorage.setItem(key, JSON.stringify(stats))
-  console.log(`Saved stats for ${date}:`, stats)
+  //console.log(`Saved stats for ${date}:`, stats)
 }
 
 function loadDailyStatsForDate(date) {
@@ -947,12 +950,17 @@ function attachEvents () {
     restoreDefaultsBtn.addEventListener('click', async () => {
       const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
       if (confirmed) {
+        console.log('User confirmed restoring settings to defaults')
         await window.electronAPI.resetSettings()
         await loadSettings()
         populateSettingsForm()
+        updateAutoStartStatus()
+        updateModeUI()
         showStatusMessage('已还原到默认设置')
         setTimeout(hideStatusMessage, 1800)
-        console.log('Settings restored to defaults')
+        console.log('Settings restored to defaults, UI updated')
+      } else {
+        console.log('User cancelled restoring settings to defaults')
       }
     })
   }
@@ -1039,7 +1047,7 @@ function onFaceResults(results) {
   updatePresence(true)
   lastFaceSeenTime = Date.now()
 
-  console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
+  //console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
   const landmarks = results.multiFaceLandmarks[0]
 
   // Draw face mesh
@@ -1443,9 +1451,14 @@ async function setup () {
   })
 
   if (window.electronAPI?.minimizeToTray) {
-    await window.electronAPI.minimizeToTray()
+    if (settings.startMinimized) {
+      notifyReminder('Worklyte', '程序已启动')
+      console.log('App started in minimized mode, showing notification')
+    } else {
+      console.log('App started normally, no startup notification')
+    }
+    //await window.electronAPI.minimizeToTray()
   }
-  notifyReminder('Worklyte', '程序已启动')
 }
 
 function updateWorkTime() {

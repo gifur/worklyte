@@ -19,7 +19,7 @@ const configDefaults = {
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
-  showFloatingBallOnMain: true,
+  showFloatingBallOnMain: false,
   mode: 'detect',
   autoStartOnBoot: false,
   startMinimized: false,
