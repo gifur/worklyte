@@ -9,5 +9,6 @@ coverage
 .idea
 .flatpak-builder/
 *build-dir/
+test-*
 repo/
 flatpak-node-generator.py
