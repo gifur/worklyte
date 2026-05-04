@@ -27,10 +27,6 @@
             <p class="subtitle">轻工作，慢健康</p>
           </div>
         </div>
-        <div class="app-meta">
-          <div>版本：<span id="appVersion">1.0.0</span></div>
-          <div>创建者：Worklyte 团队</div>
-        </div>
       </header>
       <nav class="app-nav" role="navigation" aria-label="主导航">
         <button id="navMain" class="nav-item active">主界面</button>
@@ -151,7 +147,6 @@
           <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
         </fieldset>
         <div class="settings-actions">
-          <button type="reset" class="secondary">重置</button>
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
           <button type="submit" class="primary">保存</button>
         </div>
@@ -254,6 +249,21 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <div id="confirmModal" class="confirm-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <div class="confirm-backdrop"></div>
+    <div class="confirm-panel">
+      <div class="confirm-icon">!</div>
+      <div class="confirm-content">
+        <h3 id="confirmTitle">请确认</h3>
+        <p id="confirmMessage">确认操作</p>
+      </div>
+      <div class="confirm-actions">
+        <button id="confirmCancel" type="button" class="secondary">取消</button>
+        <button id="confirmAccept" type="button" class="danger">确认</button>
+      </div>
+    </div>
   </div>
 
   <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>

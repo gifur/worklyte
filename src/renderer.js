@@ -46,7 +46,12 @@ const statsChartCanvas = document.getElementById('statsLineChart')
 const aboutAuthorEl = document.getElementById('aboutAuthor')
 const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
+const confirmModal = document.getElementById('confirmModal')
+const confirmMessageEl = document.getElementById('confirmMessage')
+const confirmAcceptBtn = document.getElementById('confirmAccept')
+const confirmCancelBtn = document.getElementById('confirmCancel')
 
+let confirmResolve = null
 let statsChart = null
 
 function updateAutoStartStatus() {
@@ -71,6 +76,38 @@ function showStatusMessage(message) {
 
 function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
+}
+
+function openConfirmDialog(message) {
+  if (!confirmModal || !confirmMessageEl) return Promise.resolve(false)
+  confirmMessageEl.textContent = message
+  confirmModal.classList.remove('hidden')
+  confirmModal.setAttribute('aria-hidden', 'false')
+  return new Promise(resolve => {
+    confirmResolve = resolve
+  })
+}
+
+function closeConfirmDialog(result) {
+  if (!confirmModal) return
+  confirmModal.classList.add('hidden')
+  confirmModal.setAttribute('aria-hidden', 'true')
+  if (confirmResolve) {
+    confirmResolve(result)
+    confirmResolve = null
+  }
+}
+
+function initializeConfirmDialog() {
+  if (!confirmModal || !confirmAcceptBtn || !confirmCancelBtn) return
+  confirmAcceptBtn.addEventListener('click', () => closeConfirmDialog(true))
+  confirmCancelBtn.addEventListener('click', () => closeConfirmDialog(false))
+  confirmModal.querySelector('.confirm-backdrop')?.addEventListener('click', () => closeConfirmDialog(false))
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !confirmModal.classList.contains('hidden')) {
+      closeConfirmDialog(false)
+    }
+  })
 }
 
 let notificationTimeout = null
@@ -621,8 +658,9 @@ function renderStatsDetails(startDate, endDate, period) {
   console.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
 }
 
-function resetAllStats() {
-  if (!confirm('确定要重置所有统计数据吗？此操作不可撤销。')) {
+async function resetAllStats() {
+  const confirmed = await openConfirmDialog('确定要重置所有统计数据吗？此操作不可撤销。')
+  if (!confirmed) {
     return
   }
 
@@ -907,7 +945,8 @@ function attachEvents () {
   const restoreDefaultsBtn = document.getElementById('restoreDefaults')
   if (restoreDefaultsBtn) {
     restoreDefaultsBtn.addEventListener('click', async () => {
-      if (confirm('确定要还原所有设置到默认值吗？此操作不可撤销。')) {
+      const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
+      if (confirmed) {
         await window.electronAPI.resetSettings()
         await loadSettings()
         populateSettingsForm()
@@ -1378,6 +1417,7 @@ async function setup () {
   await loadModels()
   await loadPoseModel()
   attachEvents()
+  initializeConfirmDialog()
   resizeCanvas(640, 480)
   populateSettingsForm()
   loadDailyStats()
