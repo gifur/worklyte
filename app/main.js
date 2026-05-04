@@ -1,4 +1,5 @@
 import path from 'path'
+import fs from 'fs'
 import Store from 'electron-store'
 import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen, dialog } from 'electron'
 import { fileURLToPath } from 'url'
@@ -6,6 +7,8 @@ import AutoLaunch from 'auto-launch'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
 
 const configDefaults = {
   blinkTimeoutSec: 15,
@@ -20,7 +23,7 @@ const configDefaults = {
   mode: 'detect',
   autoStartOnBoot: false,
   startMinimized: false,
-  closeAction: null, // 'quit' or 'minimize', null means first time
+  closeAction: 'ask', // 'ask', 'quit' or 'minimize'
   dontAskCloseAction: false
 }
 
@@ -41,10 +44,10 @@ const autoLauncher = new AutoLaunch({
 
 function createWindow() {
     mainWindow = new BrowserWindow({
-        width: 1120,
-        height: 780,
-        minWidth: 980,
-        minHeight: 720,
+        width: 1280,
+        height: 860,
+        minWidth: 1080,
+        minHeight: 760,
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
         show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
@@ -63,8 +66,8 @@ function createWindow() {
     mainWindow.on('close', async (event) => {
         if (!appIsQuiting) {
             event.preventDefault()
-            const closeAction = store.get('closeAction')
-            const dontAsk = store.get('dontAskCloseAction')
+            const closeAction = store.get('closeAction') || 'ask'
+            const dontAsk = store.get('dontAskCloseAction') || false
 
             if (dontAsk && closeAction === 'minimize') {
                 mainWindow.hide()
@@ -271,6 +274,15 @@ ipcMain.handle('set-settings', async (_event, settings) => {
 ipcMain.handle('reset-settings', () => {
   store.clear()
   return store.store
+})
+
+ipcMain.handle('get-package-info', () => {
+  return {
+    name: packageJson.name,
+    version: packageJson.version,
+    author: packageJson.author,
+    description: packageJson.description
+  }
 })
 
 ipcMain.handle('minimize-to-tray', () => {

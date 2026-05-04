@@ -144,6 +144,12 @@
         <label class="checkbox-label">
           <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
         </label>
+        <fieldset class="radio-group">
+          <legend>关闭窗口时的默认行为</legend>
+          <label><input type="radio" name="closeAction" value="ask" /> 每次询问我</label>
+          <label><input type="radio" name="closeAction" value="quit" /> 直接关闭程序</label>
+          <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
+        </fieldset>
         <div class="settings-actions">
           <button type="reset" class="secondary">重置</button>
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
@@ -220,6 +226,15 @@
           </div>
         </div>
         <div id="detailsGrid" class="details-grid"></div>
+        <section class="stats-chart">
+          <div class="chart-header">
+            <h3>趋势折线图</h3>
+            <p>横轴显示日期，纵轴展示各项统计数据的变化趋势。</p>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="statsLineChart"></canvas>
+          </div>
+        </section>
       </section>
     </section>
 
@@ -231,8 +246,12 @@
       <div class="about-card">
         <div><strong>软件名称：</strong>Worklyte</div>
         <div><strong>版本：</strong><span id="aboutVersion">1.0.0</span></div>
-        <div><strong>创建者：</strong>Worklyte 团队</div>
+        <div><strong>创建者：</strong><span id="aboutAuthor">Worklyte 团队</span></div>
         <div><strong>说明：</strong>提供眨眼提醒、久坐提示和工作时长统计，支持勿扰与延后模式。</div>
+        <div class="donation-section">
+          <div class="donation-title">打赏支持</div>
+          <img id="donationQRCode" src="../assets/QRCode.png" alt="打赏二维码" class="donation-qr" />
+        </div>
       </div>
     </section>
   </div>
@@ -240,6 +259,7 @@
   <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>
   <link rel="stylesheet" href="../node_modules/flatpickr/dist/flatpickr.min.css">
   <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <script type="module" src="./renderer.js"></script>
 </body>

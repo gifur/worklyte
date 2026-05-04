@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimizeToTray: async () => {
     return ipcRenderer.invoke('minimize-to-tray')
   },
+  getPackageInfo: async () => {
+    return ipcRenderer.invoke('get-package-info')
+  },
   updateFloatingData: async (data) => {
     return ipcRenderer.invoke('update-floating-data', data)
   },

@@ -42,6 +42,12 @@ const drinkRemindersCountEl = document.getElementById('drinkRemindersCount')
 const totalWorkTimeEl = document.getElementById('totalWorkTime')
 const totalOvertimeEl = document.getElementById('totalOvertime')
 const detailsGrid = document.getElementById('detailsGrid')
+const statsChartCanvas = document.getElementById('statsLineChart')
+const aboutAuthorEl = document.getElementById('aboutAuthor')
+const aboutVersionEl = document.getElementById('aboutVersion')
+const appVersionEl = document.getElementById('appVersion')
+
+let statsChart = null
 
 function updateAutoStartStatus() {
   const statusEl = document.getElementById('autoStartStatus')
@@ -217,7 +223,8 @@ const DEFAULTS = {
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
   showFloatingBallOnMain: true,
-  mode: 'detect'
+  mode: 'detect',
+  closeAction: 'ask'
 }
 
 let settings = {}
@@ -376,6 +383,139 @@ function updateStatsDisplay(stats) {
   if (totalOvertimeEl) totalOvertimeEl.textContent = `${stats.overtime.toFixed(2)} 分钟`
 }
 
+function initStatsChart() {
+  if (!statsChartCanvas) return
+  if (!window.Chart) {
+    console.warn('Chart.js is not loaded, chart will not be displayed')
+    return
+  }
+  const ctx = statsChartCanvas.getContext('2d')
+  statsChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: '眨眼提醒',
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37,99,235,0.2)',
+          tension: 0.2,
+          borderWidth: 2,
+          data: []
+        },
+        {
+          label: '久坐提醒',
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,0.2)',
+          tension: 0.2,
+          borderWidth: 2,
+          data: []
+        },
+        {
+          label: '喝水提醒',
+          borderColor: '#f59e0b',
+          backgroundColor: 'rgba(245,158,11,0.2)',
+          tension: 0.2,
+          borderWidth: 2,
+          data: []
+        },
+        {
+          label: '工作时长',
+          borderColor: '#8b5cf6',
+          backgroundColor: 'rgba(139,92,246,0.2)',
+          tension: 0.2,
+          borderWidth: 2,
+          data: []
+        },
+        {
+          label: '加班时长',
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239,68,68,0.2)',
+          tension: 0.2,
+          borderWidth: 2,
+          data: []
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top'
+        },
+        tooltip: {
+          mode: 'index',
+          intersect: false
+        }
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: '日期'
+          }
+        },
+        y: {
+          title: {
+            display: true,
+            text: '数值'
+          },
+          beginAtZero: true
+        }
+      }
+    }
+  })
+}
+
+function updateStatsChart(startDate, endDate) {
+  if (!statsChart) return
+  const labels = []
+  const blinkRemindersData = []
+  const sitRemindersData = []
+  const drinkRemindersData = []
+  const workTimeData = []
+  const overtimeData = []
+
+  const current = new Date(startDate)
+  const end = new Date(endDate)
+
+  while (current <= end) {
+    const dateStr = formatLocalDate(current)
+    labels.push(dateStr)
+    const stats = loadDailyStatsForDate(dateStr)
+    blinkRemindersData.push(stats.blinkReminders || 0)
+    sitRemindersData.push(stats.sitReminders || 0)
+    drinkRemindersData.push(stats.drinkReminders || 0)
+    workTimeData.push(stats.workTime || 0)
+    overtimeData.push(stats.overtime || 0)
+    current.setDate(current.getDate() + 1)
+  }
+
+  statsChart.data.labels = labels
+  statsChart.data.datasets[0].data = blinkRemindersData
+  statsChart.data.datasets[1].data = sitRemindersData
+  statsChart.data.datasets[2].data = drinkRemindersData
+  statsChart.data.datasets[3].data = workTimeData
+  statsChart.data.datasets[4].data = overtimeData
+  statsChart.update()
+  console.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
+}
+
+function loadPackageInfo() {
+  if (!window.electronAPI?.getPackageInfo) return
+  window.electronAPI.getPackageInfo().then(info => {
+    if (info) {
+      if (aboutAuthorEl) aboutAuthorEl.textContent = info.author || '未知'
+      if (aboutVersionEl) aboutVersionEl.textContent = info.version || '1.0.0'
+      if (appVersionEl) appVersionEl.textContent = info.version || '1.0.0'
+      console.info('Loaded package info:', info)
+    }
+  }).catch(err => {
+    console.warn('Failed to load package info', err)
+  })
+}
+
 function refreshStats() {
   let selectedDates = []
   if (dateRangeInput && dateRangeInput._flatpickr && dateRangeInput._flatpickr.selectedDates) {
@@ -416,6 +556,7 @@ function refreshStats() {
   const stats = getStatsForPeriod(startDate, endDate)
   updateStatsDisplay(stats)
   renderStatsDetails(startDate, endDate, period)
+  updateStatsChart(startDate, endDate)
   console.log(`Refreshed stats for period ${period}:`, stats)
 }
 
@@ -543,6 +684,7 @@ function initStatsPage() {
     dateRangeInput.addEventListener('change', refreshStats)
   }
 
+  initStatsChart()
   // Initial refresh
   refreshStats()
 }
@@ -559,6 +701,8 @@ function applySettingsFromForm () {
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
   settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
   settings.startMinimized = settingsForm.elements['startMinimized'].checked
+  settings.closeAction = settingsForm.elements['closeAction']?.value || 'ask'
+  settings.dontAskCloseAction = settings.closeAction !== 'ask'
 }
 
 function populateSettingsForm () {
@@ -573,6 +717,12 @@ function populateSettingsForm () {
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
   settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
   settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
+  if (settingsForm.elements['closeAction']) {
+    const selected = settings.closeAction || 'ask'
+    Array.from(settingsForm.elements['closeAction']).forEach(radio => {
+      if (radio.value === selected) radio.checked = true
+    })
+  }
 }
 
 async function loadModels () {
@@ -1224,6 +1374,7 @@ async function setup () {
   settings = await loadSettings()
   currentMode = settings.mode || 'detect'
   await initI18n('zh-CN')
+  await loadPackageInfo()
   await loadModels()
   await loadPoseModel()
   attachEvents()
