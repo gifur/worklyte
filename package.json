@@ -15,7 +15,7 @@
     "tdd": "vitest --watch test"
   },
   "keywords": [],
-  "author": "",
+  "author": "润物无声/Movv",
   "devDependencies": {
     "cross-env": "^10.1.0",
     "electron": "^41.4.0",
@@ -28,11 +28,9 @@
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-webgl": "^4.22.0",
     "active-win": "^8.2.1",
-    "auto-launch": "^5.0.6",
     "electron-log": "^5.4.3",
     "electron-store": "^11.0.2",
     "face-api.js": "^0.22.2",
-    "flatpickr": "^4.6.13",
     "i18next": "^26.0.8"
   }
 }
