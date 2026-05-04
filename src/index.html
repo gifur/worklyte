@@ -35,6 +35,7 @@
       <nav class="app-nav" role="navigation" aria-label="主导航">
         <button id="navMain" class="nav-item active">主界面</button>
         <button id="navSettings" class="nav-item">设置</button>
+        <button id="navStats" class="nav-item">统计</button>
         <button id="navAbout" class="nav-item">关于</button>
       </nav>
     </div>
@@ -138,6 +139,7 @@
         </label>
         <label class="checkbox-label">
           <input type="checkbox" name="autoStartOnBoot" /> 开机后自动启动应用
+          <span id="autoStartStatus" class="status-indicator"></span>
         </label>
         <label class="checkbox-label">
           <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
@@ -148,6 +150,58 @@
           <button type="submit" class="primary">保存</button>
         </div>
       </form>
+    </section>
+
+    <section id="statsPage" class="page">
+      <div class="page-header">
+        <h2>统计数据</h2>
+        <p>查看工作健康数据的详细统计</p>
+      </div>
+      <div class="stats-controls">
+        <div class="date-filter">
+          <label for="dateRange">选择时间范围：</label>
+          <input type="text" id="dateRange" placeholder="选择日期范围" />
+        </div>
+        <div class="period-filter">
+          <label for="periodSelect">统计周期：</label>
+          <select id="periodSelect">
+            <option value="day">按日</option>
+            <option value="week">按周</option>
+            <option value="month">按月</option>
+            <option value="quarter">按季度</option>
+            <option value="year">按年</option>
+          </select>
+        </div>
+        <button id="refreshStats" class="secondary">刷新统计</button>
+        <button id="resetAllStats" class="danger">重置所有数据</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>眨眼提醒次数</h3>
+          <div class="stat-value" id="blinkRemindersCount">0</div>
+          <p class="stat-desc">未眨眼提醒触发次数</p>
+        </div>
+        <div class="stat-card">
+          <h3>久坐提醒次数</h3>
+          <div class="stat-value" id="sitRemindersCount">0</div>
+          <p class="stat-desc">久坐提醒触发次数</p>
+        </div>
+        <div class="stat-card">
+          <h3>喝水提醒次数</h3>
+          <div class="stat-value" id="drinkRemindersCount">0</div>
+          <p class="stat-desc">喝水提醒触发次数</p>
+        </div>
+        <div class="stat-card">
+          <h3>工作时间总时长</h3>
+          <div class="stat-value" id="totalWorkTime">0.00 分钟</div>
+          <p class="stat-desc">总工作时间统计</p>
+        </div>
+        <div class="stat-card">
+          <h3>加班时间总时长</h3>
+          <div class="stat-value" id="totalOvertime">0.00 分钟</div>
+          <p class="stat-desc">总加班时间统计</p>
+        </div>
+      </div>
     </section>
 
     <section id="aboutPage" class="page">
@@ -165,6 +219,8 @@
   </div>
 
   <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>
+  <link rel="stylesheet" href="../node_modules/flatpickr/dist/flatpickr.min.css">
+  <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
   <script type="module" src="./renderer.js"></script>
 </body>

@@ -9,9 +9,11 @@ const btnStop = document.getElementById('btnStop')
 const toggleVideo = document.getElementById('toggleVideo')
 const navMain = document.getElementById('navMain')
 const navSettings = document.getElementById('navSettings')
+const navStats = document.getElementById('navStats')
 const navAbout = document.getElementById('navAbout')
 const mainPage = document.getElementById('mainPage')
 const settingsPage = document.getElementById('settingsPage')
+const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
 const statusPresence = document.getElementById('statusPresence')
@@ -28,6 +30,32 @@ const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
 const delayButton = document.getElementById('delayButton')
+
+// Stats page elements
+const dateRangeInput = document.getElementById('dateRange')
+const periodSelect = document.getElementById('periodSelect')
+const refreshStatsBtn = document.getElementById('refreshStats')
+const resetAllStatsBtn = document.getElementById('resetAllStats')
+const blinkRemindersCountEl = document.getElementById('blinkRemindersCount')
+const sitRemindersCountEl = document.getElementById('sitRemindersCount')
+const drinkRemindersCountEl = document.getElementById('drinkRemindersCount')
+const totalWorkTimeEl = document.getElementById('totalWorkTime')
+const totalOvertimeEl = document.getElementById('totalOvertime')
+
+function updateAutoStartStatus() {
+  const statusEl = document.getElementById('autoStartStatus')
+  if (!statusEl) return
+
+  // Since we can't easily check the actual registry status from renderer,
+  // we'll just indicate that the setting was applied
+  if (settings.autoStartOnBoot) {
+    statusEl.className = 'status-indicator success'
+    statusEl.title = '开机自启动已启用'
+  } else {
+    statusEl.className = 'status-indicator'
+    statusEl.title = '开机自启动已禁用'
+  }
+}
 
 function showStatusMessage(message) {
   statusMessage.textContent = message
@@ -53,10 +81,21 @@ function showAppNotification(title, message, duration = 4500) {
   }, duration)
 }
 
-function notifyReminder(title, message) {
+function notifyReminder(title, message, type = null) {
   showAppNotification(title, message)
   if (window.electronAPI?.showNotification) {
     window.electronAPI.showNotification(title, message)
+  }
+
+  // Record statistics
+  if (type) {
+    const today = new Date().toISOString().split('T')[0]
+    const stats = loadDailyStatsForDate(today)
+    if (type === 'blink') stats.blinkReminders++
+    else if (type === 'sit') stats.sitReminders++
+    else if (type === 'drink') stats.drinkReminders++
+    saveDailyStats(today, stats)
+    console.log(`Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
   }
 }
 
@@ -90,10 +129,11 @@ function updateModeUI() {
 }
 
 function showPage(pageId) {
-  const pageList = [mainPage, settingsPage, aboutPage]
+  const pageList = [mainPage, settingsPage, statsPage, aboutPage]
   const navMap = {
     mainPage: navMain,
     settingsPage: navSettings,
+    statsPage: navStats,
     aboutPage: navAbout
   }
   pageList.forEach(page => {
@@ -220,6 +260,8 @@ async function saveSettings () {
     if (window.electronAPI && window.electronAPI.setSettings) {
       await window.electronAPI.setSettings(settings)
     }
+    // Update auto-start status indicator
+    updateAutoStartStatus()
   } catch (err) {
     console.warn('settings save failed, fallback to localStorage', err)
   }
@@ -233,6 +275,204 @@ function loadDailyStats() {
   if (savedWork) dailyWorkTime = parseFloat(savedWork)
   if (savedOvertime) dailyOvertime = parseFloat(savedOvertime)
   if (savedDate) lastDate = savedDate
+}
+
+// Statistics data management
+function saveDailyStats(date, stats) {
+  const key = `worklyte.stats.${date}`
+  localStorage.setItem(key, JSON.stringify(stats))
+  console.log(`Saved stats for ${date}:`, stats)
+}
+
+function loadDailyStatsForDate(date) {
+  const key = `worklyte.stats.${date}`
+  const data = localStorage.getItem(key)
+  return data ? JSON.parse(data) : {
+    blinkReminders: 0,
+    sitReminders: 0,
+    drinkReminders: 0,
+    workTime: 0,
+    overtime: 0
+  }
+}
+
+function getStatsForPeriod(startDate, endDate) {
+  const stats = {
+    blinkReminders: 0,
+    sitReminders: 0,
+    drinkReminders: 0,
+    workTime: 0,
+    overtime: 0
+  }
+
+  const current = new Date(startDate)
+  const end = new Date(endDate)
+
+  while (current <= end) {
+    const dateStr = current.toISOString().split('T')[0] // YYYY-MM-DD format
+    const dailyStats = loadDailyStatsForDate(dateStr)
+    stats.blinkReminders += dailyStats.blinkReminders || 0
+    stats.sitReminders += dailyStats.sitReminders || 0
+    stats.drinkReminders += dailyStats.drinkReminders || 0
+    stats.workTime += dailyStats.workTime || 0
+    stats.overtime += dailyStats.overtime || 0
+    current.setDate(current.getDate() + 1)
+  }
+
+  return stats
+}
+
+function getWeekRange(date) {
+  const d = new Date(date)
+  const day = d.getDay()
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1) // Adjust for Sunday
+  const start = new Date(d.setDate(diff))
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(start)
+  end.setDate(start.getDate() + 6)
+  end.setHours(23, 59, 59, 999)
+  return { start, end }
+}
+
+function getMonthRange(date) {
+  const d = new Date(date)
+  const start = new Date(d.getFullYear(), d.getMonth(), 1)
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 0)
+  end.setHours(23, 59, 59, 999)
+  return { start, end }
+}
+
+function getQuarterRange(date) {
+  const d = new Date(date)
+  const quarter = Math.floor(d.getMonth() / 3)
+  const start = new Date(d.getFullYear(), quarter * 3, 1)
+  const end = new Date(d.getFullYear(), (quarter + 1) * 3, 0)
+  end.setHours(23, 59, 59, 999)
+  return { start, end }
+}
+
+function getYearRange(date) {
+  const d = new Date(date)
+  const start = new Date(d.getFullYear(), 0, 1)
+  const end = new Date(d.getFullYear(), 11, 31)
+  end.setHours(23, 59, 59, 999)
+  return { start, end }
+}
+
+function updateStatsDisplay(stats) {
+  if (blinkRemindersCountEl) blinkRemindersCountEl.textContent = stats.blinkReminders
+  if (sitRemindersCountEl) sitRemindersCountEl.textContent = stats.sitReminders
+  if (drinkRemindersCountEl) drinkRemindersCountEl.textContent = stats.drinkReminders
+  if (totalWorkTimeEl) totalWorkTimeEl.textContent = `${stats.workTime.toFixed(2)} 分钟`
+  if (totalOvertimeEl) totalOvertimeEl.textContent = `${stats.overtime.toFixed(2)} 分钟`
+}
+
+function refreshStats() {
+  let selectedDates = []
+  if (dateRangeInput && dateRangeInput._flatpickr && dateRangeInput._flatpickr.selectedDates) {
+    selectedDates = dateRangeInput._flatpickr.selectedDates
+  }
+  if (selectedDates.length === 0) {
+    // Default to today
+    selectedDates.push(new Date())
+  }
+
+  const period = periodSelect ? periodSelect.value : 'day'
+  let startDate, endDate
+
+  if (period === 'day') {
+    startDate = new Date(selectedDates[0])
+    startDate.setHours(0, 0, 0, 0)
+    endDate = new Date(selectedDates[0])
+    endDate.setHours(23, 59, 59, 999)
+  } else if (period === 'week') {
+    const range = getWeekRange(selectedDates[0])
+    startDate = range.start
+    endDate = range.end
+  } else if (period === 'month') {
+    const range = getMonthRange(selectedDates[0])
+    startDate = range.start
+    endDate = range.end
+  } else if (period === 'quarter') {
+    const range = getQuarterRange(selectedDates[0])
+    startDate = range.start
+    endDate = range.end
+  } else if (period === 'year') {
+    const range = getYearRange(selectedDates[0])
+    startDate = range.start
+    endDate = range.end
+  }
+
+  const stats = getStatsForPeriod(startDate, endDate)
+  updateStatsDisplay(stats)
+  console.log(`Refreshed stats for period ${period}:`, stats)
+}
+
+function resetAllStats() {
+  if (!confirm('确定要重置所有统计数据吗？此操作不可撤销。')) {
+    return
+  }
+
+  // Clear all stats from localStorage
+  const keys = Object.keys(localStorage)
+  keys.forEach(key => {
+    if (key.startsWith('worklyte.stats.')) {
+      localStorage.removeItem(key)
+    }
+  })
+
+  // Reset current daily stats
+  dailyWorkTime = 0
+  dailyOvertime = 0
+  localStorage.setItem('worklyte.dailyWorkTime', '0')
+  localStorage.setItem('worklyte.dailyOvertime', '0')
+
+  // Refresh display
+  refreshStats()
+  console.log('All statistics data has been reset')
+}
+
+function initStatsPage() {
+  if (!dateRangeInput || !periodSelect) return
+
+  // Initialize flatpickr
+  if (window.flatpickr) {
+    window.flatpickr(dateRangeInput, {
+      mode: 'single',
+      dateFormat: 'Y-m-d',
+      defaultDate: new Date(),
+      locale: {
+        firstDayOfWeek: 1, // Monday
+        weekdays: {
+          shorthand: ['日', '一', '二', '三', '四', '五', '六'],
+          longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+        },
+        months: {
+          shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+          longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
+        }
+      }
+    })
+  } else {
+    console.warn('Flatpickr not loaded, date picker will not be available')
+  }
+
+  // Event listeners
+  if (periodSelect) {
+    periodSelect.addEventListener('change', refreshStats)
+  }
+  if (refreshStatsBtn) {
+    refreshStatsBtn.addEventListener('click', refreshStats)
+  }
+  if (resetAllStatsBtn) {
+    resetAllStatsBtn.addEventListener('click', resetAllStats)
+  }
+  if (dateRangeInput) {
+    dateRangeInput.addEventListener('change', refreshStats)
+  }
+
+  // Initial refresh
+  refreshStats()
 }
 
 function applySettingsFromForm () {
@@ -421,6 +661,11 @@ function attachEvents () {
     navSettings.addEventListener('click', () => {
       populateSettingsForm()
       showPage('settingsPage')
+    })
+  }
+  if (navStats) {
+    navStats.addEventListener('click', () => {
+      showPage('statsPage')
     })
   }
   if (navAbout) {
@@ -715,7 +960,7 @@ function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   statusBlink.textContent = `眨眼：${sinceBlink.toFixed(1)}s 已上次`
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
-    notifyReminder('Worklyte', '请记得眨眼')
+    notifyReminder('Worklyte', '请记得眨眼', 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
@@ -727,7 +972,7 @@ function updateSitting (isSitting) {
     const elapsedMin = (Date.now() - sittingStart) / 1000 / 60
     statusSit.textContent = `久坐：${elapsedMin.toFixed(1)} 分钟`
     if (elapsedMin > (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin)) {
-      notifyReminder('Worklyte', '久坐已超时，请活动一下')
+      notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit')
       sittingStart = Date.now()
     }
   } else {
@@ -782,7 +1027,7 @@ function detectDrinking (pose) {
   // 检查未喝水时间
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
-    notifyReminder('Worklyte', '请记得喝水')
+    notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
   }
 }
@@ -914,6 +1159,7 @@ async function setup () {
   populateSettingsForm()
   loadDailyStats()
   updateModeUI()
+  updateAutoStartStatus() // Update auto-start status indicator
   if (typeof showPage === 'function') showPage('mainPage')
   await autoStartCamera()
 
@@ -971,9 +1217,18 @@ function updateWorkTime() {
     localStorage.setItem('worklyte.dailyWorkTime', dailyWorkTime.toString())
     localStorage.setItem('worklyte.dailyOvertime', dailyOvertime.toString())
     localStorage.setItem('worklyte.lastDate', lastDate)
+
+    // Save to daily stats
+    const today = new Date().toISOString().split('T')[0]
+    const stats = loadDailyStatsForDate(today)
+    stats.workTime = dailyWorkTime
+    stats.overtime = dailyOvertime
+    saveDailyStats(today, stats)
+
     updateWorkTimeDisplay()
     sendFloatingData()
   }
 }
 
+initStatsPage()
 setup()

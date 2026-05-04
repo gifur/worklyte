@@ -225,7 +225,7 @@ app.whenReady().then(async () => {
             console.log('Auto-launch disabled')
         }
     } catch (error) {
-        console.error('Failed to setup auto-launch:', error)
+        console.warn('Auto-launch setup failed (this is normal on some systems):', error.message)
     }
 
     screen.on('display-metrics-changed', () => {
@@ -262,7 +262,7 @@ ipcMain.handle('set-settings', async (_event, settings) => {
           console.log('Auto-launch disabled via settings')
         }
     } catch (error) {
-        console.error('Failed to update auto-launch:', error)
+        console.warn('Auto-launch update failed (this is normal on some systems):', error.message)
     }
   }
   return store.store
