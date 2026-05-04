@@ -951,8 +951,10 @@ function attachEvents () {
       const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
       if (confirmed) {
         console.log('User confirmed restoring settings to defaults')
-        await window.electronAPI.resetSettings()
-        await loadSettings()
+        const newSettings = await window.electronAPI.resetSettings()
+        console.log('Reset settings returned:', newSettings)
+        settings = newSettings
+        console.log('Settings object updated to:', settings)
         populateSettingsForm()
         updateAutoStartStatus()
         updateModeUI()
