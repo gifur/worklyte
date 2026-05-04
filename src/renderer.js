@@ -90,7 +90,7 @@ function notifyReminder(title, message, type = null) {
 
   // Record statistics
   if (type) {
-    const today = new Date().toISOString().split('T')[0]
+    const today = formatLocalDate(new Date())
     const stats = loadDailyStatsForDate(today)
     if (type === 'blink') stats.blinkReminders++
     else if (type === 'sit') stats.sitReminders++
@@ -297,6 +297,14 @@ function loadDailyStatsForDate(date) {
   }
 }
 
+function formatLocalDate(date) {
+  const d = new Date(date)
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function getStatsForPeriod(startDate, endDate) {
   const stats = {
     blinkReminders: 0,
@@ -310,7 +318,7 @@ function getStatsForPeriod(startDate, endDate) {
   const end = new Date(endDate)
 
   while (current <= end) {
-    const dateStr = current.toISOString().split('T')[0] // YYYY-MM-DD format
+    const dateStr = formatLocalDate(current)
     const dailyStats = loadDailyStatsForDate(dateStr)
     stats.blinkReminders += dailyStats.blinkReminders || 0
     stats.sitReminders += dailyStats.sitReminders || 0
@@ -378,6 +386,7 @@ function refreshStats() {
     selectedDates.push(new Date())
   }
 
+  console.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
   const period = periodSelect ? periodSelect.value : 'day'
   let startDate, endDate
 
@@ -439,7 +448,7 @@ function renderStatsDetails(startDate, endDate, period) {
 
   let renderedDays = 0
   while (current <= end) {
-    const dateStr = current.toISOString().split('T')[0]
+    const dateStr = formatLocalDate(current)
     const stats = loadDailyStatsForDate(dateStr)
     const details = []
 
@@ -468,7 +477,7 @@ function renderStatsDetails(startDate, endDate, period) {
   }
 
   detailsGrid.innerHTML = cells.join('')
-  console.info(`Rendered stats calendar for ${startDate.toISOString().split('T')[0]} - ${endDate.toISOString().split('T')[0]} with ${renderedDays} day blocks`)  
+  console.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
 }
 
 function resetAllStats() {
@@ -1282,7 +1291,7 @@ function updateWorkTime() {
     localStorage.setItem('worklyte.lastDate', lastDate)
 
     // Save to daily stats
-    const today = new Date().toISOString().split('T')[0]
+    const today = formatLocalDate(new Date())
     const stats = loadDailyStatsForDate(today)
     stats.workTime = dailyWorkTime
     stats.overtime = dailyOvertime
