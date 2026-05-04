@@ -133,7 +133,7 @@ function createTray() {
   const contextMenu = Menu.buildFromTemplate([
     { label: '打开 Worklyte', click: showMainWindow },
     { type: 'separator' },
-    { label: '退出', click: () => {
+    { label: '退出 Worklyte', click: () => {
       appIsQuiting = true
       app.quit()
     } }
