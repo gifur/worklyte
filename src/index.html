@@ -89,11 +89,11 @@
         </article>
         <article class="card">
           <h2>工作时间统计</h2>
-          <div id="statusWorkTime">正常：0.0 分钟，加班：0.0 分钟</div>
+          <div id="statusWorkTime">正常：0.0 分钟<br/>加班：0.0 分钟</div>
         </article>
         <article class="card">
           <h2>人体活动记录</h2>
-          <div id="statusActivity">最后进入：-, 最后离开：-</div>
+          <div id="statusActivity">最后进入：-<br/>最后离开：-</div>
         </article>
       </section>
 
@@ -236,15 +236,15 @@
     <section id="aboutPage" class="page">
       <div class="page-header">
         <h2>关于 Worklyte</h2>
-        <p>Worklyte 是一款专注工作健康监测的桌面应用。</p>
+        <p>Worklyte 是一款专注工作健康监测的桌面应用</p>
       </div>
       <div class="about-card">
         <div><strong>软件名称：</strong>Worklyte</div>
         <div><strong>版本：</strong><span id="aboutVersion">1.0.0</span></div>
         <div><strong>创建者：</strong><span id="aboutAuthor">Worklyte 团队</span></div>
-        <div><strong>说明：</strong>提供眨眼提醒、久坐提示和工作时长统计，支持勿扰与延后模式。</div>
+        <div><strong>说明：</strong>提供眨眼提醒、久坐提示和工作时长统计，支持勿扰与延后模式</div>
         <div class="donation-section">
-          <div class="donation-title">打赏支持</div>
+          <div class="donation-title">如果您觉得程序对你有帮助，欢迎打赏支持</div>
           <img id="donationQRCode" src="../assets/QRCode.png" alt="打赏二维码" class="donation-qr" />
         </div>
       </div>
@@ -258,11 +258,9 @@
       <div class="confirm-content">
         <h3 id="confirmTitle">请确认</h3>
         <p id="confirmMessage">确认操作</p>
+        <label id="confirmCheckboxLabel" class="confirm-checkbox-label hidden"><input type="checkbox" id="confirmCheckbox" /> <span id="confirmCheckboxText">记住我的选择</span></label>
       </div>
-      <div class="confirm-actions">
-        <button id="confirmCancel" type="button" class="secondary">取消</button>
-        <button id="confirmAccept" type="button" class="danger">确认</button>
-      </div>
+      <div id="confirmActions" class="confirm-actions"></div>
     </div>
   </div>
 

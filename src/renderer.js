@@ -47,9 +47,12 @@ const aboutAuthorEl = document.getElementById('aboutAuthor')
 const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
 const confirmModal = document.getElementById('confirmModal')
+const confirmTitleEl = document.getElementById('confirmTitle')
 const confirmMessageEl = document.getElementById('confirmMessage')
-const confirmAcceptBtn = document.getElementById('confirmAccept')
-const confirmCancelBtn = document.getElementById('confirmCancel')
+const confirmCheckboxLabel = document.getElementById('confirmCheckboxLabel')
+const confirmCheckbox = document.getElementById('confirmCheckbox')
+const confirmCheckboxText = document.getElementById('confirmCheckboxText')
+const confirmActions = document.getElementById('confirmActions')
 
 let confirmResolve = null
 let statsChart = null
@@ -78,17 +81,40 @@ function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
 }
 
-function openConfirmDialog(message) {
-  if (!confirmModal || !confirmMessageEl) return Promise.resolve(false)
+function showModalDialog({ title = '请确认', message = '', buttons = [], showCheckbox = false, checkboxLabel = '', checkboxChecked = false }) {
+  if (!confirmModal || !confirmMessageEl || !confirmTitleEl || !confirmActions) return Promise.resolve({ response: 2, checkboxChecked: false })
+
+  confirmTitleEl.textContent = title
   confirmMessageEl.textContent = message
+  confirmActions.innerHTML = ''
   confirmModal.classList.remove('hidden')
   confirmModal.setAttribute('aria-hidden', 'false')
+
+  if (showCheckbox) {
+    confirmCheckboxLabel.classList.remove('hidden')
+    confirmCheckboxText.textContent = checkboxLabel || '记住我的选择'
+    confirmCheckbox.checked = checkboxChecked
+  } else {
+    confirmCheckboxLabel.classList.add('hidden')
+    confirmCheckbox.checked = false
+  }
+
   return new Promise(resolve => {
     confirmResolve = resolve
+    buttons.forEach((button, index) => {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = button.class || 'secondary'
+      btn.textContent = button.label
+      btn.addEventListener('click', () => {
+        closeDialog({ response: index, checkboxChecked: confirmCheckbox.checked })
+      })
+      confirmActions.appendChild(btn)
+    })
   })
 }
 
-function closeConfirmDialog(result) {
+function closeDialog(result) {
   if (!confirmModal) return
   confirmModal.classList.add('hidden')
   confirmModal.setAttribute('aria-hidden', 'true')
@@ -98,14 +124,39 @@ function closeConfirmDialog(result) {
   }
 }
 
+function openConfirmDialog(message) {
+  return showModalDialog({
+    title: '请确认',
+    message,
+    buttons: [
+      { label: '取消', class: 'secondary' },
+      { label: '确认', class: 'danger' }
+    ],
+    showCheckbox: false
+  }).then(result => result.response === 1)
+}
+
+function openCloseDialog() {
+  return showModalDialog({
+    title: '关闭 Worklyte',
+    message: '选择关闭行为',
+    buttons: [
+      { label: '关闭程序', class: 'danger' },
+      { label: '最小化到托盘', class: 'primary' },
+      { label: '取消', class: 'secondary' }
+    ],
+    showCheckbox: true,
+    checkboxLabel: '记住我的选择，下次不再询问',
+    checkboxChecked: false
+  })
+}
+
 function initializeConfirmDialog() {
-  if (!confirmModal || !confirmAcceptBtn || !confirmCancelBtn) return
-  confirmAcceptBtn.addEventListener('click', () => closeConfirmDialog(true))
-  confirmCancelBtn.addEventListener('click', () => closeConfirmDialog(false))
-  confirmModal.querySelector('.confirm-backdrop')?.addEventListener('click', () => closeConfirmDialog(false))
+  if (!confirmModal) return
+  confirmModal.querySelector('.confirm-backdrop')?.addEventListener('click', () => closeDialog({ response: 2, checkboxChecked: false }))
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !confirmModal.classList.contains('hidden')) {
-      closeConfirmDialog(false)
+      closeDialog({ response: 2, checkboxChecked: false })
     }
   })
 }
@@ -1410,13 +1461,15 @@ function isWorkTime() {
 }
 
 function updateWorkTimeDisplay() {
-  statusWorkTime.textContent = `正常：${dailyWorkTime.toFixed(1)} 分钟，加班：${dailyOvertime.toFixed(1)} 分钟`
+  statusWorkTime.textContent = `正常：${dailyWorkTime.toFixed(1)} 分钟\n加班：${dailyOvertime.toFixed(1)} 分钟`
+  statusWorkTime.style.whiteSpace = "pre-wrap"
 }
 
 function updateActivityDisplay() {
   const lastEnter = lastPresenceTime ? new Date(lastPresenceTime).toLocaleTimeString() : '-'
   const lastLeave = lastAbsenceTime ? new Date(lastAbsenceTime).toLocaleTimeString() : '-'
-  statusActivity.textContent = `最后进入：${lastEnter}, 最后离开：${lastLeave}`
+  statusActivity.textContent = `最后进入：${lastEnter}\n最后离开：${lastLeave}`
+  statusActivity.style.whiteSpace = "pre-wrap"
 }
 
 async function setup () {
@@ -1428,6 +1481,14 @@ async function setup () {
   await loadPoseModel()
   attachEvents()
   initializeConfirmDialog()
+  if (window.electronAPI?.onShowCloseDialog) {
+    window.electronAPI.onShowCloseDialog(async () => {
+      console.log('Received close-dialog request from main process')
+      const result = await openCloseDialog()
+      console.log('User selected close dialog option:', result)
+      window.electronAPI.sendCloseDialogResult(result)
+    })
+  }
   resizeCanvas(640, 480)
   populateSettingsForm()
   loadDailyStats()

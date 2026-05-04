@@ -1,7 +1,7 @@
 import path from 'path'
 import fs from 'fs'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
 
@@ -78,18 +78,15 @@ function createWindow() {
                 app.quit()
                 console.log('User chose to quit on close')
             } else {
-                // First time or not remembered, show dialog
-                const choice = await dialog.showMessageBox(mainWindow, {
-                    type: 'question',
-                    buttons: ['关闭程序', '最小化到托盘', '取消'],
-                    defaultId: 1,
-                    cancelId: 2,
-                    title: '关闭 Worklyte',
-                    message: '选择关闭行为',
-                    detail: '您希望关闭窗口时做什么？',
-                    checkboxLabel: '记住我的选择，下次不再询问',
-                    checkboxChecked: false
+                // First time or not remembered, show custom close dialog in renderer
+                console.log('Sending close dialog request to renderer')
+                mainWindow.webContents.send('show-close-dialog')
+                const choice = await new Promise(resolve => {
+                  ipcMain.once('close-dialog-result', (_event, result) => {
+                    resolve(result)
+                  })
                 })
+                console.log('Close dialog result received:', choice)
 
                 if (choice.response === 0) { // 关闭程序
                     if (choice.checkboxChecked) {
