@@ -229,8 +229,10 @@ async function saveSettings () {
 function loadDailyStats() {
   const savedWork = localStorage.getItem('worklyte.dailyWorkTime')
   const savedOvertime = localStorage.getItem('worklyte.dailyOvertime')
+  const savedDate = localStorage.getItem('worklyte.lastDate')
   if (savedWork) dailyWorkTime = parseFloat(savedWork)
   if (savedOvertime) dailyOvertime = parseFloat(savedOvertime)
+  if (savedDate) lastDate = savedDate
 }
 
 function applySettingsFromForm () {
@@ -243,6 +245,8 @@ function applySettingsFromForm () {
   settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
   settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
+  settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
+  settings.startMinimized = settingsForm.elements['startMinimized'].checked
 }
 
 function populateSettingsForm () {
@@ -255,6 +259,8 @@ function populateSettingsForm () {
   settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
   settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
+  settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
+  settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
 }
 
 async function loadModels () {
@@ -431,6 +437,20 @@ function attachEvents () {
     setTimeout(hideStatusMessage, 1800)
   })
 
+  const restoreDefaultsBtn = document.getElementById('restoreDefaults')
+  if (restoreDefaultsBtn) {
+    restoreDefaultsBtn.addEventListener('click', async () => {
+      if (confirm('确定要还原所有设置到默认值吗？此操作不可撤销。')) {
+        await window.electronAPI.resetSettings()
+        await loadSettings()
+        populateSettingsForm()
+        showStatusMessage('已还原到默认设置')
+        setTimeout(hideStatusMessage, 1800)
+        console.log('Settings restored to defaults')
+      }
+    })
+  }
+
   toggleVideo.addEventListener('change', () => {
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
@@ -479,6 +499,7 @@ let lastAbsenceTime = null
 let dailyWorkTime = 0 // in minutes
 let dailyOvertime = 0 // in minutes
 let lastWorkCheckTime = Date.now()
+let lastDate = new Date().toDateString() // Track date for daily reset
 
 function onFaceResults(results) {
   const now = Date.now()
@@ -920,6 +941,20 @@ async function setup () {
 
 function updateWorkTime() {
   const now = Date.now()
+  const currentDate = new Date().toDateString()
+
+  // Check if it's a new day
+  if (currentDate !== lastDate) {
+    console.log(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
+    dailyWorkTime = 0
+    dailyOvertime = 0
+    lastDate = currentDate
+    // Save reset values
+    localStorage.setItem('worklyte.dailyWorkTime', '0')
+    localStorage.setItem('worklyte.dailyOvertime', '0')
+    localStorage.setItem('worklyte.lastDate', lastDate)
+  }
+
   const elapsedMs = now - lastWorkCheckTime
   const elapsedMin = elapsedMs / 60000
   lastWorkCheckTime = now
@@ -927,12 +962,15 @@ function updateWorkTime() {
   if (isPresent) {
     if (isWorkTime()) {
       dailyWorkTime += elapsedMin
+      console.debug(`Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
     } else {
       dailyOvertime += elapsedMin
+      console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
     }
     // Save to localStorage
     localStorage.setItem('worklyte.dailyWorkTime', dailyWorkTime.toString())
     localStorage.setItem('worklyte.dailyOvertime', dailyOvertime.toString())
+    localStorage.setItem('worklyte.lastDate', lastDate)
     updateWorkTimeDisplay()
     sendFloatingData()
   }

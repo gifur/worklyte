@@ -1,7 +1,8 @@
 import path from 'path'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen, dialog } from 'electron'
 import { fileURLToPath } from 'url'
+import AutoLaunch from 'auto-launch'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +17,11 @@ const configDefaults = {
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
   showFloatingBallOnMain: true,
-  mode: 'detect'
+  mode: 'detect',
+  autoStartOnBoot: false,
+  startMinimized: false,
+  closeAction: null, // 'quit' or 'minimize', null means first time
+  dontAskCloseAction: false
 }
 
 const store = new Store({ defaults: configDefaults })
@@ -28,6 +33,12 @@ let appIsQuiting = false
 const FLOAT_WIDTH = 280
 const FLOAT_HEIGHT = 220
 
+// Auto-launch setup
+const autoLauncher = new AutoLaunch({
+  name: 'Worklyte',
+  path: process.execPath
+})
+
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1120,
@@ -36,6 +47,7 @@ function createWindow() {
         minHeight: 720,
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
+        show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -48,11 +60,55 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
 
-    mainWindow.on('close', (event) => {
+    mainWindow.on('close', async (event) => {
         if (!appIsQuiting) {
             event.preventDefault()
-            mainWindow.hide()
-            updateFloatingWindowVisibility(store.get('showFloatingBall'))
+            const closeAction = store.get('closeAction')
+            const dontAsk = store.get('dontAskCloseAction')
+
+            if (dontAsk && closeAction === 'minimize') {
+                mainWindow.hide()
+                updateFloatingWindowVisibility(store.get('showFloatingBall'))
+                console.log('User chose to minimize to tray on close')
+            } else if (dontAsk && closeAction === 'quit') {
+                appIsQuiting = true
+                app.quit()
+                console.log('User chose to quit on close')
+            } else {
+                // First time or not remembered, show dialog
+                const choice = await dialog.showMessageBox(mainWindow, {
+                    type: 'question',
+                    buttons: ['关闭程序', '最小化到托盘', '取消'],
+                    defaultId: 1,
+                    cancelId: 2,
+                    title: '关闭 Worklyte',
+                    message: '选择关闭行为',
+                    detail: '您希望关闭窗口时做什么？',
+                    checkboxLabel: '记住我的选择，下次不再询问',
+                    checkboxChecked: false
+                })
+
+                if (choice.response === 0) { // 关闭程序
+                    if (choice.checkboxChecked) {
+                        store.set('closeAction', 'quit')
+                        store.set('dontAskCloseAction', true)
+                        console.log('User chose to quit and remember')
+                    }
+                    appIsQuiting = true
+                    app.quit()
+                } else if (choice.response === 1) { // 最小化到托盘
+                    if (choice.checkboxChecked) {
+                        store.set('closeAction', 'minimize')
+                        store.set('dontAskCloseAction', true)
+                        console.log('User chose to minimize and remember')
+                    }
+                    mainWindow.hide()
+                    updateFloatingWindowVisibility(store.get('showFloatingBall'))
+                } else {
+                    // 取消，不做任何事
+                    console.log('User cancelled close action')
+                }
+            }
         }
     });
     // ✅ 自动打开调试窗口
@@ -151,12 +207,26 @@ function createTray() {
   })
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
     createWindow();
     createTray();
     createFloatingWindow();
     updateFloatingWindowVisibility(store.get('showFloatingBall') && store.get('showFloatingBallOnMain'))
+
+    // Setup auto-launch
+    const autoStartEnabled = store.get('autoStartOnBoot')
+    try {
+        if (autoStartEnabled) {
+            await autoLauncher.enable()
+            console.log('Auto-launch enabled')
+        } else {
+            await autoLauncher.disable()
+            console.log('Auto-launch disabled')
+        }
+    } catch (error) {
+        console.error('Failed to setup auto-launch:', error)
+    }
 
     screen.on('display-metrics-changed', () => {
       repositionFloatingWindow()
@@ -179,8 +249,22 @@ ipcMain.handle('get-settings', () => {
   return store.store
 })
 
-ipcMain.handle('set-settings', (_event, settings) => {
+ipcMain.handle('set-settings', async (_event, settings) => {
   store.set(settings)
+  // Handle auto-launch setting change
+  if (settings.autoStartOnBoot !== undefined) {
+    try {
+        if (settings.autoStartOnBoot) {
+          await autoLauncher.enable()
+          console.log('Auto-launch enabled via settings')
+        } else {
+          await autoLauncher.disable()
+          console.log('Auto-launch disabled via settings')
+        }
+    } catch (error) {
+        console.error('Failed to update auto-launch:', error)
+    }
+  }
   return store.store
 })
 

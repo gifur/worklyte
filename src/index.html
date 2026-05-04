@@ -134,10 +134,17 @@
           <input type="checkbox" name="showFloatingBall" /> 显示悬浮球
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示悬浮球
+          <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示时同时显示悬浮球（默认关闭）
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" name="autoStartOnBoot" /> 开机后自动启动应用
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
         </label>
         <div class="settings-actions">
           <button type="reset" class="secondary">重置</button>
+          <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
           <button type="submit" class="primary">保存</button>
         </div>
       </form>
