@@ -14,8 +14,14 @@
     "coverage": "vitest run --coverage",
     "tdd": "vitest --watch test"
   },
-  "keywords": [],
-  "author": "润物无声/Movv",
+  "keywords": [
+    "Worklyte",
+    "Healthy",
+    "break",
+    "time",
+    "reminder"],
+  "icon": "build/icon.ico",
+  "author": "润物无声/Movv <guifaliao@hotmail.com>",
   "devDependencies": {
     "cross-env": "^10.1.0",
     "electron": "^41.4.0",
