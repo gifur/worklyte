@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onFloatingData: (callback) => {
     ipcRenderer.on('update-float-data', (_event, data) => callback(data))
   },
+  showMainWindow: async () => {
+    return ipcRenderer.invoke('show-main-window')
+  },
+  closeFloatingWindow: async () => {
+    return ipcRenderer.invoke('close-floating-window')
+  },
   showNotification: async (title, body) => {
     return ipcRenderer.invoke('show-notification', { title, body })
   },

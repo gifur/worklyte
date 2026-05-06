@@ -466,12 +466,49 @@ function getYearRange(date) {
   return { start, end }
 }
 
+function formatDuration(value, unit) {
+  if (value == null || value === '' || Number.isNaN(Number(value))) return '—'
+  const seconds = unit === 'm'
+    ? Number(value) * 60
+    : unit === 'h'
+      ? Number(value) * 3600
+      : Number(value)
+  const totalSeconds = Math.max(0, Math.round(seconds))
+
+  if (totalSeconds < 60) {
+    return formatSeconds(totalSeconds)
+  }
+
+  const days = Math.floor(totalSeconds / 86400)
+  const hours = Math.floor((totalSeconds % 86400) / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const secondsRemainder = totalSeconds % 60
+
+  const parts = []
+  if (days) parts.push(`${days}天`)
+  if (days || hours) {
+    if (hours) parts.push(`${hours}时`)
+  }
+  if (days || hours || minutes) {
+    if (minutes) parts.push(`${minutes}分`)
+  }
+  if (secondsRemainder || parts.length === 0) {
+    if (secondsRemainder) parts.push(formatSeconds(secondsRemainder))
+  }
+
+  return parts.join('')
+}
+
+function formatSeconds(secondsValue) {
+  return `${Math.round(secondsValue)}秒`
+}
+
 function updateStatsDisplay(stats) {
   if (blinkRemindersCountEl) blinkRemindersCountEl.textContent = stats.blinkReminders
   if (sitRemindersCountEl) sitRemindersCountEl.textContent = stats.sitReminders
   if (drinkRemindersCountEl) drinkRemindersCountEl.textContent = stats.drinkReminders
-  if (totalWorkTimeEl) totalWorkTimeEl.textContent = `${stats.workTime.toFixed(2)} 分钟`
-  if (totalOvertimeEl) totalOvertimeEl.textContent = `${stats.overtime.toFixed(2)} 分钟`
+  if (totalWorkTimeEl) totalWorkTimeEl.textContent = formatDuration(stats.workTime, 'm')
+  if (totalOvertimeEl) totalOvertimeEl.textContent = formatDuration(stats.overtime, 'm')
 }
 
 function initStatsChart() {
@@ -1280,7 +1317,7 @@ function updatePresence (present) {
 
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
-  statusBlink.textContent = `眨眼：${sinceBlink.toFixed(1)}s 已上次`
+  statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     notifyReminder('Worklyte', '请记得眨眼', 'blink')
     lastBlinkTime = Date.now()
@@ -1292,7 +1329,7 @@ function updateSitting (isSitting) {
   if (isSitting) {
     if (!sittingStart) sittingStart = Date.now()
     const elapsedMin = (Date.now() - sittingStart) / 1000 / 60
-    statusSit.textContent = `久坐：${elapsedMin.toFixed(1)} 分钟`
+    statusSit.textContent = `久坐：${formatDuration(elapsedMin, 'm')}`
     if (elapsedMin > (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin)) {
       notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit')
       sittingStart = Date.now()
@@ -1461,7 +1498,7 @@ function isWorkTime() {
 }
 
 function updateWorkTimeDisplay() {
-  statusWorkTime.textContent = `正常：${dailyWorkTime.toFixed(1)} 分钟\n加班：${dailyOvertime.toFixed(1)} 分钟`
+  statusWorkTime.textContent = `正常：${formatDuration(dailyWorkTime, 'm')}\n加班：${formatDuration(dailyOvertime, 'm')}`
   statusWorkTime.style.whiteSpace = "pre-wrap"
 }
 

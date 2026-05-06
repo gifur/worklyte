@@ -114,7 +114,7 @@ function createWindow() {
         }
     });
     // ✅ 自动打开调试窗口
-    // mainWindow.webContents.openDevTools()
+    mainWindow.webContents.openDevTools()
 }
 
 function createFloatingWindow() {
