@@ -20,6 +20,8 @@ const configDefaults = {
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
   showFloatingBallOnMain: false,
+  floatingOpacity: 0.9,
+  floatingBackgroundColor: '#111827',
   mode: 'detect',
   autoStartOnBoot: false,
   startMinimized: false,
@@ -286,6 +288,18 @@ ipcMain.handle('minimize-to-tray', () => {
   if (mainWindow) {
     mainWindow.hide()
     updateFloatingWindowVisibility(store.get('showFloatingBall'))
+  }
+})
+
+ipcMain.handle('show-main-window', () => {
+  showMainWindow()
+})
+
+ipcMain.handle('close-floating-window', () => {
+  if (floatWindow) {
+    store.set('showFloatingBall', false)
+    floatWindow.hide()
+    console.info('Floating window closed via right-click menu, showFloatingBall set false')
   }
 })
 
