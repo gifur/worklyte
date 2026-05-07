@@ -41,7 +41,7 @@ let floatWindow = null
 let appIsQuiting = false
 
 const FLOAT_WIDTH = 300
-const FLOAT_HEIGHT = 220
+const FLOAT_HEIGHT = 120
 
 function getDefaultFloatingPosition(display) {
   return {
