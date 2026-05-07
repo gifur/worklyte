@@ -56,15 +56,6 @@
           <button id="delayButton" class="primary">执行</button>
         </div>
       </section>
-      <div id="appNotification" class="app-notification" aria-live="polite" aria-atomic="true">
-        <div class="app-notification-content">
-          <div class="app-notification-header">
-            <span id="notifTitle">提醒</span>
-          </div>
-          <div id="notifBody" class="app-notification-body"></div>
-          <div id="notifActions" class="app-notification-actions"></div>
-        </div>
-      </div>
       <section class="controls">
         <div class="control-group">
           <label for="cameraSelect">摄像头</label>
@@ -96,6 +87,10 @@
           <h2>人体活动记录</h2>
           <div id="statusActivity">最后进入：-<br/>最后离开：-</div>
         </article>
+        <article class="card">
+          <h2>测试功能</h2>
+          <button id="btnTestSit" class="secondary">测试坐姿提醒</button>
+        </article>
       </section>
 
       <div class="video-pane">
@@ -114,7 +109,7 @@
           <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
         </label>
         <label>久坐提醒（分钟）
-          <input type="number" name="sitTimeoutMin" min="5" max="120" step="1" />
+          <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
         </label>
         <label>喝水提醒（分钟）
           <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />

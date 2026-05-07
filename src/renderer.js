@@ -23,10 +23,6 @@ const statusFocus = document.getElementById('statusFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
-const appNotification = document.getElementById('appNotification')
-const notifTitle = document.getElementById('notifTitle')
-const notifBody = document.getElementById('notifBody')
-const notifActions = document.getElementById('notifActions')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -163,58 +159,33 @@ function initializeConfirmDialog() {
   })
 }
 
-let notificationTimeout = null
-function showAppNotification(title, message, duration = 4500, actions = []) {
-  if (!appNotification || !notifTitle || !notifBody || !notifActions) return
-  notifTitle.textContent = title
-  notifBody.textContent = message
-  notifActions.innerHTML = ''
-
-  actions.forEach(action => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = action.class || 'secondary'
-    button.textContent = action.label
-    button.addEventListener('click', () => {
-      if (typeof action.callback === 'function') {
-        action.callback()
-      }
-      appNotification.classList.remove('show')
-      if (notificationTimeout) {
-        clearTimeout(notificationTimeout)
-        notificationTimeout = null
-      }
-    })
-    notifActions.appendChild(button)
-  })
-
-  appNotification.classList.add('show')
-  if (notificationTimeout) {
-    clearTimeout(notificationTimeout)
-  }
-  const effectiveDuration = actions.length > 0 ? Math.max(duration, 15000) : duration
-  notificationTimeout = setTimeout(() => {
-    appNotification.classList.remove('show')
-    notificationTimeout = null
-  }, effectiveDuration)
-}
-
 async function notifyReminder(title, message, type = null, actions = []) {
-  showAppNotification(title, message, 4500, actions)
   const externalActions = actions.map(action => action.label)
+  console.log(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
   if (window.electronAPI?.showNotification) {
     try {
       const result = await window.electronAPI.showNotification(title, message, { actions: externalActions })
-      console.info('external notification result', result)
+      console.info('[NOTIFY] External notification result:', result)
       if (result?.success && result?.action) {
+        console.info('[NOTIFY] External notification result:', result)
+        console.log('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
         const matchedAction = actions.find(a => a.label === result.action)
         if (matchedAction?.callback) {
-          console.info('external notification action clicked:', result.action)
-          matchedAction.callback()
+          console.info('[NOTIFY] Executing action callback for:', result.action)
+          try {
+            matchedAction.callback()
+            console.info('[NOTIFY] Action callback executed successfully')
+          } catch (error) {
+            console.error('[NOTIFY] Action callback failed:', error)
+          }
+        } else {
+          console.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
         }
+      } else {
+        console.info('[NOTIFY] No action taken by user or notification failed')
       }
     } catch (err) {
-      console.warn('external notification failed', err)
+      console.warn('[NOTIFY] External notification failed:', err)
     }
   }
 
@@ -226,7 +197,7 @@ async function notifyReminder(title, message, type = null, actions = []) {
     else if (type === 'sit') stats.sitReminders++
     else if (type === 'drink') stats.drinkReminders++
     saveDailyStats(today, stats)
-    console.log(`Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
+    console.log(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
   }
 }
 
@@ -1159,6 +1130,22 @@ function attachEvents () {
       }
     })
   }
+
+  const btnTestSit = document.getElementById('btnTestSit')
+  if (btnTestSit) {
+    btnTestSit.addEventListener('click', () => {
+      console.log('[TEST] Manually triggering sit reminder...')
+      // Simulate sitting for more than threshold
+      const thresholdMs = (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin) * 60 * 1000
+      sittingStart = Date.now() - thresholdMs - 1000 // 1 second over threshold
+      sitReminderActive = false
+      console.log(`[TEST] Set sittingStart to ${new Date(sittingStart).toISOString()}, threshold: ${settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin} min`)
+
+      // Trigger updateSitting with isSitting = true
+      updateSitting(true)
+      console.log('[TEST] Called updateSitting(true)')
+    })
+  }
 }
 
 // detection state
@@ -1413,25 +1400,34 @@ function updateBlinkStatus () {
 }
 
 function resetSittingTimer() {
+  const beforeReset = {
+    sittingStart: sittingStart ? new Date(sittingStart).toISOString() : null,
+    sitReminderActive,
+    lastSitReminderAt: lastSitReminderAt ? new Date(lastSitReminderAt).toISOString() : null
+  }
   sittingStart = Date.now()
   sitReminderActive = false
   lastSitReminderAt = null
-  if (notificationTimeout && appNotification.classList.contains('show')) {
-    appNotification.classList.remove('show')
-    clearTimeout(notificationTimeout)
-    notificationTimeout = null
+  const afterReset = {
+    sittingStart: sittingStart ? new Date(sittingStart).toISOString() : null,
+    sitReminderActive,
+    lastSitReminderAt: lastSitReminderAt ? new Date(lastSitReminderAt).toISOString() : null
   }
+  console.log('[RESET] Sitting timer reset:', { before: beforeReset, after: afterReset })
 }
 
 function updateSitting (isSitting) {
   const now = Date.now()
   const threshold = settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin
 
+  //console.log(`[SITTING] updateSitting called: isSitting=${isSitting}, sittingStart=${sittingStart ? new Date(sittingStart).toISOString() : 'null'}, sitReminderActive=${sitReminderActive}, threshold=${threshold}`)
+
   if (isSitting) {
     if (!sittingStart) {
       sittingStart = now
       sitReminderActive = false
       lastSitReminderAt = null
+      console.log(`[SITTING] Started sitting at ${new Date(sittingStart).toISOString()}`)
     }
 
     const elapsedMin = (now - sittingStart) / 1000 / 60
@@ -1441,6 +1437,7 @@ function updateSitting (isSitting) {
       if (!sitReminderActive && elapsedMin >= threshold) {
         sitReminderActive = true
         lastSitReminderAt = now
+        console.log(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
         notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit', [
           {
             label: '重置到下一次',
@@ -1453,6 +1450,7 @@ function updateSitting (isSitting) {
         ])
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
+        console.log(`[SITTING] Triggering repeated sit reminder`)
         notifyReminder('Worklyte', '仍然坐着，请活动一下', 'sit', [
           {
             label: '重置到下一次',
@@ -1466,6 +1464,7 @@ function updateSitting (isSitting) {
       }
     }
   } else {
+    console.log(`[SITTING] Not sitting, resetting timers`)
     sittingStart = null
     sitReminderActive = false
     lastSitReminderAt = null
@@ -1780,6 +1779,20 @@ function updateWorkTime() {
     updateWorkTimeDisplay()
     sendFloatingData()
   }
+}
+
+// Global test function for debugging
+window.testSitReminder = function() {
+  console.log('[TEST] Manually triggering sit reminder...')
+  // Simulate sitting for more than threshold
+  const thresholdMs = (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin) * 60 * 1000
+  sittingStart = Date.now() - thresholdMs - 1000 // 1 second over threshold
+  sitReminderActive = false
+  console.log(`[TEST] Set sittingStart to ${new Date(sittingStart).toISOString()}, threshold: ${settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin} min`)
+
+  // Trigger updateSitting with isSitting = true
+  updateSitting(true)
+  console.log('[TEST] Called updateSitting(true)')
 }
 
 initStatsPage()

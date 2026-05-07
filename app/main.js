@@ -1,10 +1,9 @@
 import path from 'path'
 import fs from 'fs'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Tray, Menu, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
-import notifier from 'node-notifier'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -468,31 +467,49 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 })
 
 // IPC for notifications from renderer
-ipcMain.handle('show-notification', (_event, { title, body, options = {} }) => {
+ipcMain.handle('show-notification', async (_event, { title, body, options = {} }) => {
   return new Promise(resolve => {
-    const notificationOptions = {
+    console.log('[MAIN] Creating notification:', { title, body, actions: options.actions })
+    const notification = new Notification({
       title,
-      message: body,
-      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.ico'),
-      appID: packageJson.build?.appId || 'com.movv.worklyte',
-      appName: ' ',
-      sound: true,
-      timeout: options.actions && options.actions.length ? 15 : 5,
-      wait: !!(options.actions && options.actions.length),
-      actions: options.actions,
-      closeLabel: '关闭'
-    }
-
-    console.info('show-notification request', { title, body, actions: options.actions })
-    notifier.notify(notificationOptions, (err, response, metadata) => {
-      if (err) {
-        console.warn('show-notification failed', err)
-        return resolve({ success: false, error: err.message, response, metadata })
-      }
-
-      const action = metadata?.activationType || response
-      console.info('show-notification callback', { response, action, metadata })
-      resolve({ success: true, response, action, metadata })
+      body,
+      icon: path.join(app.getAppPath(), 'assets/app-icons/favicon.ico'),
+      actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
     })
+
+    console.info('[MAIN] show-notification request', { title, body, actions: options.actions })
+
+    // Set timeout for notification interaction
+    const timeoutId = setTimeout(() => {
+      console.info('[MAIN] notification timeout - no user interaction')
+      resolve({ success: true, action: 'timeout' })
+    }, 15000) // 15 seconds timeout
+
+    notification.on('click', () => {
+      clearTimeout(timeoutId)
+      console.info('[MAIN] notification clicked')
+      resolve({ success: true, action: 'click' })
+    })
+
+    notification.on('close', () => {
+      clearTimeout(timeoutId)
+      console.info('[MAIN] notification closed')
+      resolve({ success: true, action: 'close' })
+    })
+
+    notification.on('action', (event, index) => {
+      clearTimeout(timeoutId)
+      const actionLabel = options.actions ? options.actions[index] : undefined
+      console.info('[MAIN] notification action clicked', { index, actionLabel, availableActions: options.actions })
+      if (actionLabel !== undefined) {
+        resolve({ success: true, action: actionLabel })
+      } else {
+        console.error('[MAIN] Invalid action index:', index, 'available actions:', options.actions)
+        resolve({ success: false, action: null })
+      }
+    })
+
+    notification.show()
+    console.log('[MAIN] Notification shown')
   })
 });

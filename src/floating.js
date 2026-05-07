@@ -53,7 +53,7 @@ floatCard.addEventListener('dblclick', async (event) => {
 })
 
 window.electronAPI.onFloatingData(({ blinkSeconds, sittingMinutes, workTime, overtime, mode }) => {
-  console.log('Received floating data:', { blinkSeconds, sittingMinutes, workTime, overtime, mode })
+  //console.log('Received floating data:', { blinkSeconds, sittingMinutes, workTime, overtime, mode })
   blinkTimeEl.textContent = formatDuration(blinkSeconds, 's')
   sitTimeEl.textContent = formatDuration(sittingMinutes, 'm')
   workTimeEl.textContent = formatDuration(workTime, 'm')
