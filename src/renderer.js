@@ -26,6 +26,7 @@ const statusMessage = document.getElementById('statusMessage')
 const appNotification = document.getElementById('appNotification')
 const notifTitle = document.getElementById('notifTitle')
 const notifBody = document.getElementById('notifBody')
+const notifActions = document.getElementById('notifActions')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -163,24 +164,58 @@ function initializeConfirmDialog() {
 }
 
 let notificationTimeout = null
-function showAppNotification(title, message, duration = 4500) {
-  if (!appNotification || !notifTitle || !notifBody) return
+function showAppNotification(title, message, duration = 4500, actions = []) {
+  if (!appNotification || !notifTitle || !notifBody || !notifActions) return
   notifTitle.textContent = title
   notifBody.textContent = message
+  notifActions.innerHTML = ''
+
+  actions.forEach(action => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = action.class || 'secondary'
+    button.textContent = action.label
+    button.addEventListener('click', () => {
+      if (typeof action.callback === 'function') {
+        action.callback()
+      }
+      appNotification.classList.remove('show')
+      if (notificationTimeout) {
+        clearTimeout(notificationTimeout)
+        notificationTimeout = null
+      }
+    })
+    notifActions.appendChild(button)
+  })
+
   appNotification.classList.add('show')
   if (notificationTimeout) {
     clearTimeout(notificationTimeout)
   }
+  const effectiveDuration = actions.length > 0 ? Math.max(duration, 15000) : duration
   notificationTimeout = setTimeout(() => {
     appNotification.classList.remove('show')
     notificationTimeout = null
-  }, duration)
+  }, effectiveDuration)
 }
 
-function notifyReminder(title, message, type = null) {
-  showAppNotification(title, message)
+async function notifyReminder(title, message, type = null, actions = []) {
+  showAppNotification(title, message, 4500, actions)
+  const externalActions = actions.map(action => action.label)
   if (window.electronAPI?.showNotification) {
-    window.electronAPI.showNotification(title, message)
+    try {
+      const result = await window.electronAPI.showNotification(title, message, { actions: externalActions })
+      console.info('external notification result', result)
+      if (result?.success && result?.action) {
+        const matchedAction = actions.find(a => a.label === result.action)
+        if (matchedAction?.callback) {
+          console.info('external notification action clicked:', result.action)
+          matchedAction.callback()
+        }
+      }
+    } catch (err) {
+      console.warn('external notification failed', err)
+    }
   }
 
   // Record statistics
@@ -1137,6 +1172,8 @@ let blinkStartTime = 0
 let baselineOpenEAR = 0.28
 let baselineClosedEAR = 0.12
 let sittingStart = null
+let sitReminderActive = false
+let lastSitReminderAt = null
 let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
@@ -1375,19 +1412,66 @@ function updateBlinkStatus () {
   sendFloatingData()
 }
 
+function resetSittingTimer() {
+  sittingStart = Date.now()
+  sitReminderActive = false
+  lastSitReminderAt = null
+  if (notificationTimeout && appNotification.classList.contains('show')) {
+    appNotification.classList.remove('show')
+    clearTimeout(notificationTimeout)
+    notificationTimeout = null
+  }
+}
+
 function updateSitting (isSitting) {
+  const now = Date.now()
+  const threshold = settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin
+
   if (isSitting) {
-    if (!sittingStart) sittingStart = Date.now()
-    const elapsedMin = (Date.now() - sittingStart) / 1000 / 60
+    if (!sittingStart) {
+      sittingStart = now
+      sitReminderActive = false
+      lastSitReminderAt = null
+    }
+
+    const elapsedMin = (now - sittingStart) / 1000 / 60
     statusSit.textContent = `久坐：${formatDuration(elapsedMin, 'm')}`
-    if (elapsedMin > (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin)) {
-      notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit')
-      sittingStart = Date.now()
+
+    if (currentMode === 'detect') {
+      if (!sitReminderActive && elapsedMin >= threshold) {
+        sitReminderActive = true
+        lastSitReminderAt = now
+        notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit', [
+          {
+            label: '重置到下一次',
+            class: 'primary',
+            callback: () => {
+              resetSittingTimer()
+              notifyReminder('Worklyte', '已重置久坐计时')
+            }
+          }
+        ])
+      } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
+        lastSitReminderAt = now
+        notifyReminder('Worklyte', '仍然坐着，请活动一下', 'sit', [
+          {
+            label: '重置到下一次',
+            class: 'primary',
+            callback: () => {
+              resetSittingTimer()
+              notifyReminder('Worklyte', '已重置久坐计时')
+            }
+          }
+        ])
+      }
     }
   } else {
     sittingStart = null
+    sitReminderActive = false
+    lastSitReminderAt = null
     statusSit.textContent = '久坐：未检测'
   }
+
   sendFloatingData()
 }
 

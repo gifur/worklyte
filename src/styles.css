@@ -51,6 +51,27 @@
   line-height: 1.5;
   font-size: 0.95rem;
 }
+.app-notification-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.app-notification-actions button {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+.app-notification-actions button.primary {
+  background: #2563eb;
+  color: #fff;
+}
+.app-notification-actions button.secondary {
+  background: #f3f4f6;
+  color: #111827;
+}
 .container {
   max-width: 1320px;
   margin: 0 auto;

@@ -468,16 +468,31 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 })
 
 // IPC for notifications from renderer
-ipcMain.handle('show-notification', (_event, { title, body }) => {
-    notifier.notify({
+ipcMain.handle('show-notification', (_event, { title, body, options = {} }) => {
+  return new Promise(resolve => {
+    const notificationOptions = {
       title,
-	  //title: ' ', // 可省略或设为空
       message: body,
       icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.ico'),
       appID: packageJson.build?.appId || 'com.movv.worklyte',
       appName: ' ',
-      //appName: packageJson.name || 'Worklyte',
       sound: true,
-      wait: false
-    });
+      timeout: options.actions && options.actions.length ? 15 : 5,
+      wait: !!(options.actions && options.actions.length),
+      actions: options.actions,
+      closeLabel: '关闭'
+    }
+
+    console.info('show-notification request', { title, body, actions: options.actions })
+    notifier.notify(notificationOptions, (err, response, metadata) => {
+      if (err) {
+        console.warn('show-notification failed', err)
+        return resolve({ success: false, error: err.message, response, metadata })
+      }
+
+      const action = metadata?.activationType || response
+      console.info('show-notification callback', { response, action, metadata })
+      resolve({ success: true, response, action, metadata })
+    })
+  })
 });
