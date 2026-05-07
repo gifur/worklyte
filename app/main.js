@@ -35,7 +35,7 @@ let tray = null
 let floatWindow = null
 let appIsQuiting = false
 
-const FLOAT_WIDTH = 280
+const FLOAT_WIDTH = 300
 const FLOAT_HEIGHT = 220
 
 // Auto-launch setup
@@ -130,6 +130,7 @@ function createFloatingWindow() {
     height: FLOAT_HEIGHT,
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
     alwaysOnTop: true,
     skipTaskbar: true,
     focusable: false,
