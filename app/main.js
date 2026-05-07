@@ -39,6 +39,7 @@ let mainWindow = null
 let tray = null
 let floatWindow = null
 let appIsQuiting = false
+let currentRendererMode = 'detect'
 
 const FLOAT_WIDTH = 300
 const FLOAT_HEIGHT = 120
@@ -269,6 +270,68 @@ function updateFloatingWindowVisibility(show) {
   }
 }
 
+function getFloatingMenuLabel() {
+  return store.get('showFloatingBall') ? '隐藏悬浮球' : '显示悬浮球'
+}
+
+function toggleFloatingWindowVisibility() {
+  const current = !!store.get('showFloatingBall')
+  const next = !current
+  store.set('showFloatingBall', next)
+  console.info(`tray toggle floating ball: ${current} -> ${next}`)
+  updateFloatingWindowVisibility(next)
+  rebuildTrayMenu()
+}
+
+function postponeDetection(option) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    console.warn('Cannot postpone detection: main window not available')
+    return
+  }
+  mainWindow.webContents.send('postpone-detection', option)
+  console.info('tray postpone detection selected:', option)
+}
+
+function isRestoreDetectionEnabled() {
+  return currentRendererMode === 'dnd'
+}
+
+function restoreDetection() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    console.warn('Cannot restore detection: main window not available')
+    return
+  }
+  mainWindow.webContents.send('restore-detection')
+  console.info('tray restore detection requested')
+}
+
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
+    { label: '打开 Worklyte', click: showMainWindow },
+    { label: getFloatingMenuLabel(), click: toggleFloatingWindowVisibility },
+    {
+      label: '延后检测',
+      submenu: [
+        { label: '30 分钟', click: () => postponeDetection(30) },
+        { label: '1 小时', click: () => postponeDetection(60) },
+        { label: '2 小时', click: () => postponeDetection(120) },
+        { label: '第二天', click: () => postponeDetection('midnight') }
+      ]
+    },
+    { label: '恢复检测', enabled: isRestoreDetectionEnabled(), click: restoreDetection },
+    { type: 'separator' },
+    { label: '退出 Worklyte', click: () => {
+      appIsQuiting = true
+      app.quit()
+    } }
+  ])
+}
+
+function rebuildTrayMenu() {
+  if (tray) {
+    tray.setContextMenu(buildTrayMenu())
+  }
+}
 
 function showMainWindow() {
   if (!mainWindow) return
@@ -282,16 +345,8 @@ function showMainWindow() {
 function createTray() {
   const iconPath = path.join(__dirname, '../assets/app-icons/icon.ico')
   tray = new Tray(iconPath)
-  const contextMenu = Menu.buildFromTemplate([
-    { label: '打开 Worklyte', click: showMainWindow },
-    { type: 'separator' },
-    { label: '退出 Worklyte', click: () => {
-      appIsQuiting = true
-      app.quit()
-    } }
-  ])
   tray.setToolTip('Worklyte')
-  tray.setContextMenu(contextMenu)
+  tray.setContextMenu(buildTrayMenu())
   tray.on('double-click', showMainWindow)
   tray.on('click', () => {
     if (mainWindow && mainWindow.isVisible()) {
@@ -347,6 +402,9 @@ ipcMain.handle('get-settings', () => {
 
 ipcMain.handle('set-settings', async (_event, settings) => {
   store.set(settings)
+  if (settings.showFloatingBall !== undefined) {
+    rebuildTrayMenu()
+  }
   // Handle auto-launch setting change
   if (settings.autoStartOnBoot !== undefined) {
     try {
@@ -387,6 +445,12 @@ ipcMain.handle('minimize-to-tray', () => {
 
 ipcMain.handle('show-main-window', () => {
   showMainWindow()
+})
+
+ipcMain.on('mode-updated', (_event, mode) => {
+  currentRendererMode = mode || 'detect'
+  rebuildTrayMenu()
+  console.info('renderer mode updated:', currentRendererMode)
 })
 
 ipcMain.handle('close-floating-window', () => {

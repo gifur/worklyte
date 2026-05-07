@@ -285,11 +285,17 @@ function setMode(mode, reason = '') {
       console.info('mode remains detect but detection loop was inactive; restoring detection')
       startDetectionLoop()
     }
+    if (window.electronAPI?.notifyModeUpdate) {
+      window.electronAPI.notifyModeUpdate(currentMode)
+    }
     return
   }
   currentMode = mode
   updateModeUI()
   console.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
+  if (window.electronAPI?.notifyModeUpdate) {
+    window.electronAPI.notifyModeUpdate(currentMode)
+  }
 
   if (mode === 'dnd') {
     stopDetectionLoop()
@@ -308,10 +314,23 @@ function setMode(mode, reason = '') {
   sendFloatingData()
 }
 
-function applyDelay(minutes) {
-  const label = minutes === 1440 ? '第二天' : `${minutes} 分钟`
+function applyDelay(minutesOrMidnight) {
+  let label = ''
+  let delayMs = 0
+  if (minutesOrMidnight === 'midnight') {
+    const now = new Date()
+    const nextMidnight = new Date(now)
+    nextMidnight.setDate(now.getDate() + 1)
+    nextMidnight.setHours(0, 0, 0, 0)
+    delayMs = nextMidnight.getTime() - now.getTime()
+    label = '第二天'
+  } else {
+    const minutes = Number(minutesOrMidnight) || 0
+    delayMs = minutes * 60000
+    label = `${minutes} 分钟`
+  }
   console.info(`delay mode enabled for ${label}`)
-  delayEndTime = Date.now() + minutes * 60000
+  delayEndTime = Date.now() + delayMs
   if (delayTimer) {
     clearInterval(delayTimer)
   }
@@ -1585,6 +1604,18 @@ async function setup () {
       const result = await openCloseDialog()
       console.log('User selected close dialog option:', result)
       window.electronAPI.sendCloseDialogResult(result)
+    })
+  }
+  if (window.electronAPI?.onPostponeDetection) {
+    window.electronAPI.onPostponeDetection((option) => {
+      console.info('Received postpone detection request from main process:', option)
+      applyDelay(option)
+    })
+  }
+  if (window.electronAPI?.onRestoreDetection) {
+    window.electronAPI.onRestoreDetection(() => {
+      console.info('Received restore detection request from main process')
+      setMode('detect', 'restore')
     })
   }
   resizeCanvas(640, 480)

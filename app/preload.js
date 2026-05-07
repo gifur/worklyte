@@ -51,8 +51,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sendCloseDialogResult: (result) => {
     ipcRenderer.send('close-dialog-result', result)
   },
+  onRestoreDetection: (callback) => {
+    ipcRenderer.on('restore-detection', (_event) => callback())
+  },
+  notifyModeUpdate: (mode) => {
+    ipcRenderer.send('mode-updated', mode)
+  },
   onCheckUnsaved: (callback) => {
     ipcRenderer.on('check-unsaved', (_event) => callback())
+  },
+  onPostponeDetection: (callback) => {
+    ipcRenderer.on('postpone-detection', (_event, option) => callback(option))
   },
   sendUnsavedResult: (hasUnsaved) => {
     ipcRenderer.send('unsaved-result', hasUnsaved)
