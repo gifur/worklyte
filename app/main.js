@@ -86,7 +86,7 @@ function createWindow() {
         height: 860,
         minWidth: 1080,
         minHeight: 760,
-        icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
+        icon: path.join(__dirname, '../assets/app-icons/trayon.ico'),
         autoHideMenuBar: true,
         show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
         webPreferences: {
@@ -387,10 +387,12 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 ipcMain.handle('show-notification', (_event, { title, body }) => {
     notifier.notify({
       title,
+	  //title: ' ', // 可省略或设为空
       message: body,
-      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.png'),
+      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.ico'),
       appID: packageJson.build?.appId || 'com.movv.worklyte',
-      appName: packageJson.name || 'Worklyte',
+      appName: ' ',
+      //appName: packageJson.name || 'Worklyte',
       sound: true,
       wait: false
     });
