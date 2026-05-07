@@ -40,10 +40,11 @@
     "electron-store": "^11.0.2",
     "face-api.js": "^0.22.2",
     "flatpickr": "^4.6.13",
-    "i18next": "^26.0.8"
+    "i18next": "^26.0.8",
+    "node-notifier": "^10.0.1"
   },
   "build": {
-    "appId": "com.worklyte.app",
+    "appId": "com.movv.worklyte",
     "productName": "Worklyte",
     "directories": {
       "output": "dist"

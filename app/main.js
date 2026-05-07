@@ -1,14 +1,17 @@
 import path from 'path'
 import fs from 'fs'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, Tray, Menu, screen } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
+import notifier from 'node-notifier'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
+
+app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
 
 const configDefaults = {
   blinkTimeoutSec: 30,
@@ -101,6 +104,43 @@ function createWindow() {
     mainWindow.on('close', async (event) => {
         if (!appIsQuiting) {
             event.preventDefault()
+            // Check for unsaved settings changes
+            let hasUnsaved = false
+            if (mainWindow && mainWindow.webContents) {
+              try {
+                mainWindow.webContents.send('check-unsaved')
+                hasUnsaved = await new Promise(resolve => {
+                  ipcMain.once('unsaved-result', (_event, result) => {
+                    resolve(result)
+                  })
+                  // Timeout after 1 second
+                  setTimeout(() => resolve(false), 1000)
+                })
+                console.log('Checked unsaved settings:', hasUnsaved)
+              } catch (err) {
+                console.warn('Failed to check unsaved settings:', err)
+              }
+            }
+            if (hasUnsaved) {
+              // Show unsaved changes dialog
+              mainWindow.webContents.send('show-unsaved-dialog')
+              const saveChoice = await new Promise(resolve => {
+                ipcMain.once('unsaved-dialog-result', (_event, result) => {
+                  resolve(result)
+                })
+              })
+              console.log('User chose for unsaved settings:', saveChoice)
+              if (saveChoice === 'save') {
+                // Wait for save to complete
+                await new Promise(resolve => {
+                  ipcMain.once('settings-saved', () => resolve())
+                  setTimeout(() => resolve(), 2000) // Timeout
+                })
+              } else if (saveChoice === 'cancel') {
+                return // Cancel close
+              }
+              // If 'discard' or timeout, proceed
+            }
             const closeAction = store.get('closeAction') || 'ask'
             const dontAsk = store.get('dontAskCloseAction') || false
 
@@ -166,7 +206,7 @@ function createFloatingWindow() {
     backgroundColor: '#00000000',
     alwaysOnTop: true,
     skipTaskbar: true,
-    focusable: false,
+    focusable: true,
     resizable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -345,9 +385,12 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 
 // IPC for notifications from renderer
 ipcMain.handle('show-notification', (_event, { title, body }) => {
-    new Notification({
+    notifier.notify({
       title,
-      body,
-      icon: path.join(__dirname, '../build/icon.ico')
-    }).show();
+      message: body,
+      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.png'),
+      appID: packageJson.build?.appId || 'com.movv.worklyte',
+      sound: true,
+      wait: false
+    });
 });

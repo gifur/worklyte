@@ -1549,6 +1549,36 @@ async function setup () {
   await loadPoseModel()
   attachEvents()
   initializeConfirmDialog()
+  if (window.electronAPI?.onCheckUnsaved) {
+    window.electronAPI.onCheckUnsaved(() => {
+      console.log('Received check-unsaved request, sending result:', hasUnsavedSettingsChanges)
+      window.electronAPI.sendUnsavedResult(hasUnsavedSettingsChanges)
+    })
+  }
+  if (window.electronAPI?.onShowUnsavedDialog) {
+    window.electronAPI.onShowUnsavedDialog(async () => {
+      console.log('Received show-unsaved-dialog request')
+      const result = await showModalDialog({
+        title: '未保存的设置',
+        message: '您有未保存的设置更改。关闭程序将丢失这些更改。',
+        buttons: [
+          { label: '保存并关闭', class: 'primary' },
+          { label: '放弃更改', class: 'danger' },
+          { label: '取消', class: 'secondary' }
+        ],
+        showCheckbox: false
+      })
+      if (result.response === 0) { // 保存
+        await saveSettings()
+        window.electronAPI.sendSettingsSaved()
+        window.electronAPI.sendUnsavedDialogResult('save')
+      } else if (result.response === 1) { // 放弃
+        window.electronAPI.sendUnsavedDialogResult('discard')
+      } else { // 取消
+        window.electronAPI.sendUnsavedDialogResult('cancel')
+      }
+    })
+  }
   if (window.electronAPI?.onShowCloseDialog) {
     window.electronAPI.onShowCloseDialog(async () => {
       console.log('Received close-dialog request from main process')

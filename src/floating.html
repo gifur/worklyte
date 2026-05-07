@@ -33,8 +33,22 @@
       grid-template-columns: 1fr;
       gap: 6px;
       overflow: hidden;
-      -webkit-app-region: drag;
       position: relative;
+    }
+    .drag-handle {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 24px;
+      -webkit-app-region: drag;
+      cursor: grab;
+      z-index: 1;
+    }
+    .float-card-content {
+      position: relative;
+      z-index: 2;
+      -webkit-app-region: no-drag;
     }
     .float-card h3 {
       margin: 0;
@@ -64,11 +78,14 @@
 </head>
 <body>
   <div class="float-card" id="floatCard">
-    <div class="float-row"><span>未眨眼</span><span id="blinkTime" class="float-value">0.0s</span></div>
-    <div class="float-row"><span>久坐时长</span><span id="sitTime" class="float-value">0.0m</span></div>
-    <div class="float-row"><span>工作时长</span><span id="workTime" class="float-value">0.0m</span></div>
-    <div class="float-row"><span>加班时长</span><span id="overtime" class="float-value">0.0m</span></div>
-    <div class="float-status" id="floatMode">模式：检测</div>
+    <div class="drag-handle"></div>
+    <div class="float-card-content">
+      <div class="float-row"><span>未眨眼</span><span id="blinkTime" class="float-value">0.0s</span></div>
+      <div class="float-row"><span>久坐时长</span><span id="sitTime" class="float-value">0.0m</span></div>
+      <div class="float-row"><span>工作时长</span><span id="workTime" class="float-value">0.0m</span></div>
+      <div class="float-row"><span>加班时长</span><span id="overtime" class="float-value">0.0m</span></div>
+      <div class="float-status" id="floatMode">模式：检测</div>
+    </div>
   </div>
   <script type="module" src="./floating.js"></script>
 </body>
