@@ -390,6 +390,7 @@ ipcMain.handle('show-notification', (_event, { title, body }) => {
       message: body,
       icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.png'),
       appID: packageJson.build?.appId || 'com.movv.worklyte',
+      appName: packageJson.name || 'Worklyte',
       sound: true,
       wait: false
     });
