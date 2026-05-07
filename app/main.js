@@ -43,6 +43,25 @@ let appIsQuiting = false
 const FLOAT_WIDTH = 300
 const FLOAT_HEIGHT = 120
 
+function pointInBounds(point, bounds) {
+  return point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height
+}
+
+function distanceToBounds(point, bounds) {
+  const dx = Math.max(bounds.x - point.x, 0, point.x - (bounds.x + bounds.width))
+  const dy = Math.max(bounds.y - point.y, 0, point.y - (bounds.y + bounds.height))
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
+function getDisplayForPointOrNearest(point) {
+  const displays = screen.getAllDisplays()
+  const exact = displays.find(display => pointInBounds(point, display.workArea) || pointInBounds(point, display.bounds))
+  if (exact) return exact
+  return displays.reduce((closest, display) => (
+    distanceToBounds(point, display.workArea) < distanceToBounds(point, closest.workArea) ? display : closest
+  ), displays[0])
+}
+
 function getDefaultFloatingPosition(display) {
   return {
     x: display.bounds.x + display.workArea.width - FLOAT_WIDTH - 12,
@@ -50,20 +69,23 @@ function getDefaultFloatingPosition(display) {
   }
 }
 
-function getSavedFloatingPosition(display) {
+function getSavedFloatingPosition() {
   const savedX = store.get('floatingWindowX')
   const savedY = store.get('floatingWindowY')
   if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
+    const display = getDisplayForPointOrNearest({ x: savedX, y: savedY })
     const minX = display.bounds.x
     const minY = display.bounds.y
     const maxX = display.bounds.x + display.workArea.width - FLOAT_WIDTH
     const maxY = display.bounds.y + display.workArea.height - FLOAT_HEIGHT
-    return {
-      x: Math.min(Math.max(savedX, minX), maxX),
-      y: Math.min(Math.max(savedY, minY), maxY)
+    const x = Math.min(Math.max(savedX, minX), maxX)
+    const y = Math.min(Math.max(savedY, minY), maxY)
+    if (x !== savedX || y !== savedY) {
+      console.info('Saved floating position adjusted to fit display bounds:', { savedX, savedY, x, y, display: display.id })
     }
+    return { x, y }
   }
-  return getDefaultFloatingPosition(display)
+  return getDefaultFloatingPosition(screen.getPrimaryDisplay())
 }
 
 function saveFloatingWindowPosition() {
@@ -192,8 +214,7 @@ function createWindow() {
 
 function createFloatingWindow() {
   if (floatWindow) return
-  const display = screen.getPrimaryDisplay()
-  const { x, y } = getSavedFloatingPosition(display)
+  const { x, y } = getSavedFloatingPosition()
   console.info('Restoring floating window position:', { x, y })
 
   floatWindow = new BrowserWindow({
@@ -227,8 +248,7 @@ function createFloatingWindow() {
 
 function repositionFloatingWindow() {
   if (!floatWindow) return
-  const display = screen.getPrimaryDisplay()
-  const { x, y } = getSavedFloatingPosition(display)
+  const { x, y } = getSavedFloatingPosition()
   floatWindow.setBounds({ x, y, width: FLOAT_WIDTH, height: FLOAT_HEIGHT })
 }
 
