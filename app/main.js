@@ -473,7 +473,7 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
     const notification = new Notification({
       title,
       body,
-      icon: path.join(app.getAppPath(), 'assets/app-icons/favicon.ico'),
+      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.ico'),
       actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
     })
 

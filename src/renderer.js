@@ -1444,7 +1444,8 @@ function updateSitting (isSitting) {
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              notifyReminder('Worklyte', '已重置久坐计时')
+              console.log(`[SITTING] Resetting sitting timer`)
+              //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
         ])
@@ -1457,7 +1458,8 @@ function updateSitting (isSitting) {
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              notifyReminder('Worklyte', '已重置久坐计时')
+              console.log(`[SITTING] Resetting sitting timer`)
+              //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
         ])
