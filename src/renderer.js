@@ -56,6 +56,7 @@ const confirmActions = document.getElementById('confirmActions')
 
 let confirmResolve = null
 let statsChart = null
+let hasUnsavedSettingsChanges = false
 
 function updateAutoStartStatus() {
   const statusEl = document.getElementById('autoStartStatus')
@@ -223,7 +224,25 @@ function updateModeUI() {
   toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
 }
 
-function showPage(pageId) {
+async function showPage(pageId) {
+  // Check for unsaved settings changes when leaving settings page
+  if (settingsPage && settingsPage.classList.contains('active') && hasUnsavedSettingsChanges && pageId !== 'settingsPage') {
+    const shouldProceed = await showModalDialog({
+      title: '未保存的设置',
+      message: '您有未保存的设置更改。切换页面将丢失这些更改。是否继续？',
+      buttons: [
+        { label: '取消', class: 'secondary' },
+        { label: '继续切换', class: 'danger' }
+      ],
+      showCheckbox: false
+    }).then(result => result.response === 1)
+    
+    if (!shouldProceed) {
+      console.log('Page switch cancelled due to unsaved settings changes')
+      return
+    }
+  }
+
   const pageList = [mainPage, settingsPage, statsPage, aboutPage]
   const navMap = {
     mainPage: navMain,
@@ -302,7 +321,7 @@ function applyDelay(minutes) {
 }
 
 const DEFAULTS = {
-  blinkTimeoutSec: 15,
+  blinkTimeoutSec: 30,
   sitTimeoutMin: 30,
   drinkTimeoutMin: 10,
   detectionIntervalMs: 100,
@@ -361,6 +380,8 @@ async function saveSettings () {
     }
     // Update auto-start status indicator
     updateAutoStartStatus()
+    hasUnsavedSettingsChanges = false
+    console.log('Settings saved successfully')
   } catch (err) {
     console.warn('settings save failed, fallback to localStorage', err)
   }
@@ -852,6 +873,16 @@ function populateSettingsForm () {
       if (radio.value === selected) radio.checked = true
     })
   }
+  // Reset unsaved changes flag when populating form
+  hasUnsavedSettingsChanges = false
+}
+
+// Add change event listener to settings form
+if (settingsForm) {
+  settingsForm.addEventListener('change', () => {
+    hasUnsavedSettingsChanges = true
+    console.log('Settings form changed, unsaved changes detected')
+  })
 }
 
 async function loadModels () {

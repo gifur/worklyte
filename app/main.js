@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
 
 const configDefaults = {
-  blinkTimeoutSec: 15,
+  blinkTimeoutSec: 30,
   sitTimeoutMin: 30,
   drinkTimeoutMin: 10,
   detectionIntervalMs: 100,
@@ -348,6 +348,6 @@ ipcMain.handle('show-notification', (_event, { title, body }) => {
     new Notification({
       title,
       body,
-      icon: path.join(__dirname, '../assets/app-icons/icon.ico')
+      icon: path.join(__dirname, '../build/icon.ico')
     }).show();
 });
