@@ -68,7 +68,7 @@
 
       <section class="cards">
         <article class="card">
-          <h2>存在检测</h2>
+          <h2>实时存在检测</h2>
           <div id="statusPresence">初始化中...</div>
         </article>
         <article class="card">
@@ -122,6 +122,15 @@
         <label>喝水检测距离（像素）
           <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
         </label>
+        <fieldset class="radio-group">
+          <legend>增强检测设置</legend>
+          <label class="checkbox-label">
+            <input type="checkbox" name="eyeBasedBlinkDetection" /> 基于人眼检测的眨眼记录（未检测到人眼时暂停计时）
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="presenceStateStabilization" /> 有人无人状态稳定化（切换状态需要持续时间确认）
+          </label>
+        </fieldset>
         <label class="checkbox-label">
           <input type="checkbox" name="showFloatingBall" /> 显示悬浮球
         </label>

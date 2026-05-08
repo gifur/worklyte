@@ -202,7 +202,9 @@ async function notifyReminder(title, message, type = null, actions = []) {
 }
 
 function resetBlinkTimer() {
+  const before = lastBlinkTime
   lastBlinkTime = Date.now()
+  console.log(`[BLINK] Reset blink timer: before=${new Date(before).toISOString()}, after=${new Date(lastBlinkTime).toISOString()}`)
   blinkFrameCount = 0
   eyeClosedFrameCount = 0
   eyeOpenFrameCount = 0
@@ -366,7 +368,9 @@ const DEFAULTS = {
   autoStartOnBoot: false,
   startMinimized: false,
   closeAction: 'ask',
-  dontAskCloseAction: false
+  dontAskCloseAction: false,
+  eyeBasedBlinkDetection: false,
+  presenceStateStabilization: false
 }
 
 let settings = {}
@@ -886,6 +890,8 @@ function applySettingsFromForm () {
   settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
   settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
+  settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
+  settings.presenceStateStabilization = settingsForm.elements['presenceStateStabilization'].checked
   settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
   settings.startMinimized = settingsForm.elements['startMinimized'].checked
   settings.closeAction = settingsForm.elements['closeAction']?.value || 'ask'
@@ -908,6 +914,8 @@ function populateSettingsForm () {
   settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
   settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
+  settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
+  settingsForm.elements['presenceStateStabilization'].checked = !!settings.presenceStateStabilization
   settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
   settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
   if (settingsForm.elements['closeAction']) {
@@ -1160,6 +1168,8 @@ let isEyesClosed = false
 let blinkStartTime = 0
 let baselineOpenEAR = 0.28
 let baselineClosedEAR = 0.12
+let eyesDetected = false
+let lastEyesDetectedTime = Date.now()
 let sittingStart = null
 let sitReminderActive = false
 let lastSitReminderAt = null
@@ -1175,6 +1185,11 @@ let absenceDuration = 0
 let lastPresenceTime = null
 let lastAbsenceTime = null
 
+// Presence state stabilization
+let presenceStateStable = false
+let presenceStateStartTime = Date.now()
+let pendingPresenceState = null
+
 // Work time tracking
 let dailyWorkTime = 0 // in minutes
 let dailyOvertime = 0 // in minutes
@@ -1186,23 +1201,76 @@ function onFaceResults(results) {
   const now = Date.now()
   const hasFace = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0
 
-  if (hasFace !== isPresent) {
-    // State change
-    const duration = now - lastPresenceChangeTime
-    if (isPresent) {
-      presenceDuration += duration
-      lastAbsenceTime = now
-    } else {
-      absenceDuration += duration
-      lastPresenceTime = now
+  // Presence state stabilization
+  if (settings.presenceStateStabilization) {
+    if (hasFace !== pendingPresenceState) {
+      pendingPresenceState = hasFace
+      presenceStateStartTime = now
+      presenceStateStable = false
+      console.log(`[PRESENCE] State change pending: ${hasFace ? '有人' : '无人'}, starting stabilization timer`)
     }
-    if (!isPresent && hasFace) {
-      console.info('presence regained, resetting blink timer')
+
+    const stabilizationTime = hasFace ? 3000 : 5000 // 3秒有人确认，5秒无人确认
+    if (!presenceStateStable && now - presenceStateStartTime >= stabilizationTime) {
+      presenceStateStable = true
+      console.log(`[PRESENCE] State stabilized: ${pendingPresenceState ? '有人' : '无人'}`)
+    }
+
+    if (presenceStateStable && hasFace !== isPresent) {
+      // State change confirmed
+      const duration = now - lastPresenceChangeTime
+      if (isPresent) {
+        presenceDuration += duration
+        lastAbsenceTime = now
+      } else {
+        absenceDuration += duration
+        lastPresenceTime = now
+      }
+      // Check if changing from present to absent (无人状态稳定5秒后重置眨眼计时器和久坐计时器)
+      if (isPresent && !hasFace) {
+        console.info('[PRESENCE] State changed from present to absent (无人状态稳定5秒), resetting blink timer and sitting timer')
+        resetBlinkTimer()
+        clearSittingTimer()
+        updateBlinkStatus()
+        updateSitting(false)
+      }
+      if (!isPresent && hasFace) {
+        console.info('presence regained, resetting blink timer')
+        resetBlinkTimer()
+      }
+      isPresent = hasFace
+      lastPresenceChangeTime = now
+      updateActivityDisplay()
+      console.log(`[PRESENCE] State changed to: ${hasFace ? '有人' : '无人'}`)
+    }
+    
+    // If state is not yet stable, we can still reset timers based on the current face detection to improve responsiveness
+    if(presenceStateStable && !hasFace) {
+      resetBlinkTimer()
+    } else if (!presenceStateStable && hasFace) {
       resetBlinkTimer()
     }
-    isPresent = hasFace
-    lastPresenceChangeTime = now
-    updateActivityDisplay()
+    
+  } else {
+    // Original logic without stabilization
+    if (hasFace !== isPresent) {
+      // State change
+      const duration = now - lastPresenceChangeTime
+      if (isPresent) {
+        presenceDuration += duration
+        lastAbsenceTime = now
+      } else {
+        absenceDuration += duration
+        lastPresenceTime = now
+      }
+      if (!isPresent && hasFace) {
+        console.info('presence regained, resetting blink timer')
+        resetBlinkTimer()
+      }
+      isPresent = hasFace
+      lastPresenceChangeTime = now
+      updateActivityDisplay()
+    }
   }
 
   if (!hasFace) {
@@ -1251,28 +1319,78 @@ function onFaceResults(results) {
     landmarks[380]  // right eye right
   ]
 
-  // 眨眼检测
-  const ear = computeEAR(leftEye, rightEye)
-  updateEyeBaseline(ear)
-  const earThresh = getDynamicEarThreshold()
-  const reopenThresh = earThresh + 0.05
-  const closed = isEyesClosed ? ear < reopenThresh : ear < earThresh
+  // Check if eyes are detected (basic validation)
+  const eyesValid = leftEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number') &&
+                   rightEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number')
 
-  if (closed) {
-    eyeClosedFrameCount += 1
-    eyeOpenFrameCount = 0
-    if (!isEyesClosed) {
-      isEyesClosed = true
-      blinkStartTime = Date.now()
-    }
+  if (eyesValid) {
+    eyesDetected = true
+    lastEyesDetectedTime = now
   } else {
-    eyeOpenFrameCount += 1
-    if (isEyesClosed && eyeOpenFrameCount >= 2) {
-      const duration = Date.now() - blinkStartTime
+    eyesDetected = false
+  }
+
+  // 眨眼检测
+  if (settings.eyeBasedBlinkDetection) {
+    // Only perform blink detection when eyes are detected
+    if (eyesDetected) {
+      const ear = computeEAR(leftEye, rightEye)
+      updateEyeBaseline(ear)
+      const earThresh = getDynamicEarThreshold()
+      const reopenThresh = earThresh + 0.05
+      const closed = isEyesClosed ? ear < reopenThresh : ear < earThresh
+
+      if (closed) {
+        eyeClosedFrameCount += 1
+        eyeOpenFrameCount = 0
+        if (!isEyesClosed) {
+          isEyesClosed = true
+          blinkStartTime = Date.now()
+        }
+      } else {
+        eyeOpenFrameCount += 1
+        if (isEyesClosed && eyeOpenFrameCount >= 2) {
+          const duration = Date.now() - blinkStartTime
+          isEyesClosed = false
+          eyeClosedFrameCount = 0
+          if (duration >= 40 && duration < 1400) {
+            lastBlinkTime = Date.now()
+            console.log(`[BLINK] Blink detected after ${duration}ms`)
+          }
+        }
+      }
+    } else {
+      // Eyes not detected, pause blink detection
+      console.debug('[BLINK] Eyes not detected, pausing blink detection')
+      // Reset blink state when eyes are not detected
       isEyesClosed = false
       eyeClosedFrameCount = 0
-      if (duration >= 40 && duration < 1400) {
-        lastBlinkTime = Date.now()
+      eyeOpenFrameCount = 0
+    }
+  } else {
+    // Original blink detection logic
+    const ear = computeEAR(leftEye, rightEye)
+    updateEyeBaseline(ear)
+    const earThresh = getDynamicEarThreshold()
+    const reopenThresh = earThresh + 0.05
+    const closed = isEyesClosed ? ear < reopenThresh : ear < earThresh
+
+    if (closed) {
+      eyeClosedFrameCount += 1
+      eyeOpenFrameCount = 0
+      if (!isEyesClosed) {
+        isEyesClosed = true
+        blinkStartTime = Date.now()
+      }
+    } else {
+      eyeOpenFrameCount += 1
+      if (isEyesClosed && eyeOpenFrameCount >= 2) {
+        const duration = Date.now() - blinkStartTime
+        isEyesClosed = false
+        eyeClosedFrameCount = 0
+        if (duration >= 40 && duration < 1400) {
+          lastBlinkTime = Date.now()
+        }
       }
     }
   }
@@ -1407,12 +1525,21 @@ function updatePresence (present) {
 
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
+  console.log(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
+    console.log(`[BLINK] Triggering blink reminder`)
     notifyReminder('Worklyte', '请记得眨眼哦', 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
+}
+
+function clearSittingTimer() {
+  sittingStart = null
+  sitReminderActive = false
+  lastSitReminderAt = null
+  console.info('[SITTING] Cleared sitting timer due to absence')
 }
 
 function resetSittingTimer() {
@@ -1486,7 +1613,7 @@ function updateSitting (isSitting) {
     sittingStart = null
     sitReminderActive = false
     lastSitReminderAt = null
-    statusSit.textContent = '久坐：未检测'
+    statusSit.textContent = '久坐：0秒'
   }
 
   sendFloatingData()
