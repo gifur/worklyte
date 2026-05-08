@@ -474,7 +474,7 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
   return new Promise(resolve => {
     console.log('[MAIN] Creating notification:', { title, body, actions: options.actions })
     const notification = new Notification({
-      title: "tier提醒",
+      title,
       body,
       icon: path.join(app.getAppPath(), 'assets/app-icons/icon.ico'),
       actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
