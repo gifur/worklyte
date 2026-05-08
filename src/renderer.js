@@ -350,6 +350,7 @@ function applyDelay(minutesOrMidnight) {
 const DEFAULTS = {
   blinkTimeoutSec: 30,
   sitTimeoutMin: 30,
+  sitFaceHeightRatioThreshold: 0.25,
   drinkTimeoutMin: 10,
   detectionIntervalMs: 100,
   earThreshold: 0.21,
@@ -870,6 +871,7 @@ function applySettingsFromForm () {
   if (!settingsForm) return
   settings.blinkTimeoutSec = Number(settingsForm.elements['blinkTimeoutSec'].value)
   settings.sitTimeoutMin = Number(settingsForm.elements['sitTimeoutMin'].value)
+  settings.sitFaceHeightRatioThreshold = Number(settingsForm.elements['sitFaceHeightRatioThreshold'].value)
   settings.drinkTimeoutMin = Number(settingsForm.elements['drinkTimeoutMin'].value)
   settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
   settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
@@ -886,6 +888,7 @@ function populateSettingsForm () {
   if (!settingsForm) return
   settingsForm.elements['blinkTimeoutSec'].value = settings.blinkTimeoutSec
   settingsForm.elements['sitTimeoutMin'].value = settings.sitTimeoutMin
+  settingsForm.elements['sitFaceHeightRatioThreshold'].value = settings.sitFaceHeightRatioThreshold
   settingsForm.elements['drinkTimeoutMin'].value = settings.drinkTimeoutMin
   settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
   settingsForm.elements['earThreshold'].value = settings.earThreshold
@@ -1280,7 +1283,16 @@ function onFaceResults(results) {
 
   // 基于脸框判断是否坐着（占位）
   const faceBox = getFaceBoundingBox(landmarks)
-  const isSitting = faceBox.height > overlay.height * 0.25
+  const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
+  const thresholdPx = overlay.height * ratioThreshold
+  const isSitting = faceBox.height > thresholdPx
+  console.debug('face sitting detection', {
+    faceHeight: faceBox.height,
+    overlayHeight: overlay.height,
+    ratioThreshold,
+    thresholdPx,
+    isSitting
+  })
   updateSitting(isSitting)
 
   // Update work time
