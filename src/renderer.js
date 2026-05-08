@@ -288,7 +288,8 @@ function checkDelayEnd() {
 function setMode(mode, reason = '') {
   if (mode === currentMode) {
     if (mode === 'detect' && !detectionActive) {
-      console.info('mode remains detect but detection loop was inactive; restoring detection')
+      console.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
+      resetBlinkTimer()
       startDetectionLoop()
     }
     if (window.electronAPI?.notifyModeUpdate) {
@@ -311,6 +312,7 @@ function setMode(mode, reason = '') {
     setStatusText(statusFocus, '勿扰模式已暂停')
   } else {
     stopDetectionLoop() // Ensure clean state
+    console.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
     setStatusText(statusBlink, '正在检测...')
     setStatusText(statusSit, '正在检测...')
@@ -1192,6 +1194,10 @@ function onFaceResults(results) {
     } else {
       absenceDuration += duration
       lastPresenceTime = now
+    }
+    if (!isPresent && hasFace) {
+      console.info('presence regained, resetting blink timer')
+      resetBlinkTimer()
     }
     isPresent = hasFace
     lastPresenceChangeTime = now
