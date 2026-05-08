@@ -1148,22 +1148,6 @@ function attachEvents () {
       }
     })
   }
-
-  const btnTestSit = document.getElementById('btnTestSit')
-  if (btnTestSit) {
-    btnTestSit.addEventListener('click', () => {
-      console.log('[TEST] Manually triggering sit reminder...')
-      // Simulate sitting for more than threshold
-      const thresholdMs = (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin) * 60 * 1000
-      sittingStart = Date.now() - thresholdMs - 1000 // 1 second over threshold
-      sitReminderActive = false
-      console.log(`[TEST] Set sittingStart to ${new Date(sittingStart).toISOString()}, threshold: ${settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin} min`)
-
-      // Trigger updateSitting with isSitting = true
-      updateSitting(true)
-      console.log('[TEST] Called updateSitting(true)')
-    })
-  }
 }
 
 // detection state
