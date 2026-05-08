@@ -1393,7 +1393,7 @@ function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
-    notifyReminder('Worklyte', '请记得眨眼', 'blink')
+    notifyReminder('Worklyte', '请记得眨眼哦', 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
