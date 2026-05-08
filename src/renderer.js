@@ -352,6 +352,10 @@ const DEFAULTS = {
   sitTimeoutMin: 30,
   sitFaceHeightRatioThreshold: 0.25,
   drinkTimeoutMin: 10,
+  workTimeMorningStart: '09:00',
+  workTimeMorningEnd: '12:00',
+  workTimeAfternoonStart: '14:00',
+  workTimeAfternoonEnd: '17:30',
   detectionIntervalMs: 100,
   earThreshold: 0.21,
   earConsecutiveFrames: 2,
@@ -872,6 +876,10 @@ function applySettingsFromForm () {
   settings.blinkTimeoutSec = Number(settingsForm.elements['blinkTimeoutSec'].value)
   settings.sitTimeoutMin = Number(settingsForm.elements['sitTimeoutMin'].value)
   settings.sitFaceHeightRatioThreshold = Number(settingsForm.elements['sitFaceHeightRatioThreshold'].value)
+  settings.workTimeMorningStart = settingsForm.elements['workTimeMorningStart'].value || DEFAULTS.workTimeMorningStart
+  settings.workTimeMorningEnd = settingsForm.elements['workTimeMorningEnd'].value || DEFAULTS.workTimeMorningEnd
+  settings.workTimeAfternoonStart = settingsForm.elements['workTimeAfternoonStart'].value || DEFAULTS.workTimeAfternoonStart
+  settings.workTimeAfternoonEnd = settingsForm.elements['workTimeAfternoonEnd'].value || DEFAULTS.workTimeAfternoonEnd
   settings.drinkTimeoutMin = Number(settingsForm.elements['drinkTimeoutMin'].value)
   settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
   settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
@@ -889,6 +897,11 @@ function populateSettingsForm () {
   settingsForm.elements['blinkTimeoutSec'].value = settings.blinkTimeoutSec
   settingsForm.elements['sitTimeoutMin'].value = settings.sitTimeoutMin
   settingsForm.elements['sitFaceHeightRatioThreshold'].value = settings.sitFaceHeightRatioThreshold
+  settingsForm.elements['workTimeMorningStart'].value = settings.workTimeMorningStart
+  settingsForm.elements['workTimeMorningEnd'].value = settings.workTimeMorningEnd
+  settingsForm.elements['workTimeAfternoonStart'].value = settings.workTimeAfternoonStart
+  settingsForm.elements['workTimeAfternoonEnd'].value = settings.workTimeAfternoonEnd
+
   settingsForm.elements['drinkTimeoutMin'].value = settings.drinkTimeoutMin
   settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
   settingsForm.elements['earThreshold'].value = settings.earThreshold
@@ -1182,6 +1195,7 @@ let lastAbsenceTime = null
 let dailyWorkTime = 0 // in minutes
 let dailyOvertime = 0 // in minutes
 let lastWorkCheckTime = Date.now()
+
 let lastDate = new Date().toDateString() // Track date for daily reset
 
 function onFaceResults(results) {
@@ -1641,13 +1655,46 @@ function getDynamicEarThreshold () {
   return Math.min(base, threshold)
 }
 
+
+
+function parseTimeToMinutes(timeString) {
+  if (!timeString || typeof timeString !== 'string') return null
+  const parts = timeString.split(':').map(v => Number(v))
+  if (parts.length !== 2 || parts.some(n => Number.isNaN(n))) return null
+  return parts[0] * 60 + parts[1]
+}
+
+function getWorkTimeRanges() {
+  const morningStart = parseTimeToMinutes(settings.workTimeMorningStart ?? DEFAULTS.workTimeMorningStart)
+  const morningEnd = parseTimeToMinutes(settings.workTimeMorningEnd ?? DEFAULTS.workTimeMorningEnd)
+  const afternoonStart = parseTimeToMinutes(settings.workTimeAfternoonStart ?? DEFAULTS.workTimeAfternoonStart)
+  const afternoonEnd = parseTimeToMinutes(settings.workTimeAfternoonEnd ?? DEFAULTS.workTimeAfternoonEnd)
+  const ranges = []
+  if (morningStart !== null && morningEnd !== null && morningStart < morningEnd) {
+    ranges.push([morningStart, morningEnd])
+  }
+  if (afternoonStart !== null && afternoonEnd !== null && afternoonStart < afternoonEnd) {
+    ranges.push([afternoonStart, afternoonEnd])
+  }
+  if (ranges.length === 0) {
+    ranges.push([540, 720], [840, 1050])
+  }
+  return ranges
+}
+
+
+
 function isWorkTime() {
   const now = new Date()
   const hour = now.getHours()
   const minute = now.getMinutes()
   const time = hour * 60 + minute
-  // 9:00-12:00 (540-720 min), 14:00-17:30 (840-1050 min)
-  return (time >= 540 && time <= 720) || (time >= 840 && time <= 1050)
+  const ranges = getWorkTimeRanges()
+  const inWorkRange = ranges.some(([start, end]) => time >= start && time < end)
+
+  const result = inWorkRange
+  console.debug('Work time evaluation', { date: now.toDateString(), time, ranges, result })
+  return result
 }
 
 function updateWorkTimeDisplay() {

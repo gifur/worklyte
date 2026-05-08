@@ -145,6 +145,27 @@
           <label><input type="radio" name="closeAction" value="quit" /> 直接关闭程序</label>
           <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
         </fieldset>
+        <fieldset class="radio-group">
+          <legend>工作时间设置</legend>
+          <div class="time-range-group">
+            <div class="time-slot">
+              <label>上午开始
+                <input type="time" name="workTimeMorningStart" />
+              </label>
+              <label>上午结束
+                <input type="time" name="workTimeMorningEnd" />
+              </label>
+            </div>
+            <div class="time-slot">
+              <label>下午开始
+                <input type="time" name="workTimeAfternoonStart" />
+              </label>
+              <label>下午结束
+                <input type="time" name="workTimeAfternoonEnd" />
+              </label>
+            </div>
+          </div>
+        </fieldset>
         <div class="settings-actions">
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
           <button type="submit" class="primary">保存</button>
