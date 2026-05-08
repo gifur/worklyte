@@ -1438,7 +1438,7 @@ function updateSitting (isSitting) {
         sitReminderActive = true
         lastSitReminderAt = now
         console.log(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
-        notifyReminder('Worklyte', '久坐已超时，请活动一下', 'sit', [
+        notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
           {
             label: '重置到下一次',
             class: 'primary',
@@ -1452,7 +1452,7 @@ function updateSitting (isSitting) {
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
         console.log(`[SITTING] Triggering repeated sit reminder`)
-        notifyReminder('Worklyte', '仍然坐着，请活动一下', 'sit', [
+        notifyReminder('Worklyte', '还坐着呀，请起身活动下', 'sit', [
           {
             label: '重置到下一次',
             class: 'primary',

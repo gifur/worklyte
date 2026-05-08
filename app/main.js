@@ -10,7 +10,9 @@ const __dirname = path.dirname(__filename);
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
 
-app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
+if (process.platform === 'win32') {
+  app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
+}
 
 const configDefaults = {
   blinkTimeoutSec: 30,
@@ -108,7 +110,7 @@ function createWindow() {
         height: 860,
         minWidth: 1080,
         minHeight: 760,
-        icon: path.join(__dirname, '../assets/app-icons/trayon.ico'),
+        icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
         show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
         webPreferences: {
@@ -122,7 +124,6 @@ function createWindow() {
 
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
-
     mainWindow.on('close', async (event) => {
         if (!appIsQuiting) {
             event.preventDefault()
@@ -209,7 +210,9 @@ function createWindow() {
         }
     });
     // ✅ 自动打开调试窗口
-    mainWindow.webContents.openDevTools()
+    if(!app.isPackaged && process.env.NODE_ENV !== 'production') {
+      mainWindow.webContents.openDevTools()
+    }
 }
 
 function createFloatingWindow() {
@@ -471,9 +474,9 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
   return new Promise(resolve => {
     console.log('[MAIN] Creating notification:', { title, body, actions: options.actions })
     const notification = new Notification({
-      title,
+      title: "tier提醒",
       body,
-      icon: path.join(app.getAppPath(), 'assets/app-icons/trayon.ico'),
+      icon: path.join(app.getAppPath(), 'assets/app-icons/icon.ico'),
       actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
     })
 

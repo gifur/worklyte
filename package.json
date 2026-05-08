@@ -64,7 +64,9 @@
       "category": "public.app-category.productivity"
     },
     "win": {
-      "target": "zip"
+      "target": "zip",
+      "icon": "build/icon.ico"
+
     },
     "linux": {
       "target": "AppImage"
