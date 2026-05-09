@@ -16,10 +16,11 @@ if (process.platform === 'win32') {
 }
 
 const modelServer = express()
-let modelServerPort = 3001
+let modelServerPort = 3141
 let modelServerInstance = null
 
 async function startLocalModelServer () {
+  console.info('[MAIN] Starting local model server on port', modelServerPort)
   const staticPath = path.join(__dirname, '../assets')
   modelServer.use('/assets', express.static(staticPath))
 
@@ -36,7 +37,7 @@ async function startLocalModelServer () {
 
     server.once('error', (err) => {
       if (err.code === 'EADDRINUSE') {
-        console.warn('[MAIN] Port 3001 already in use, falling back to an available port')
+        console.warn('[MAIN] Port 3141 already in use, falling back to an available port')
         const fallback = modelServer.listen(0, '127.0.0.1')
         fallback.once('listening', () => {
           modelServerInstance = fallback
@@ -54,11 +55,47 @@ async function startLocalModelServer () {
   })
 }
 
+// 动态更新 CSP
+function updateCSP(port) {
+  const cspDirectives = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1 https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com`,
+    "font-src 'self'"
+  ].join('; ');
+  
+  console.log(`Updating CSP to allow port: ${port}`);
+  
+  // 应用到所有现有的 webContents
+  const windows = BrowserWindow.getAllWindows();
+  windows.forEach(win => {
+    const webContents = win.webContents;
+    // 清除现有的 CSP 处理器
+    webContents.session.webRequest.onHeadersReceived(null);
+    // 设置新的 CSP 处理器
+    webContents.session.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [cspDirectives]
+        }
+      });
+    });
+    // 刷新页面以应用新的 CSP（可选）
+    if (webContents.getURL() !== 'about:blank') {
+      webContents.reload();
+    }
+  });
+}
+
 function getModelServerUrl () {
   return `http://127.0.0.1:${modelServerPort}`
 }
 
 function stopLocalModelServer () {
+  console.info('[MAIN] Stopping local model server')
   if (modelServerInstance) {
     modelServerInstance.close(() => {
       console.info('[MAIN] Local model server stopped')
@@ -535,6 +572,8 @@ app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
 
     await startLocalModelServer()
+    
+    updateCSP(modelServerPort)
 
     const canContinue = await ensureSingleInstance()
     if (!canContinue) {

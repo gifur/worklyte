@@ -964,7 +964,14 @@ async function loadModels () {
   faceMesh.onResults(onFaceResults)
 
   console.info('[OBJECT] Loading COCO-SSD object detector')
-  objectDetector = await window.cocoSsd.load()
+  const modelServerUrl = await window.electronAPI.getModelServerUrl()
+  const localModelUrl = `${modelServerUrl}/assets/models/ssdlite-mobilenet-v2/model.json`
+  console.info('[OBJECT] Loading SSD model from local server:', localModelUrl)
+  objectDetector = await window.cocoSsd.load({
+        modelUrl: localModelUrl,
+        base: 'lite_mobilenet_v2'  // 可选：'mobilenet_v1', 'mobilenet_v2', 'lite_mobilenet_v2'
+      });
+  //objectDetector = await window.cocoSsd.load()
   console.info('[OBJECT] COCO-SSD object detector loaded successfully')
 
   await faceMesh.initialize()
@@ -1993,7 +2000,7 @@ function updateDrinkStatus() {
   if (false && sinceDrinkMin < 1) {
     statusDrink.textContent = '刚刚喝过水'
   } else {
-    statusDrink.textContent = `已 ${formatDuration(sinceDrinkMin, 'm')} 未喝水`
+    statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}`
   }
 }
 
