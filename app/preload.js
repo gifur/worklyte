@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPackageInfo: async () => {
     return ipcRenderer.invoke('get-package-info')
   },
+  getModelServerUrl: async () => {
+    return ipcRenderer.invoke('get-model-server-url')
+  },
   updateFloatingData: async (data) => {
     return ipcRenderer.invoke('update-floating-data', data)
   },

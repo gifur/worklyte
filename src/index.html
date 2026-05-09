@@ -5,13 +5,13 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="
-        default-src 'self';
-        script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com;
-        style-src 'self' 'unsafe-inline';
-        img-src 'self' data: blob:;
-        connect-src 'self' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com;
-        font-src 'self';
-    ">
+      default-src 'self';
+      script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com;
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' data: blob:;
+      connect-src 'self' http://127.0.0.1:3001 http://127.0.0.1 https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com;
+      font-src 'self';
+  ">
   <title>Worklyte</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>

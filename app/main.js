@@ -5,14 +5,65 @@ import Store from 'electron-store'
 import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
+import express from 'express'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
-
 if (process.platform === 'win32') {
   app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
+}
+
+const modelServer = express()
+let modelServerPort = 3001
+let modelServerInstance = null
+
+async function startLocalModelServer () {
+  const staticPath = path.join(__dirname, '../assets')
+  modelServer.use('/assets', express.static(staticPath))
+
+  return new Promise((resolve, reject) => {
+    const server = modelServer.listen(modelServerPort, '127.0.0.1')
+
+    server.once('listening', () => {
+      modelServerInstance = server
+      modelServerPort = server.address().port
+      console.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
+      console.info('[MAIN] Serving static assets from', staticPath)
+      resolve()
+    })
+
+    server.once('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.warn('[MAIN] Port 3001 already in use, falling back to an available port')
+        const fallback = modelServer.listen(0, '127.0.0.1')
+        fallback.once('listening', () => {
+          modelServerInstance = fallback
+          modelServerPort = fallback.address().port
+          console.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
+          console.info('[MAIN] Serving static assets from', staticPath)
+          resolve()
+        })
+        fallback.once('error', reject)
+      } else {
+        console.error('[MAIN] Failed to start local model server', err)
+        reject(err)
+      }
+    })
+  })
+}
+
+function getModelServerUrl () {
+  return `http://127.0.0.1:${modelServerPort}`
+}
+
+function stopLocalModelServer () {
+  if (modelServerInstance) {
+    modelServerInstance.close(() => {
+      console.info('[MAIN] Local model server stopped')
+    })
+  }
 }
 
 const configDefaults = {
@@ -483,6 +534,8 @@ function createTray() {
 app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
 
+    await startLocalModelServer()
+
     const canContinue = await ensureSingleInstance()
     if (!canContinue) {
       return
@@ -522,6 +575,7 @@ app.on('before-quit', () => {
 
 app.on('will-quit', () => {
   cleanupInstanceLock()
+  stopLocalModelServer()
 })
 
 app.on('window-all-closed', () => {
@@ -566,6 +620,10 @@ ipcMain.handle('get-package-info', () => {
     author: packageJson.author,
     description: packageJson.description
   }
+})
+
+ipcMain.handle('get-model-server-url', () => {
+  return getModelServerUrl()
 })
 
 ipcMain.handle('minimize-to-tray', () => {

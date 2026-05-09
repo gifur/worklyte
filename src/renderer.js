@@ -972,13 +972,17 @@ async function loadPoseModel () {
     if (!window.poseDetection) {
       throw new Error('Pose detection library not loaded')
     }
+    const modelServerUrl = await window.electronAPI.getModelServerUrl()
+    const localModelUrl = `${modelServerUrl}/assets/models/movenet/model.json`
+    console.info('[POSE] Loading MoveNet model from local server:', localModelUrl)
     poseDetector = await window.poseDetection.createDetector(
       window.poseDetection.SupportedModels.MoveNet,
       {
-        modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
+        modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+        modelUrl: localModelUrl
       }
     )
-    console.info('[POSE] MoveNet pose detector loaded successfully')
+    console.info('[POSE] MoveNet pose detector loaded successfully from local server')
   } catch (err) {
     poseDetector = null
     console.error('[POSE] Failed to initialize MoveNet pose detector', err)
