@@ -155,8 +155,7 @@ async function ensureSingleInstance() {
       cancelId: 1,
       noLink: true,
       title: '执行确认',
-      message: '检测到已有 Worklyte 程序正在运行。是否要关闭先前程序并继续启动？',
-      detail: `先前进程号：${existingPid}`
+      message: '检测到已有 Worklyte 程序正在运行。\n\n是否要关闭先前程序并继续启动？'
     })
 
     console.info('Single-instance confirmation result:', response)
