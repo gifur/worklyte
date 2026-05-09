@@ -1,7 +1,8 @@
 import path from 'path'
 import fs from 'fs'
+import { execFileSync } from 'child_process'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } from 'electron'
+import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
 
@@ -69,6 +70,126 @@ function getDefaultFloatingPosition(display) {
     x: display.bounds.x + display.workArea.width - FLOAT_WIDTH - 12,
     y: display.bounds.y + Math.floor(display.workArea.height / 10)
   }
+}
+
+const LOCK_FILE_NAME = 'worklyte-instance.lock'
+
+function getLockFilePath() {
+  return path.join(app.getPath('userData'), LOCK_FILE_NAME)
+}
+
+function readLockFile() {
+  const lockPath = getLockFilePath()
+  if (!fs.existsSync(lockPath)) return null
+  try {
+    const content = fs.readFileSync(lockPath, 'utf-8').trim()
+    const pid = Number(content)
+    return Number.isFinite(pid) && pid > 0 ? pid : null
+  } catch (error) {
+    console.warn('Failed to read instance lock file', error)
+    return null
+  }
+}
+
+function isProcessRunning(pid) {
+  if (!pid || typeof pid !== 'number' || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    if (error.code === 'EPERM') return true
+    return false
+  }
+}
+
+function killProcess(pid) {
+  try {
+    process.kill(pid, 'SIGKILL')
+    return true
+  } catch (error) {
+    console.warn('SIGKILL failed for pid', pid, error)
+    if (process.platform === 'win32') {
+      try {
+        execFileSync('taskkill', ['/PID', String(pid), '/F', '/T'], { stdio: 'ignore' })
+        return true
+      } catch (error2) {
+        console.error('taskkill failed for pid', pid, error2)
+      }
+    }
+    return false
+  }
+}
+
+function writeLockFile() {
+  try {
+    const lockPath = getLockFilePath()
+    fs.writeFileSync(lockPath, String(process.pid), { encoding: 'utf-8' })
+    console.info('Wrote single-instance lock file for pid', process.pid)
+  } catch (error) {
+    console.error('Failed to write single-instance lock file', error)
+  }
+}
+
+function removeLockFile() {
+  try {
+    const lockPath = getLockFilePath()
+    if (!fs.existsSync(lockPath)) return
+    const pid = readLockFile()
+    if (pid === process.pid) {
+      fs.unlinkSync(lockPath)
+      console.info('Removed single-instance lock file for pid', process.pid)
+    }
+  } catch (error) {
+    console.warn('Failed to remove single-instance lock file', error)
+  }
+}
+
+async function ensureSingleInstance() {
+  const existingPid = readLockFile()
+  if (existingPid && existingPid !== process.pid && isProcessRunning(existingPid)) {
+    console.warn('Detected existing Worklyte instance:', existingPid)
+    const response = dialog.showMessageBoxSync({
+      type: 'question',
+      buttons: ['确定', '取消'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      title: '执行确认',
+      message: '检测到已有 Worklyte 程序正在运行。是否要关闭先前程序并继续启动？',
+      detail: `先前进程号：${existingPid}`
+    })
+
+    console.info('Single-instance confirmation result:', response)
+    if (response === 1) {
+      console.info('User chose to cancel launching current instance')
+      app.exit(0)
+      return false
+    }
+
+    console.info('User confirmed to terminate previous instance', existingPid)
+    const killed = killProcess(existingPid)
+    if (!killed) {
+      console.warn('Failed to terminate previous instance:', existingPid)
+    }
+
+    const endTime = Date.now() + 3000
+    while (Date.now() < endTime && isProcessRunning(existingPid)) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+
+    if (isProcessRunning(existingPid)) {
+      console.warn('Previous instance still running after kill attempt:', existingPid)
+    } else {
+      console.info('Previous instance stopped:', existingPid)
+    }
+  }
+
+  writeLockFile()
+  return true
+}
+
+function cleanupInstanceLock() {
+  removeLockFile()
 }
 
 function getSavedFloatingPosition() {
@@ -362,6 +483,12 @@ function createTray() {
 
 app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
+
+    const canContinue = await ensureSingleInstance()
+    if (!canContinue) {
+      return
+    }
+
     createWindow();
     createTray();
     createFloatingWindow();
@@ -392,6 +519,10 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   appIsQuiting = true
+})
+
+app.on('will-quit', () => {
+  cleanupInstanceLock()
 })
 
 app.on('window-all-closed', () => {
