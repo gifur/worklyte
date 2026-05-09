@@ -18,6 +18,7 @@ const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
+const statusDrink = document.getElementById('statusDrink')
 const statusSit = document.getElementById('statusSit')
 const statusFocus = document.getElementById('statusFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
@@ -382,6 +383,9 @@ let detectionTimerId = null
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
+let objectDetector = null
+let currentFaceLandmarks = null
+let currentObjectDetections = []
 
 async function loadSettings () {
   let merged = { ...DEFAULTS }
@@ -940,6 +944,9 @@ async function loadModels () {
   if (!window.FaceMesh) {
     throw new Error('FaceMesh is not available on window. Ensure MediaPipe FaceMesh script is loaded before renderer.js.')
   }
+  if (!window.cocoSsd) {
+    throw new Error('COCO-SSD is not available on window. Ensure coco-ssd script is loaded before renderer.js.')
+  }
 
   faceMesh = new window.FaceMesh({
     locateFile: (file) => {
@@ -955,6 +962,10 @@ async function loadModels () {
   })
 
   faceMesh.onResults(onFaceResults)
+
+  console.info('[OBJECT] Loading COCO-SSD object detector')
+  objectDetector = await window.cocoSsd.load()
+  console.info('[OBJECT] COCO-SSD object detector loaded successfully')
 
   await faceMesh.initialize()
   modelsLoaded = true
@@ -1300,6 +1311,7 @@ function onFaceResults(results) {
   }
 
   if (!hasFace) {
+    currentFaceLandmarks = null
     updatePresence(false)
     const now = Date.now()
     if (now - lastFaceSeenTime > 1000) {
@@ -1308,12 +1320,13 @@ function onFaceResults(results) {
     return
   }
 
+  const landmarks = results.multiFaceLandmarks[0]
+  currentFaceLandmarks = landmarks
   // 有人
   updatePresence(true)
   lastFaceSeenTime = Date.now()
 
   //console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
-  const landmarks = results.multiFaceLandmarks[0]
 
   // Draw face mesh
   ctx.strokeStyle = 'rgba(0,255,0,0.8)'
@@ -1496,6 +1509,20 @@ function startDetectionLoop () {
         await faceMesh.send({ image: video })
       } catch (err) {
         console.warn('faceMesh.send error', err)
+        currentFaceLandmarks = null
+      }
+
+      // object detection
+      let detections = []
+      if (objectDetector) {
+        try {
+          detections = await objectDetector.detect(video)
+          currentObjectDetections = detections
+          renderObjectDetections(detections)
+        } catch (err) {
+          console.warn('object detection error', err)
+          currentObjectDetections = []
+        }
       }
 
       // pose detection (MoveNet)
@@ -1508,15 +1535,20 @@ function startDetectionLoop () {
         }
       }
 
-      // Pose-based drinking & improved sitting/standing detection
-      if (poses && poses.length > 0) {
-        const pose = poses[0]
-        renderPose(pose)
-        detectDrinking(pose)
-        const poseSittingResult = detectSittingByPose(pose)
-        console.debug('[DETECT] Pose sitting result:', poseSittingResult)
-        detectFocusByPose(pose)
+      // Drink action detection using FaceMesh + object detection + pose
+      if ((poses && poses.length > 0) || currentFaceLandmarks) {
+        const pose = poses && poses.length > 0 ? poses[0] : null
+        if (pose) {
+          renderPose(pose)
+        }
+        detectDrinking(pose, currentFaceLandmarks, currentObjectDetections)
+        if (pose) {
+          const poseSittingResult = detectSittingByPose(pose)
+          console.debug('[DETECT] Pose sitting result:', poseSittingResult)
+          detectFocusByPose(pose)
+        }
       }
+      updateDrinkStatus()
     } catch (err) {
       console.error('unexpected detection error', err)
     } finally {
@@ -1553,7 +1585,11 @@ function updatePresence (present) {
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   console.log(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
-  statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
+  if (sinceBlink < 3) {
+    statusBlink.textContent = '刚刚有眨眼'
+  } else {
+    statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
+  }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     console.log(`[BLINK] Triggering blink reminder`)
     notifyReminder('Worklyte', '请记得眨眼哦', 'blink')
@@ -1667,15 +1703,76 @@ function renderPose (pose) {
   })
 }
 
-// 喝水检测：当手腕靠近鼻子/嘴时视为喝水动作（启发式）
-function detectDrinking (pose) {
-  const keypoints = pose.keypoints || []
-  const nose = keypoints.find(k => k.name === 'nose' || k.part === 'nose')
+function renderObjectDetections(detections) {
+  if (!detections || detections.length === 0) return
+  detections.forEach(det => {
+    if (det.score < 0.4) return
+    const [x, y, width, height] = det.bbox
+    ctx.strokeStyle = 'rgba(0, 150, 255, 0.8)'
+    ctx.lineWidth = 2
+    ctx.strokeRect(x, y, width, height)
+    ctx.fillStyle = 'rgba(0, 150, 255, 0.6)'
+    ctx.font = '14px sans-serif'
+    const text = `${det.class} ${(det.score * 100).toFixed(0)}%`
+    ctx.fillText(text, x + 4, y + 18)
+  })
+}
+
+function isWaterObject(detection) {
+  const label = (detection.class || detection.label || '').toLowerCase()
+  return ['bottle', 'cup', 'wine glass'].includes(label)
+}
+
+function getBoxFromDetection(detection) {
+  const [x, y, width, height] = detection.bbox || [0, 0, 0, 0]
+  return { x, y, width, height }
+}
+
+function isObjectNearFace(detection, faceBox) {
+  if (!detection || !faceBox) return false
+  const objBox = getBoxFromDetection(detection)
+  const overlapX = Math.max(0, Math.min(faceBox.x + faceBox.width, objBox.x + objBox.width) - Math.max(faceBox.x, objBox.x))
+  const overlapY = Math.max(0, Math.min(faceBox.y + faceBox.height, objBox.y + objBox.height) - Math.max(faceBox.y, objBox.y))
+  const overlapArea = overlapX * overlapY
+  const objArea = objBox.width * objBox.height
+  if (objArea <= 0) return false
+  if (overlapArea / objArea > 0.15) return true
+  const centerX = objBox.x + objBox.width / 2
+  const centerY = objBox.y + objBox.height / 2
+  return centerX >= faceBox.x && centerX <= faceBox.x + faceBox.width && centerY >= faceBox.y && centerY <= faceBox.y + faceBox.height
+}
+
+function isHeadTiltedDown(landmarks) {
+  if (!landmarks || landmarks.length === 0) return false
+  const nose = landmarks[1] || landmarks[4] || landmarks[5]
+  const chin = landmarks[152]
+  if (!nose || !chin) return false
+  return chin.y - nose.y > 0.06
+}
+
+function isMouthOpen(landmarks) {
+  if (!landmarks || landmarks.length === 0) return false
+  const upperLip = landmarks[13] || landmarks[0]
+  const lowerLip = landmarks[14] || landmarks[17]
+  if (!upperLip || !lowerLip) return false
+  return lowerLip.y - upperLip.y > 0.02
+}
+
+function detectDrinking (pose, faceLandmarks, detections) {
+  const keypoints = pose?.keypoints || []
+  const nose = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
   const leftWrist = keypoints.find(k => k.name === 'left_wrist' || k.part === 'leftWrist' || k.part === 'leftWrist')
   const rightWrist = keypoints.find(k => k.name === 'right_wrist' || k.part === 'rightWrist' || k.part === 'rightWrist')
-  if (!nose) return
+
   const thresholdPx = settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx
   let drank = false
+
+  const waterDetection = detections?.find(d => d.score > 0.4 && isWaterObject(d))
+  const faceBox = faceLandmarks ? getFaceBoundingBox(faceLandmarks) : null
+  const waterNearFace = waterDetection && faceBox && isObjectNearFace(waterDetection, faceBox)
+  const headTilted = isHeadTiltedDown(faceLandmarks)
+  const mouthOpen = isMouthOpen(faceLandmarks)
+
   if (leftWrist && leftWrist.score > 0.3) {
     const d = distance(nose, leftWrist)
     if (d < thresholdPx) drank = true
@@ -1684,13 +1781,26 @@ function detectDrinking (pose) {
     const d = distance(nose, rightWrist)
     if (d < thresholdPx) drank = true
   }
+
+  if (waterNearFace && headTilted) {
+    drank = true
+    console.debug('[DRINK] Water object near face and head tilted detected', { label: waterDetection.class, score: waterDetection.score })
+  }
+
+  if (waterNearFace && mouthOpen) {
+    drank = true
+    console.debug('[DRINK] Water object near face and mouth open detected', { label: waterDetection.class, score: waterDetection.score })
+  }
+
   if (drank) {
     lastDrinkTime = Date.now()
     localStorage.setItem('worklyte.lastDrink', JSON.stringify({ at: lastDrinkTime }))
+    console.info('[DRINK] Drink action detected, resetting lastDrinkTime')
   }
-  // 检查未喝水时间
+
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
+    console.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
     notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
   }
@@ -1876,8 +1986,30 @@ function updateActivityDisplay() {
   statusActivity.style.whiteSpace = "pre-wrap"
 }
 
+function updateDrinkStatus() {
+  if (!statusDrink) return
+  //小于1分钟显示刚刚喝过水，超过1分钟才显示未喝水时长，避免频繁变化
+  const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
+  if (false && sinceDrinkMin < 1) {
+    statusDrink.textContent = '刚刚喝过水'
+  } else {
+    statusDrink.textContent = `已 ${formatDuration(sinceDrinkMin, 'm')} 未喝水`
+  }
+}
+
 async function setup () {
   settings = await loadSettings()
+  const savedLastDrink = localStorage.getItem('worklyte.lastDrink')
+  if (savedLastDrink) {
+    try {
+      const parsed = JSON.parse(savedLastDrink)
+      if (parsed && typeof parsed.at === 'number') {
+        lastDrinkTime = parsed.at
+      }
+    } catch (err) {
+      console.warn('[DRINK] Failed to restore last drink time from storage', err)
+    }
+  }
   currentMode = settings.mode || 'detect'
   await initI18n('zh-CN')
   await loadPackageInfo()
@@ -1940,6 +2072,7 @@ async function setup () {
   loadDailyStats()
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
+  updateDrinkStatus()
   if (typeof showPage === 'function') showPage('mainPage')
   await autoStartCamera()
 
