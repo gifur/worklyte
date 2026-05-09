@@ -309,9 +309,9 @@ function setMode(mode, reason = '') {
   if (mode === 'dnd') {
     stopDetectionLoop()
     resetBlinkTimer()
-    setStatusText(statusBlink, '勿扰模式已暂停')
-    setStatusText(statusSit, '勿扰模式已暂停')
-    setStatusText(statusFocus, '勿扰模式已暂停')
+    setStatusText(statusBlink, '勿扰模式 已暂停')
+    setStatusText(statusSit, '勿扰模式 已暂停')
+    setStatusText(statusFocus, '勿扰模式 已暂停')
   } else {
     stopDetectionLoop() // Ensure clean state
     console.info('switching to detect mode; resetting blink timer')
@@ -1266,6 +1266,7 @@ function onFaceResults(results) {
       if (!isPresent && hasFace) {
         console.info('presence regained, resetting blink timer')
         resetBlinkTimer()
+		updateBlinkStatus()
       }
       isPresent = hasFace
       lastPresenceChangeTime = now
