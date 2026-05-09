@@ -1801,7 +1801,6 @@ function detectDrinking (pose, faceLandmarks, detections) {
 
   if (drank) {
     lastDrinkTime = Date.now()
-    localStorage.setItem('worklyte.lastDrink', JSON.stringify({ at: lastDrinkTime }))
     console.info('[DRINK] Drink action detected, resetting lastDrinkTime')
   }
 
@@ -2006,17 +2005,8 @@ function updateDrinkStatus() {
 
 async function setup () {
   settings = await loadSettings()
-  const savedLastDrink = localStorage.getItem('worklyte.lastDrink')
-  if (savedLastDrink) {
-    try {
-      const parsed = JSON.parse(savedLastDrink)
-      if (parsed && typeof parsed.at === 'number') {
-        lastDrinkTime = parsed.at
-      }
-    } catch (err) {
-      console.warn('[DRINK] Failed to restore last drink time from storage', err)
-    }
-  }
+  // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
+  lastDrinkTime = Date.now()
   currentMode = settings.mode || 'detect'
   await initI18n('zh-CN')
   await loadPackageInfo()
