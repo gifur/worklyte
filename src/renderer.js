@@ -961,8 +961,28 @@ async function loadModels () {
 }
 
 async function loadPoseModel () {
-  // Temporarily disable pose detection to avoid TensorFlow conflicts
-  poseDetector = null
+  try {
+    console.info('[POSE] Initializing TensorFlow backend for MoveNet pose detection')
+    if (!window.tf) {
+      throw new Error('TensorFlow.js not loaded')
+    }
+    await window.tf.ready()
+    await window.tf.setBackend('webgl')
+    await window.tf.ready()
+    if (!window.poseDetection) {
+      throw new Error('Pose detection library not loaded')
+    }
+    poseDetector = await window.poseDetection.createDetector(
+      window.poseDetection.SupportedModels.MoveNet,
+      {
+        modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
+      }
+    )
+    console.info('[POSE] MoveNet pose detector loaded successfully')
+  } catch (err) {
+    poseDetector = null
+    console.error('[POSE] Failed to initialize MoveNet pose detector', err)
+  }
 }
 
 async function listCameras () {
@@ -1173,6 +1193,7 @@ let lastEyesDetectedTime = Date.now()
 let sittingStart = null
 let sitReminderActive = false
 let lastSitReminderAt = null
+let lastPoseSitting = null
 let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
@@ -1488,7 +1509,8 @@ function startDetectionLoop () {
         const pose = poses[0]
         renderPose(pose)
         detectDrinking(pose)
-        detectSittingByPose(pose)
+        const poseSittingResult = detectSittingByPose(pose)
+        console.debug('[DETECT] Pose sitting result:', poseSittingResult)
         detectFocusByPose(pose)
       }
     } catch (err) {
@@ -1677,14 +1699,43 @@ function detectSittingByPose (pose) {
   const rightHip = keypoints.find(k => k.name === 'right_hip' || k.part === 'rightHip')
   const leftShoulder = keypoints.find(k => k.name === 'left_shoulder' || k.part === 'leftShoulder')
   const rightShoulder = keypoints.find(k => k.name === 'right_shoulder' || k.part === 'rightShoulder')
-  if (!leftHip || !rightHip || !leftShoulder || !rightShoulder) return
+  const leftKnee = keypoints.find(k => k.name === 'left_knee' || k.part === 'leftKnee')
+  const rightKnee = keypoints.find(k => k.name === 'right_knee' || k.part === 'rightKnee')
+  if (!leftHip || !rightHip || !leftShoulder || !rightShoulder) {
+    console.debug('[POSE] Not enough keypoints for sitting detection')
+    return null
+  }
+
   const hipY = (leftHip.y + rightHip.y) / 2
   const shoulderY = (leftShoulder.y + rightShoulder.y) / 2
-  // 如果肩膀到臀部垂直距离较小（在画面下方），认为坐着
   const height = overlay.height
-  const ratio = (hipY - shoulderY) / height
-  const isSitting = ratio < 0.4
+  const hipShoulderDist = hipY - shoulderY
+  const torsoRatio = hipShoulderDist / height
+
+  let kneeHipDist = null
+  if (leftKnee && rightKnee) {
+    const kneeY = (leftKnee.y + rightKnee.y) / 2
+    kneeHipDist = kneeY - hipY
+  }
+
+  const sittingByTorso = torsoRatio < 0.28
+  const sittingByKnees = kneeHipDist !== null ? kneeHipDist < height * 0.22 : false
+  const isSitting = sittingByTorso || sittingByKnees
+
+  lastPoseSitting = isSitting
+  console.debug('[POSE] Sitting detection', {
+    hipY,
+    shoulderY,
+    hipShoulderDist,
+    torsoRatio,
+    kneeHipDist,
+    sittingByTorso,
+    sittingByKnees,
+    isSitting
+  })
+
   updateSitting(isSitting)
+  return isSitting
 }
 
 // 使用 pose 判断是否注视（启发式：鼻子与两眼连线中间）

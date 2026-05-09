@@ -80,6 +80,10 @@
           <div id="statusSit">-</div>
         </article>
         <article class="card">
+          <h2>注视状态</h2>
+          <div id="statusFocus">-</div>
+        </article>
+        <article class="card">
           <h2>工作时间统计</h2>
           <div id="statusWorkTime">正常：0.0 分钟<br/>加班：0.0 分钟</div>
         </article>
@@ -294,6 +298,9 @@
   <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@latest/dist/tf-backend-webgl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@latest/dist/pose-detection.min.js"></script>
   <script type="module" src="./renderer.js"></script>
 </body>
 </html>
