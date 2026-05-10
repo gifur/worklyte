@@ -6,6 +6,7 @@ import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog }
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
 import express from 'express'
+import DndManager from './dndManager.js'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -118,6 +119,7 @@ const configDefaults = {
   floatingWindowX: null,
   floatingWindowY: null,
   mode: 'detect',
+  monitorDnd: true,
   autoStartOnBoot: false,
   startMinimized: false,
   closeAction: 'ask', // 'ask', 'quit' or 'minimize'
@@ -128,6 +130,7 @@ const store = new Store({ defaults: configDefaults })
 let mainWindow = null
 let tray = null
 let floatWindow = null
+let dndManager = null
 let appIsQuiting = false
 let currentRendererMode = 'detect'
 
@@ -584,6 +587,17 @@ app.whenReady().then(async () => {
     createTray();
     createFloatingWindow();
     updateFloatingWindowVisibility(store.get('showFloatingBall') && store.get('showFloatingBallOnMain'))
+
+    dndManager = new DndManager(store)
+    dndManager.on('dndStarted', () => {
+      console.info('[MAIN] DND started - hiding floating window')
+      updateFloatingWindowVisibility(false)
+    })
+    dndManager.on('dndFinished', () => {
+      console.info('[MAIN] DND finished - restoring floating window visibility')
+      const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
+      updateFloatingWindowVisibility(showFloat)
+    })
 
     // Setup auto-launch
     const autoStartEnabled = store.get('autoStartOnBoot')
