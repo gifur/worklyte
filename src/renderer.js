@@ -1996,7 +1996,7 @@ function updateDrinkStatus() {
   if (!statusDrink) return
   //小于1分钟显示刚刚喝过水，超过1分钟才显示未喝水时长，避免频繁变化
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  if (false && sinceDrinkMin < 1) {
+  if (sinceDrinkMin < 1) {
     statusDrink.textContent = '刚刚喝过水'
   } else {
     statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}`
