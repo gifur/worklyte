@@ -1,6 +1,6 @@
 {
   "name": "worklyte",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Worklyte",
   "type": "module",
   "main": "app/main.js",
@@ -8,7 +8,7 @@
     "start": "electron .",
     "install-deps": "npm install",
     "dev": "cross-env NODE_ENV=development electron . --trace-warnings --trace-deprecation --enable-logging --remote-debugging-port=9222",
-    "build": "electron-builder",
+    "build": "electron-builder --win",
     "test": "vitest run",
     "test-single": "vitest run $1",
     "coverage": "vitest run --coverage",
@@ -53,7 +53,6 @@
     "directories": {
       "output": "dist"
     },
-    "publish": "never",
     "files": [
       "app/**/*",
       "src/**/*",
@@ -64,15 +63,10 @@
     "electronDownload": {
       "mirror": "https://npmmirror.com/mirrors/electron/"
     },
-    "mac": {
-      "category": "public.app-category.productivity"
-    },
     "win": {
       "target": "zip",
-      "icon": "build/icon.ico"
-    },
-    "linux": {
-      "target": "AppImage"
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
     }
   }
 }

@@ -418,7 +418,7 @@ function createWindow() {
             }
         }
     });
-    // ✅ 自动打开调试窗口
+
     if(!app.isPackaged && process.env.NODE_ENV !== 'production') {
       mainWindow.webContents.openDevTools()
     }

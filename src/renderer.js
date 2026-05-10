@@ -225,7 +225,7 @@ function sendFloatingData() {
   }
   console.debug('sending floating overlay data', payload)
   window.electronAPI.updateFloatingData(payload)
-}
+} 
 
 function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
@@ -1591,7 +1591,7 @@ function updatePresence (present) {
 
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
-  console.log(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
+  console.debug(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
     statusBlink.textContent = '刚刚有眨眼'
   } else {
