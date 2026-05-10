@@ -57,36 +57,33 @@ async function startLocalModelServer () {
 }
 
 // 动态更新 CSP
-function updateCSP(port) {
+function registerCspForSession(session, port) {
   const cspDirectives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1 https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com`,
+    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1:* http://127.0.0.1 http://localhost:* https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com`,
     "font-src 'self'"
   ].join('; ');
-  
-  console.log(`Updating CSP to allow port: ${port}`);
-  
-  // 应用到所有现有的 webContents
+
+  session.webRequest.onHeadersReceived({ urls: ['*://*/*'] }, (details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [cspDirectives]
+      }
+    });
+  });
+}
+
+function updateCSP(port) {
+  console
   const windows = BrowserWindow.getAllWindows();
   windows.forEach(win => {
-    const webContents = win.webContents;
-    // 清除现有的 CSP 处理器
-    webContents.session.webRequest.onHeadersReceived(null);
-    // 设置新的 CSP 处理器
-    webContents.session.webRequest.onHeadersReceived((details, callback) => {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          'Content-Security-Policy': [cspDirectives]
-        }
-      });
-    });
-    // 刷新页面以应用新的 CSP（可选）
-    if (webContents.getURL() !== 'about:blank') {
-      webContents.reload();
+    registerCspForSession(win.webContents.session, port);
+    if (win.webContents.getURL() !== 'about:blank') {
+      win.webContents.reload();
     }
   });
 }
@@ -333,6 +330,7 @@ function createWindow() {
         }
     });
 
+    registerCspForSession(mainWindow.webContents.session, modelServerPort)
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
     mainWindow.on('close', async (event) => {
@@ -576,8 +574,6 @@ app.whenReady().then(async () => {
 
     await startLocalModelServer()
     
-    updateCSP(modelServerPort)
-
     const canContinue = await ensureSingleInstance()
     if (!canContinue) {
       return
