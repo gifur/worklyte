@@ -57,6 +57,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onRestoreDetection: (callback) => {
     ipcRenderer.on('restore-detection', (_event) => callback())
   },
+  onEnterDndMode: (callback) => {
+    ipcRenderer.on('enter-dnd-mode', (_event) => callback())
+  },
   notifyModeUpdate: (mode) => {
     ipcRenderer.send('mode-updated', mode)
   },

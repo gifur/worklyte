@@ -590,13 +590,19 @@ app.whenReady().then(async () => {
 
     dndManager = new DndManager(store)
     dndManager.on('dndStarted', () => {
-      console.info('[MAIN] DND started - hiding floating window')
+      console.info('[MAIN] DND started - hiding floating window and entering DND mode')
       updateFloatingWindowVisibility(false)
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('enter-dnd-mode')
+      }
     })
     dndManager.on('dndFinished', () => {
-      console.info('[MAIN] DND finished - restoring floating window visibility')
+      console.info('[MAIN] DND finished - restoring floating window visibility and restoring detect mode')
       const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
       updateFloatingWindowVisibility(showFloat)
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('restore-detection')
+      }
     })
 
     // Setup auto-launch

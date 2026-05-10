@@ -2058,6 +2058,12 @@ async function setup () {
       applyDelay(option)
     })
   }
+  if (window.electronAPI?.onEnterDndMode) {
+    window.electronAPI.onEnterDndMode(() => {
+      console.info('Received enter DND mode request from main process')
+      setMode('dnd', 'system')
+    })
+  }
   if (window.electronAPI?.onRestoreDetection) {
     window.electronAPI.onRestoreDetection(() => {
       console.info('Received restore detection request from main process')
