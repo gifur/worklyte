@@ -371,7 +371,8 @@ const DEFAULTS = {
   closeAction: 'ask',
   dontAskCloseAction: false,
   eyeBasedBlinkDetection: false,
-  presenceStateStabilization: false
+  presenceStateStabilization: false,
+  enable3dEarWeighting: false
 }
 
 let settings = {}
@@ -896,6 +897,7 @@ function applySettingsFromForm () {
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
   settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
   settings.presenceStateStabilization = settingsForm.elements['presenceStateStabilization'].checked
+  settings.enable3dEarWeighting = settingsForm.elements['enable3dEarWeighting'].checked
   settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
   settings.startMinimized = settingsForm.elements['startMinimized'].checked
   settings.closeAction = settingsForm.elements['closeAction']?.value || 'ask'
@@ -920,6 +922,7 @@ function populateSettingsForm () {
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
   settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
   settingsForm.elements['presenceStateStabilization'].checked = !!settings.presenceStateStabilization
+  settingsForm.elements['enable3dEarWeighting'].checked = !!settings.enable3dEarWeighting
   settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
   settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
   if (settingsForm.elements['closeAction']) {
@@ -1900,6 +1903,14 @@ function distance (p1, p2) {
   return Math.sqrt(dx * dx + dy * dy)
 }
 
+function distance3D (p1, p2) {
+  if (!p1 || !p2) return 0
+  const dx = ((p1.x || 0) - (p2.x || 0)) * overlay.width
+  const dy = ((p1.y || 0) - (p2.y || 0)) * overlay.height
+  const dz = ((p1.z || 0) - (p2.z || 0)) * overlay.width
+  return Math.sqrt(dx * dx + dy * dy + dz * dz)
+}
+
 function eyeAspectRatio (eye) {
   if (!eye || eye.length < 6) return 0
   // Convert normalized coordinates to pixel coordinates
@@ -1914,10 +1925,53 @@ function eyeAspectRatio (eye) {
   return c === 0 ? 0 : (a + b) / (2.0 * c)
 }
 
+function eyeAspectRatio3D (eye) {
+  if (!eye || eye.length < 6) return 0
+  const a = distance3D(eye[1], eye[5])
+  const b = distance3D(eye[2], eye[4])
+  const c = distance3D(eye[0], eye[3])
+  return c === 0 ? 0 : (a + b) / (2.0 * c)
+}
+
+function estimateFaceYawFromEyes (leftEye, rightEye) {
+  if (!leftEye || !rightEye || leftEye.length < 6 || rightEye.length < 6) return 0
+
+  const leftCenter = {
+    x: ((leftEye[0].x || 0) + (leftEye[3].x || 0)) / 2,
+    z: ((leftEye[0].z || 0) + (leftEye[3].z || 0)) / 2
+  }
+  const rightCenter = {
+    x: ((rightEye[0].x || 0) + (rightEye[3].x || 0)) / 2,
+    z: ((rightEye[0].z || 0) + (rightEye[3].z || 0)) / 2
+  }
+
+  const xDiff = Math.abs(rightCenter.x - leftCenter.x)
+  if (xDiff === 0) return 0
+
+  const zDiff = leftCenter.z - rightCenter.z
+  const yawRadians = Math.atan2(zDiff, xDiff)
+  const yawDegrees = Math.abs(yawRadians * 180 / Math.PI)
+  return Math.min(45, yawDegrees)
+}
+
 function computeEAR (leftEye, rightEye) {
-  const leftEAR = eyeAspectRatio(leftEye)
-  const rightEAR = eyeAspectRatio(rightEye)
-  return (leftEAR + rightEAR) / 2.0
+  const leftEAR2D = eyeAspectRatio(leftEye)
+  const rightEAR2D = eyeAspectRatio(rightEye)
+  const leftEAR3D = eyeAspectRatio3D(leftEye)
+  const rightEAR3D = eyeAspectRatio3D(rightEye)
+
+  const ear2D = (leftEAR2D + rightEAR2D) / 2.0
+  const ear3D = (leftEAR3D + rightEAR3D) / 2.0
+
+  if (!settings.enable3dEarWeighting) {
+    return Math.max(ear2D, ear3D)
+  }
+
+  const yaw = estimateFaceYawFromEyes(leftEye, rightEye)
+  const weight3D = Math.max(0, Math.min(1, (yaw - 5) / 20))
+  const weight2D = 1 - weight3D
+
+  return ear2D * weight2D + ear3D * weight3D
 }
 
 function updateEyeBaseline (ear) {
