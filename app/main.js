@@ -759,3 +759,42 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
     console.log('[MAIN] Notification shown')
   })
 });
+
+// Generic store access handlers for renderer (electron-store)
+ipcMain.handle('store-get', (_event, key) => {
+  try {
+    return store.get(key)
+  } catch (err) {
+    console.warn('[MAIN] store-get failed for', key, err)
+    return null
+  }
+})
+
+ipcMain.handle('store-set', (_event, key, value) => {
+  try {
+    store.set(key, value)
+    return true
+  } catch (err) {
+    console.error('[MAIN] store-set failed for', key, err)
+    return false
+  }
+})
+
+ipcMain.handle('store-delete', (_event, key) => {
+  try {
+    store.delete(key)
+    return true
+  } catch (err) {
+    console.error('[MAIN] store-delete failed for', key, err)
+    return false
+  }
+})
+
+ipcMain.handle('store-keys', () => {
+  try {
+    return Object.keys(store.store || {})
+  } catch (err) {
+    console.error('[MAIN] store-keys failed', err)
+    return []
+  }
+})

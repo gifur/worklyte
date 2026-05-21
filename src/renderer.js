@@ -193,12 +193,16 @@ async function notifyReminder(title, message, type = null, actions = []) {
   // Record statistics
   if (type) {
     const today = formatLocalDate(new Date())
-    const stats = loadDailyStatsForDate(today)
-    if (type === 'blink') stats.blinkReminders++
-    else if (type === 'sit') stats.sitReminders++
-    else if (type === 'drink') stats.drinkReminders++
-    saveDailyStats(today, stats)
-    console.log(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
+    try {
+      const stats = await loadDailyStatsForDate(today)
+      if (type === 'blink') stats.blinkReminders++
+      else if (type === 'sit') stats.sitReminders++
+      else if (type === 'drink') stats.drinkReminders++
+      await saveDailyStats(today, stats)
+      console.log(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
+    } catch (err) {
+      console.warn('Failed to record reminder stats', err)
+    }
   }
 }
 
@@ -396,19 +400,13 @@ async function loadSettings () {
       if (stored && Object.keys(stored).length > 0) {
         merged = { ...DEFAULTS, ...stored }
       } else {
-        const raw = localStorage.getItem('worklyte.settings')
-        if (raw) {
-          merged = { ...DEFAULTS, ...JSON.parse(raw) }
-          await window.electronAPI.setSettings(merged)
-        }
+        // No stored settings in main process; keep defaults
       }
     } else {
-      const raw = localStorage.getItem('worklyte.settings')
-      if (raw) merged = { ...DEFAULTS, ...JSON.parse(raw) }
+      // No electronAPI available; keep defaults
     }
   } catch (err) {
-    const raw = localStorage.getItem('worklyte.settings')
-    if (raw) merged = { ...DEFAULTS, ...JSON.parse(raw) }
+    console.warn('Failed to load settings from main store', err)
   }
   return merged
 }
@@ -426,34 +424,51 @@ async function saveSettings () {
   } catch (err) {
     console.warn('settings save failed, fallback to localStorage', err)
   }
-  localStorage.setItem('worklyte.settings', JSON.stringify(settings))
 }
 
-function loadDailyStats() {
-  const savedWork = localStorage.getItem('worklyte.dailyWorkTime')
-  const savedOvertime = localStorage.getItem('worklyte.dailyOvertime')
-  const savedDate = localStorage.getItem('worklyte.lastDate')
-  if (savedWork) dailyWorkTime = parseFloat(savedWork)
-  if (savedOvertime) dailyOvertime = parseFloat(savedOvertime)
-  if (savedDate) lastDate = savedDate
+async function loadDailyStats() {
+  try {
+    const savedWork = await window.electronAPI.getStoreItem('worklyte.dailyWorkTime')
+    const savedOvertime = await window.electronAPI.getStoreItem('worklyte.dailyOvertime')
+    const savedDate = await window.electronAPI.getStoreItem('worklyte.lastDate')
+    if (savedWork != null) dailyWorkTime = parseFloat(savedWork)
+    if (savedOvertime != null) dailyOvertime = parseFloat(savedOvertime)
+    if (savedDate) lastDate = savedDate
+  } catch (err) {
+    console.warn('Failed to load daily stats from store', err)
+  }
 }
 
 // Statistics data management
-function saveDailyStats(date, stats) {
+async function saveDailyStats(date, stats) {
   const key = `worklyte.stats.${date}`
-  localStorage.setItem(key, JSON.stringify(stats))
-  //console.log(`Saved stats for ${date}:`, stats)
+  try {
+    await window.electronAPI.setStoreItem(key, stats)
+  } catch (err) {
+    console.warn('Failed to save daily stats to store', err)
+  }
 }
 
-function loadDailyStatsForDate(date) {
+async function loadDailyStatsForDate(date) {
   const key = `worklyte.stats.${date}`
-  const data = localStorage.getItem(key)
-  return data ? JSON.parse(data) : {
-    blinkReminders: 0,
-    sitReminders: 0,
-    drinkReminders: 0,
-    workTime: 0,
-    overtime: 0
+  try {
+    const data = await window.electronAPI.getStoreItem(key)
+    return data ? data : {
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      workTime: 0,
+      overtime: 0
+    }
+  } catch (err) {
+    console.warn('Failed to load daily stats from store', err)
+    return {
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      workTime: 0,
+      overtime: 0
+    }
   }
 }
 
@@ -465,7 +480,7 @@ function formatLocalDate(date) {
   return `${year}-${month}-${day}`
 }
 
-function getStatsForPeriod(startDate, endDate) {
+async function getStatsForPeriod(startDate, endDate) {
   const stats = {
     blinkReminders: 0,
     sitReminders: 0,
@@ -479,7 +494,7 @@ function getStatsForPeriod(startDate, endDate) {
 
   while (current <= end) {
     const dateStr = formatLocalDate(current)
-    const dailyStats = loadDailyStatsForDate(dateStr)
+    const dailyStats = await loadDailyStatsForDate(dateStr)
     stats.blinkReminders += dailyStats.blinkReminders || 0
     stats.sitReminders += dailyStats.sitReminders || 0
     stats.drinkReminders += dailyStats.drinkReminders || 0
@@ -658,7 +673,7 @@ function initStatsChart() {
   })
 }
 
-function updateStatsChart(startDate, endDate) {
+async function updateStatsChart(startDate, endDate) {
   if (!statsChart) return
   const labels = []
   const blinkRemindersData = []
@@ -673,7 +688,8 @@ function updateStatsChart(startDate, endDate) {
   while (current <= end) {
     const dateStr = formatLocalDate(current)
     labels.push(dateStr)
-    const stats = loadDailyStatsForDate(dateStr)
+    // load stats asynchronously from store
+    const stats = await loadDailyStatsForDate(dateStr)
     blinkRemindersData.push(stats.blinkReminders || 0)
     sitRemindersData.push(stats.sitReminders || 0)
     drinkRemindersData.push(stats.drinkReminders || 0)
@@ -692,6 +708,7 @@ function updateStatsChart(startDate, endDate) {
   console.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
 }
 
+
 function loadPackageInfo() {
   if (!window.electronAPI?.getPackageInfo) return
   window.electronAPI.getPackageInfo().then(info => {
@@ -706,7 +723,7 @@ function loadPackageInfo() {
   })
 }
 
-function refreshStats() {
+async function refreshStats() {
   let selectedDates = []
   if (dateRangeInput && dateRangeInput._flatpickr && dateRangeInput._flatpickr.selectedDates) {
     selectedDates = dateRangeInput._flatpickr.selectedDates
@@ -743,14 +760,14 @@ function refreshStats() {
     endDate = range.end
   }
 
-  const stats = getStatsForPeriod(startDate, endDate)
+  const stats = await getStatsForPeriod(startDate, endDate)
   updateStatsDisplay(stats)
-  renderStatsDetails(startDate, endDate, period)
-  updateStatsChart(startDate, endDate)
+  await renderStatsDetails(startDate, endDate, period)
+  await updateStatsChart(startDate, endDate)
   console.log(`Refreshed stats for period ${period}:`, stats)
 }
 
-function renderStatsDetails(startDate, endDate, period) {
+async function renderStatsDetails(startDate, endDate, period) {
   if (!detailsGrid) {
     console.warn('detailsGrid element not found, cannot render details')
     return
@@ -780,7 +797,7 @@ function renderStatsDetails(startDate, endDate, period) {
   let renderedDays = 0
   while (current <= end) {
     const dateStr = formatLocalDate(current)
-    const stats = loadDailyStatsForDate(dateStr)
+    const stats = await loadDailyStatsForDate(dateStr)
     const details = []
 
     if (stats.blinkReminders) details.push(`<span class="detail-badge">眨眼 ${stats.blinkReminders}</span>`)
@@ -816,24 +833,27 @@ async function resetAllStats() {
   if (!confirmed) {
     return
   }
-
-  // Clear all stats from localStorage
-  const keys = Object.keys(localStorage)
-  keys.forEach(key => {
-    if (key.startsWith('worklyte.stats.')) {
-      localStorage.removeItem(key)
+  try {
+    const keys = await window.electronAPI.listStoreKeys()
+    for (const key of keys) {
+      if (key && key.startsWith('worklyte.stats.')) {
+        await window.electronAPI.deleteStoreItem(key)
+      }
     }
-  })
 
-  // Reset current daily stats
-  dailyWorkTime = 0
-  dailyOvertime = 0
-  localStorage.setItem('worklyte.dailyWorkTime', '0')
-  localStorage.setItem('worklyte.dailyOvertime', '0')
+    // Reset current daily stats
+    dailyWorkTime = 0
+    dailyOvertime = 0
+    await window.electronAPI.setStoreItem('worklyte.dailyWorkTime', '0')
+    await window.electronAPI.setStoreItem('worklyte.dailyOvertime', '0')
+    await window.electronAPI.setStoreItem('worklyte.lastDate', new Date().toDateString())
 
-  // Refresh display
-  refreshStats()
-  console.log('All statistics data has been reset')
+    // Refresh display
+    await refreshStats()
+    console.log('All statistics data has been reset')
+  } catch (err) {
+    console.error('Failed to reset stats in store', err)
+  }
 }
 
 function initStatsPage() {
@@ -1325,7 +1345,7 @@ function onFaceResults(results) {
     updatePresence(false)
     const now = Date.now()
     if (now - lastFaceSeenTime > 1000) {
-      localStorage.setItem('worklyte.lastAbsent', JSON.stringify({ at: now }))
+      if (window.electronAPI?.setStoreItem) window.electronAPI.setStoreItem('worklyte.lastAbsent', { at: now })
     }
     return
   }
@@ -1583,12 +1603,15 @@ function stopDetectionLoop () {
 function updatePresence (present) {
   statusPresence.textContent = `状态：${present ? '有人' : '无人'}`
   if (!present) {
-    const last = localStorage.getItem('worklyte.presence')
-    if (!last) {
-      localStorage.setItem('worklyte.presence', JSON.stringify({ leftAt: Date.now() }))
+    if (window.electronAPI?.getStoreItem) {
+      window.electronAPI.getStoreItem('worklyte.presence').then(last => {
+        if (!last) {
+          window.electronAPI.setStoreItem('worklyte.presence', { leftAt: Date.now() }).catch(() => {})
+        }
+      }).catch(() => {})
     }
   } else {
-    localStorage.removeItem('worklyte.presence')
+    if (window.electronAPI?.deleteStoreItem) window.electronAPI.deleteStoreItem('worklyte.presence').catch(() => {})
   }
 }
 
@@ -2126,7 +2149,7 @@ async function setup () {
   }
   resizeCanvas(640, 480)
   populateSettingsForm()
-  loadDailyStats()
+  await loadDailyStats()
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
@@ -2160,7 +2183,7 @@ async function setup () {
   }
 }
 
-function updateWorkTime() {
+async function updateWorkTime() {
   const now = Date.now()
   const currentDate = new Date().toDateString()
 
@@ -2170,10 +2193,12 @@ function updateWorkTime() {
     dailyWorkTime = 0
     dailyOvertime = 0
     lastDate = currentDate
-    // Save reset values
-    localStorage.setItem('worklyte.dailyWorkTime', '0')
-    localStorage.setItem('worklyte.dailyOvertime', '0')
-    localStorage.setItem('worklyte.lastDate', lastDate)
+    // Save reset values to store (non-blocking)
+    if (window.electronAPI?.setStoreItem) {
+      window.electronAPI.setStoreItem('worklyte.dailyWorkTime', '0').catch(() => {})
+      window.electronAPI.setStoreItem('worklyte.dailyOvertime', '0').catch(() => {})
+      window.electronAPI.setStoreItem('worklyte.lastDate', lastDate).catch(() => {})
+    }
   }
 
   const elapsedMs = now - lastWorkCheckTime
@@ -2188,17 +2213,22 @@ function updateWorkTime() {
       dailyOvertime += elapsedMin
       console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
     }
-    // Save to localStorage
-    localStorage.setItem('worklyte.dailyWorkTime', dailyWorkTime.toString())
-    localStorage.setItem('worklyte.dailyOvertime', dailyOvertime.toString())
-    localStorage.setItem('worklyte.lastDate', lastDate)
+    // Persist updated values (non-blocking)
+    if (window.electronAPI?.setStoreItem) {
+      window.electronAPI.setStoreItem('worklyte.dailyWorkTime', dailyWorkTime.toString()).catch(() => {})
+      window.electronAPI.setStoreItem('worklyte.dailyOvertime', dailyOvertime.toString()).catch(() => {})
+      window.electronAPI.setStoreItem('worklyte.lastDate', lastDate).catch(() => {})
+    }
 
-    // Save to daily stats
+    // Save to daily stats (async)
     const today = formatLocalDate(new Date())
-    const stats = loadDailyStatsForDate(today)
-    stats.workTime = dailyWorkTime
-    stats.overtime = dailyOvertime
-    saveDailyStats(today, stats)
+    loadDailyStatsForDate(today).then(stats => {
+      stats.workTime = dailyWorkTime
+      stats.overtime = dailyOvertime
+      saveDailyStats(today, stats).catch(err => console.warn('Failed to save daily stats', err))
+    }).catch(err => {
+      console.warn('Failed to load daily stats for saving', err)
+    })
 
     updateWorkTimeDisplay()
     sendFloatingData()
