@@ -1560,6 +1560,12 @@ function updatePresence (present) {
     clearSittingTimer()
     updateBlinkStatus()
     updateSitting(false)
+    // Ensure focus state is cleared when no user is present
+    try {
+      updateFocus(false)
+    } catch (err) {
+      _log.warn && _log.warn('Failed to clear focus state on absence', err)
+    }
   } else {
     // absent -> present
     absenceDuration += duration
