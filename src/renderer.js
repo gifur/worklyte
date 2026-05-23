@@ -1189,6 +1189,18 @@ let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 
+// Utility: normalize/convert a point to pixel coordinates relative to overlay
+function toPixelPoint(p) {
+  if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return null
+  // If coordinates are normalized (<= 1), convert to pixels
+  const isNormalized = Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1
+  return {
+    x: isNormalized ? p.x * overlay.width : p.x,
+    y: isNormalized ? p.y * overlay.height : p.y,
+    z: p.z !== undefined ? (isNormalized ? p.z * overlay.width : p.z) : undefined
+  }
+}
+
 // Presence tracking
 let isPresent = false
 let lastPresenceChangeTime = Date.now()
@@ -1256,12 +1268,13 @@ function onFaceResults(results) {
       console.log(`[PRESENCE] State changed to: ${hasFace ? '有人' : '无人'}`)
     }
     
-    // If state is not yet stable, we can still reset timers based on the current face detection to improve responsiveness
-    if(presenceStateStable && !hasFace) {
-      resetBlinkTimer()
-    } else if (!presenceStateStable && hasFace) {
-      resetBlinkTimer()
-    }
+    // NOTE: do NOT reset timers while the state is still in stabilization period. Only act once
+    // the state becomes stable to avoid rapid flapping that would reset user timers.
+    // if(presenceStateStable && !hasFace) {
+    //   resetBlinkTimer()
+    // } else if (!presenceStateStable && hasFace) {
+    //   resetBlinkTimer()
+    // }
     
   } else {
     // Original logic without stabilization
@@ -1564,7 +1577,7 @@ function updatePresence (present) {
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   console.debug(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
-  if (sinceBlink < 3) {
+  if (false && sinceBlink < 3) {
     statusBlink.textContent = '刚刚有眨眼'
   } else {
     statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
@@ -1739,9 +1752,14 @@ function isMouthOpen(landmarks) {
 
 function detectDrinking (pose, faceLandmarks, detections) {
   const keypoints = pose?.keypoints || []
-  const nose = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
-  const leftWrist = keypoints.find(k => k.name === 'left_wrist' || k.part === 'leftWrist' || k.part === 'leftWrist')
-  const rightWrist = keypoints.find(k => k.name === 'right_wrist' || k.part === 'rightWrist' || k.part === 'rightWrist')
+  const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
+  const leftWristRaw = keypoints.find(k => k.name === 'left_wrist' || k.part === 'leftWrist' || k.part === 'left_wrist')
+  const rightWristRaw = keypoints.find(k => k.name === 'right_wrist' || k.part === 'rightWrist' || k.part === 'right_wrist')
+
+  // Convert pose keypoints to pixel coordinates when needed
+  const nose = toPixelPoint(noseRaw) || { x: 0, y: 0 }
+  const leftWrist = leftWristRaw ? toPixelPoint(leftWristRaw) : null
+  const rightWrist = rightWristRaw ? toPixelPoint(rightWristRaw) : null
 
   const thresholdPx = settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx
   let drank = false
@@ -1752,23 +1770,23 @@ function detectDrinking (pose, faceLandmarks, detections) {
   const headTilted = isHeadTiltedDown(faceLandmarks)
   const mouthOpen = isMouthOpen(faceLandmarks)
 
-  if (leftWrist && leftWrist.score > 0.3) {
+  if (leftWrist && (leftWristRaw.score === undefined || leftWristRaw.score > 0.3)) {
     const d = distance(nose, leftWrist)
     if (d < thresholdPx) drank = true
   }
-  if (rightWrist && rightWrist.score > 0.3) {
+  if (rightWrist && (rightWristRaw.score === undefined || rightWristRaw.score > 0.3)) {
     const d = distance(nose, rightWrist)
     if (d < thresholdPx) drank = true
   }
 
   if (waterNearFace && headTilted) {
     drank = true
-    console.debug('[DRINK] Water object near face and head tilted detected', { label: waterDetection.class, score: waterDetection.score })
+    _log.debug && _log.debug('[DRINK] Water object near face and head tilted detected', { label: waterDetection.class, score: waterDetection.score })
   }
 
   if (waterNearFace && mouthOpen) {
     drank = true
-    console.debug('[DRINK] Water object near face and mouth open detected', { label: waterDetection.class, score: waterDetection.score })
+    _log.debug && _log.debug('[DRINK] Water object near face and mouth open detected', { label: waterDetection.class, score: waterDetection.score })
   }
 
   if (drank) {
@@ -1787,12 +1805,20 @@ function detectDrinking (pose, faceLandmarks, detections) {
 // 使用 pose 判断是否坐着（基于 hips/shoulders 的 y 坐标）
 function detectSittingByPose (pose) {
   const keypoints = pose.keypoints || []
-  const leftHip = keypoints.find(k => k.name === 'left_hip' || k.part === 'leftHip')
-  const rightHip = keypoints.find(k => k.name === 'right_hip' || k.part === 'rightHip')
-  const leftShoulder = keypoints.find(k => k.name === 'left_shoulder' || k.part === 'leftShoulder')
-  const rightShoulder = keypoints.find(k => k.name === 'right_shoulder' || k.part === 'rightShoulder')
-  const leftKnee = keypoints.find(k => k.name === 'left_knee' || k.part === 'leftKnee')
-  const rightKnee = keypoints.find(k => k.name === 'right_knee' || k.part === 'rightKnee')
+  const leftHipRaw = keypoints.find(k => k.name === 'left_hip' || k.part === 'leftHip')
+  const rightHipRaw = keypoints.find(k => k.name === 'right_hip' || k.part === 'rightHip')
+  const leftShoulderRaw = keypoints.find(k => k.name === 'left_shoulder' || k.part === 'leftShoulder')
+  const rightShoulderRaw = keypoints.find(k => k.name === 'right_shoulder' || k.part === 'rightShoulder')
+  const leftKneeRaw = keypoints.find(k => k.name === 'left_knee' || k.part === 'leftKnee')
+  const rightKneeRaw = keypoints.find(k => k.name === 'right_knee' || k.part === 'rightKnee')
+
+  // Convert to pixel coordinates if necessary
+  const leftHip = leftHipRaw ? toPixelPoint(leftHipRaw) : null
+  const rightHip = rightHipRaw ? toPixelPoint(rightHipRaw) : null
+  const leftShoulder = leftShoulderRaw ? toPixelPoint(leftShoulderRaw) : null
+  const rightShoulder = rightShoulderRaw ? toPixelPoint(rightShoulderRaw) : null
+  const leftKnee = leftKneeRaw ? toPixelPoint(leftKneeRaw) : null
+  const rightKnee = rightKneeRaw ? toPixelPoint(rightKneeRaw) : null
   if (!leftHip || !rightHip || !leftShoulder || !rightShoulder) {
     console.debug('[POSE] Not enough keypoints for sitting detection')
     return null
@@ -1834,16 +1860,25 @@ function detectSittingByPose (pose) {
 function detectFocusByPose (pose) {
   // 尝试从 keypoints 推断头部是否朝向摄像头（占位）
   const keypoints = pose.keypoints || []
-  const nose = keypoints.find(k => k.name === 'nose' || k.part === 'nose')
-  const leftEye = keypoints.find(k => k.name === 'left_eye' || k.part === 'leftEye')
-  const rightEye = keypoints.find(k => k.name === 'right_eye' || k.part === 'rightEye')
+  const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose')
+  const leftEyeRaw = keypoints.find(k => k.name === 'left_eye' || k.part === 'leftEye')
+  const rightEyeRaw = keypoints.find(k => k.name === 'right_eye' || k.part === 'rightEye')
+  if (!noseRaw || !leftEyeRaw || !rightEyeRaw) {
+    updateFocus(false)
+    return
+  }
+  // Convert to pixel coordinates when necessary
+  const nose = toPixelPoint(noseRaw)
+  const leftEye = toPixelPoint(leftEyeRaw)
+  const rightEye = toPixelPoint(rightEyeRaw)
   if (!nose || !leftEye || !rightEye) {
     updateFocus(false)
     return
   }
   const eyeCenterX = (leftEye.x + rightEye.x) / 2
   const diff = Math.abs(nose.x - eyeCenterX)
-  const isFacing = diff < 30
+  const thresholdPx = settings.focusPixelThreshold || 30
+  const isFacing = diff < thresholdPx
   updateFocus(isFacing)
 }
 
@@ -2017,9 +2052,8 @@ function updateActivityDisplay() {
 
 function updateDrinkStatus() {
   if (!statusDrink) return
-  //小于1分钟显示刚刚喝过水，超过1分钟才显示未喝水时长，避免频繁变化
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  if (sinceDrinkMin < 1) {
+  if (false && sinceDrinkMin < 1) {
     statusDrink.textContent = '刚刚喝过水'
   } else {
     statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}`
