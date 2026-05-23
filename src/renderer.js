@@ -4,7 +4,7 @@ import DrinkDetector from './lib/drink-detector.js'
 import { evaluateSittingFromPose } from './lib/sitting-detector.js'
 import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
-import { setStoreItemThrottled, flushStoreWrites } from './lib/store.js'
+import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
@@ -17,6 +17,7 @@ const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
 const btnStop = document.getElementById('btnStop')
 const toggleVideo = document.getElementById('toggleVideo')
+const toggleOverlay = document.getElementById('toggleOverlay')
 const navMain = document.getElementById('navMain')
 const navSettings = document.getElementById('navSettings')
 const navStats = document.getElementById('navStats')
@@ -29,6 +30,7 @@ const settingsForm = document.getElementById('settingsForm')
 const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
 const registerPrimaryFaceMainBtn = document.getElementById('registerPrimaryFaceMainBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
+const registerCupMainBtn = document.getElementById('registerCupMainBtn')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
@@ -92,6 +94,24 @@ function showStatusMessage(message) {
 
 function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
+}
+
+function waitForSampleCapture(message, seconds = 3) {
+  return new Promise(resolve => {
+    let remaining = seconds
+    showStatusMessage(`${message} ${remaining} 秒后开始采集...`)
+    const intervalId = setInterval(() => {
+      remaining -= 1
+      if (remaining > 0) {
+        showStatusMessage(`${message} ${remaining} 秒后开始采集...`)
+      }
+    }, 1000)
+    setTimeout(() => {
+      clearInterval(intervalId)
+      hideStatusMessage()
+      resolve(true)
+    }, seconds * 1000)
+  })
 }
 
 function showModalDialog({ title = '请确认', message = '', buttons = [], showCheckbox = false, checkboxLabel = '', checkboxChecked = false }) {
@@ -385,6 +405,12 @@ const DEFAULTS = {
   primaryMatchThreshold: 0.6,
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
+  drinkSampleCount: 3,
+  cupMatchThreshold: 0.25,
+  objectScoreThreshold: 0.6,
+  objectFallbackScoreThreshold: 0.2,
+  objectFaceProximityRatio: 0.35,
+  mouthProximityRatio: 0.14,
   showFloatingBall: true,
   showFloatingBallOnMain: false,
   mode: 'detect',
@@ -409,6 +435,7 @@ let faceMesh = null
 let objectDetector = null
 let currentFaceLandmarks = null
 let currentObjectDetections = []
+let savedCupDescriptors = []
 
 async function loadSettings () {
   let merged = { ...DEFAULTS }
@@ -1213,6 +1240,13 @@ function attachEvents () {
     else video.style.display = 'none'
   })
 
+  if (toggleOverlay) {
+    toggleOverlay.addEventListener('change', () => {
+      showStatusMessage(toggleOverlay.checked ? '已显示捕获轮廓' : '已隐藏捕获轮廓')
+      setTimeout(hideStatusMessage, 1400)
+    })
+  }
+
   if (toggleModeBtn) {
     toggleModeBtn.addEventListener('click', () => {
       setMode(currentMode === 'dnd' ? 'detect' : 'dnd', 'manual')
@@ -1242,7 +1276,7 @@ function attachEvents () {
       await faceLock.savePrimaryFace(desc)
       primaryFace = await faceLock.getPrimaryFace()
       updatePrimaryStatusUI()
-      showStatusMessage('主用户已注册')
+      showStatusMessage('使用用户已注册')
       setTimeout(hideStatusMessage, 1800)
     } catch (err) {
       _log.warn && _log.warn('Failed to register primary face', err)
@@ -1252,17 +1286,35 @@ function attachEvents () {
   }
 
   if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
-  if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', registerPrimaryFaceAction)
-  if (clearPrimaryFaceBtn) {
-    clearPrimaryFaceBtn.addEventListener('click', async () => {
-      const confirmed = await openConfirmDialog('确定要重置已注册的主用户吗？此操作将删除本地存储的人脸描述符。')
+  if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', managePrimaryFaceAction)
+
+  async function managePrimaryFaceAction() {
+    const result = await showModalDialog({
+      title: '管理主用户',
+      message: '请选择对使用用户的操作：',
+      buttons: [
+        { label: '取消', class: 'secondary' },
+        { label: '注册使用用户（拍照）', class: 'primary' },
+        { label: '重置使用用户', class: 'danger' }
+      ],
+      showCheckbox: false
+    })
+
+    if (result.response === 1) {
+      // register
+      await registerPrimaryFaceAction()
+      return
+    }
+
+    if (result.response === 2) {
+      const confirmed = await openConfirmDialog('确定要重置已注册的使用用户吗？此操作将删除本地存储的人脸描述符。')
       if (!confirmed) return
       try {
         const ok = await faceLock.clearPrimaryFace()
         if (ok) {
           primaryFace = null
           updatePrimaryStatusUI()
-          showStatusMessage('已重置主用户')
+          showStatusMessage('已重置使用用户')
           setTimeout(hideStatusMessage, 1500)
         } else {
           showStatusMessage('重置失败')
@@ -1273,7 +1325,7 @@ function attachEvents () {
         showStatusMessage('重置失败')
         setTimeout(hideStatusMessage, 1500)
       }
-    })
+    }
   }
 
   if (delayButton && delayModeSelect) {
@@ -1306,6 +1358,9 @@ let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 60 * 1000 })
+// retain previous wrist positions for simple motion/approach detection
+let prevLeftWrist = null
+let prevRightWrist = null
 let focusStateDetector = null
 let primaryFace = null
 let primaryLockEnabled = false
@@ -1372,6 +1427,9 @@ async function onFaceResults(results) {
       hasFace = false
     }
   }
+  const registerCupBtn = document.getElementById('registerCupBtn')
+  if (registerCupBtn) registerCupBtn.addEventListener('click', registerCupSample)
+  if (registerCupMainBtn) registerCupMainBtn.addEventListener('click', registerCupSample)
 
   // Presence state stabilization
   if (settings.presenceStateStabilization) {
@@ -1423,17 +1481,19 @@ async function onFaceResults(results) {
   updatePresence(true)
   lastFaceSeenTime = Date.now()
 
-  //console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
+  if (toggleOverlay?.checked) {
+    //console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
 
-  // Draw face mesh
-  ctx.strokeStyle = 'rgba(0,255,0,0.8)'
-  ctx.lineWidth = 1
-  for (let i = 0; i < landmarks.length; i++) {
-    const x = landmarks[i].x * overlay.width
-    const y = landmarks[i].y * overlay.height
-    ctx.beginPath()
-    ctx.arc(x, y, 1, 0, Math.PI * 2)
-    ctx.stroke()
+    // Draw face mesh
+    ctx.strokeStyle = 'rgba(0,255,0,0.8)'
+    ctx.lineWidth = 1
+    for (let i = 0; i < landmarks.length; i++) {
+      const x = landmarks[i].x * overlay.width
+      const y = landmarks[i].y * overlay.height
+      ctx.beginPath()
+      ctx.arc(x, y, 1, 0, Math.PI * 2)
+      ctx.stroke()
+    }
   }
 
   // Get eye landmarks
@@ -1841,7 +1901,7 @@ function updateFocus (isFocused) {
 }
 
 function renderPose (pose) {
-  if (!pose.keypoints) return
+  if (!pose.keypoints || !toggleOverlay?.checked) return
   ctx.fillStyle = 'rgba(255,0,0,0.8)'
   pose.keypoints.forEach(k => {
     if (k.score > 0.3) {
@@ -1869,7 +1929,42 @@ function renderObjectDetections(detections) {
 
 function isWaterObject(detection) {
   const label = (detection.class || detection.label || '').toLowerCase()
-  return ['bottle', 'cup', 'wine glass'].includes(label)
+  if (!label) return false
+  const explicitWaterLabels = ['bottle', 'cup', 'wine glass', 'mug', 'thermos', 'water bottle', 'glass', 'tumbler', 'flask', 'jar', 'canteen', 'can', 'bottlecap']
+  const genericWaterKeywords = ['bottle', 'cup', 'glass', 'mug', 'thermos', 'tumbler', 'flask', 'jar', 'drink', 'water', 'container', 'coffee', 'tea', 'plastic', 'metal', 'beverage']
+  return explicitWaterLabels.some(item => item === label) || genericWaterKeywords.some(keyword => label.includes(keyword))
+}
+
+function isPotentialDrinkCandidate(detection) {
+  const label = (detection.class || detection.label || '').toLowerCase()
+  if (!label) return true
+  const excludedLabels = ['person', 'chair', 'sofa', 'bed', 'toilet', 'tv', 'laptop', 'keyboard', 'mouse', 'cell phone', 'remote', 'book', 'backpack', 'handbag', 'potted plant', 'sink', 'refrigerator', 'oven', 'microwave', 'clock', 'shoe', 'scissors', 'toothbrush']
+  if (excludedLabels.includes(label)) return false
+  const usefulKeywords = ['bottle', 'cup', 'glass', 'mug', 'thermos', 'tumbler', 'flask', 'jar', 'drink', 'water', 'container', 'coffee', 'tea', 'plastic', 'metal', 'beverage', 'can', 'box', 'vase', 'bowl']
+  return usefulKeywords.some(keyword => label.includes(keyword)) || label === 'object'
+}
+
+function isNearHandOrFace(detection, leftWrist, rightWrist, faceBox, faceLandmarks) {
+  if (!detection) return false
+  if (leftWrist && faceBox && isObjectNearPoint(detection, leftWrist, faceBox)) return true
+  if (rightWrist && faceBox && isObjectNearPoint(detection, rightWrist, faceBox)) return true
+  return faceBox && isObjectNearFace(detection, faceBox, faceLandmarks)
+}
+
+function getBoxCenter(box) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+function isObjectNearPoint(detection, point, faceBox) {
+  if (!detection || !point || !faceBox) return false
+  const objBox = getBoxFromDetection(detection)
+  const center = getBoxCenter(objBox)
+  const dx = center.x - point.x
+  const dy = center.y - point.y
+  const dist = Math.sqrt(dx * dx + dy * dy)
+  // threshold relative to face size (adaptive)
+  const threshold = (faceBox.height || overlay.height) * (settings.objectToHandDistanceRatio || 0.35)
+  return dist <= threshold
 }
 
 function getBoxFromDetection(detection) {
@@ -1877,7 +1972,187 @@ function getBoxFromDetection(detection) {
   return { x, y, width, height }
 }
 
-function isObjectNearFace(detection, faceBox) {
+function computeColorHistogramFromImageData(imgData, binsPerChannel = 8) {
+  const data = imgData.data
+  const total = imgData.width * imgData.height
+  const bins = new Array(binsPerChannel * 3).fill(0)
+  const step = 256 / binsPerChannel
+  for (let i = 0; i < data.length; i += 4) {
+    const r = Math.floor(data[i] / step)
+    const g = Math.floor(data[i + 1] / step)
+    const b = Math.floor(data[i + 2] / step)
+    bins[r] += 1
+    bins[binsPerChannel + g] += 1
+    bins[binsPerChannel * 2 + b] += 1
+  }
+  // normalize
+  for (let i = 0; i < bins.length; i++) bins[i] = bins[i] / total
+  return bins
+}
+
+function getDescriptorForDetection(detection) {
+  try {
+    if (!detection || !detection.bbox) return null
+    const { x, y, width, height } = getBoxFromDetection(detection)
+    const c = document.createElement('canvas')
+    c.width = Math.max(8, Math.floor(width))
+    c.height = Math.max(8, Math.floor(height))
+    const cx = c.getContext('2d')
+    // draw current video frame into canvas crop
+    cx.drawImage(video, x, y, width, height, 0, 0, c.width, c.height)
+    const imgData = cx.getImageData(0, 0, c.width, c.height)
+    return computeColorHistogramFromImageData(imgData, 8)
+  } catch (err) {
+    _log.warn && _log.warn('Failed to compute descriptor for detection', err)
+    return null
+  }
+}
+
+function euclideanDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return Infinity
+  let s = 0
+  for (let i = 0; i < a.length; i++) {
+    const d = a[i] - b[i]
+    s += d * d
+  }
+  return Math.sqrt(s)
+}
+
+function getCupStatusText() {
+  const count = savedCupDescriptors?.length || 0
+  return count > 0 ? `已注册杯具 (${count} 个样本)` : '未注册杯具'
+}
+
+function updateCupStatusUI() {
+  const text = getCupStatusText()
+  const el = document.getElementById('cupStatus')
+  if (el) el.textContent = text
+  const elMain = document.getElementById('cupStatusMain')
+  if (elMain) elMain.textContent = text
+}
+
+function getBestCupMatchDistance(descriptor) {
+  if (!descriptor || !savedCupDescriptors || savedCupDescriptors.length === 0) return Infinity
+  return savedCupDescriptors.reduce((best, sample) => Math.min(best, euclideanDistance(descriptor, sample)), Infinity)
+}
+
+function isCupDetectionMatch(detection) {
+  if (!detection || !savedCupDescriptors || savedCupDescriptors.length === 0) return false
+  const descriptor = getDescriptorForDetection(detection)
+  if (!descriptor) return false
+  const distance = getBestCupMatchDistance(descriptor)
+  const threshold = settings.cupMatchThreshold || DEFAULTS.cupMatchThreshold
+  _log.debug && _log.debug('[DRINK] Cup match distance', distance, 'threshold', threshold)
+  return distance <= threshold
+}
+
+async function loadSavedCupDescriptor() {
+  try {
+    const stored = await getStoreItem('worklyte.cupDescriptor')
+    if (stored) {
+      if (Array.isArray(stored[0])) {
+        savedCupDescriptors = stored
+      } else if (Array.isArray(stored)) {
+        savedCupDescriptors = [stored]
+      }
+    }
+    updateCupStatusUI()
+  } catch (err) {
+    _log.warn && _log.warn('Failed to load saved cup descriptor', err)
+  }
+}
+
+async function saveCupDescriptors() {
+  try {
+    await setStoreItem('worklyte.cupDescriptor', savedCupDescriptors)
+    updateCupStatusUI()
+  } catch (err) {
+    _log.warn && _log.warn('Failed to save cup descriptors', err)
+  }
+}
+
+async function registerCupSample() {
+  try {
+    const sampleCount = settings.drinkSampleCount || DEFAULTS.drinkSampleCount
+    const newSamples = []
+    const clearExisting = savedCupDescriptors.length > 0
+    if (clearExisting) {
+      const overwrite = await showModalDialog({
+        title: '覆盖旧杯具样本',
+        message: '已存在已注册杯具样本。是否覆盖并重新采集新的样本？',
+        buttons: [
+          { label: '取消', class: 'secondary' },
+          { label: '覆盖采集', class: 'primary' }
+        ],
+        showCheckbox: false
+      }).then(result => result.response === 1)
+      if (!overwrite) return
+    }
+
+    for (let i = 1; i <= sampleCount; i++) {
+      await waitForSampleCapture(`请把杯子/喝水动作展示在摄像头前，准备采集样本 ${i}/${sampleCount}`)
+
+      let candidate = currentObjectDetections && currentObjectDetections.length > 0 ? currentObjectDetections.find(d => isWaterObject(d) && d.score > 0.4) : null
+      if (!candidate && currentFaceLandmarks) {
+        const faceBox = getFaceBoundingBox(currentFaceLandmarks)
+        candidate = currentObjectDetections.find(d => d.score > 0.25 && isFallbackDrinkCandidate(d) && isNearHandOrFace(d, null, null, faceBox, currentFaceLandmarks))
+        if (candidate) {
+          _log.info && _log.info('[REGISTER] 使用手边/脸部附近对象作为杯具候选样本')
+        }
+      }
+      if (!candidate) {
+        const retry = await showModalDialog({
+          title: '未检测到杯具',
+          message: '当前未检测到杯具，请调整位置，然后重试当前采集。',
+          buttons: [
+            { label: '取消', class: 'secondary' },
+            { label: '重试', class: 'primary' }
+          ],
+          showCheckbox: false
+        }).then(result => result.response === 1)
+        if (retry) {
+          i--
+          continue
+        }
+        break
+      }
+
+      const desc = getDescriptorForDetection(candidate)
+      if (!desc) {
+        _log.warn && _log.warn('Descriptor generation failed')
+        showStatusMessage('杯具样本采集失败，请重试')
+        setTimeout(hideStatusMessage, 1800)
+        i--
+        continue
+      }
+
+      newSamples.push(desc)
+      showStatusMessage(`已采集 ${newSamples.length}/${sampleCount} 个杯具样本`)
+      setTimeout(hideStatusMessage, 1200)
+    }
+
+    if (newSamples.length > 0) {
+      savedCupDescriptors = newSamples
+      await saveCupDescriptors()
+      notifyReminder('Worklyte', `已注册 ${newSamples.length} 个杯具样本`, 'drink')
+    }
+  } catch (err) {
+    _log.warn && _log.warn('Failed to register cup sample', err)
+  }
+}
+
+function getMouthCenter(landmarks) {
+  if (!landmarks || landmarks.length === 0) return null
+  const upperLip = landmarks[13] || landmarks[0]
+  const lowerLip = landmarks[14] || landmarks[17]
+  if (!upperLip || !lowerLip) return null
+  return {
+    x: ((upperLip.x || 0) + (lowerLip.x || 0)) / 2 * overlay.width,
+    y: ((upperLip.y || 0) + (lowerLip.y || 0)) / 2 * overlay.height
+  }
+}
+
+function isObjectNearFace(detection, faceBox, faceLandmarks) {
   if (!detection || !faceBox) return false
   const objBox = getBoxFromDetection(detection)
   const overlapX = Math.max(0, Math.min(faceBox.x + faceBox.width, objBox.x + objBox.width) - Math.max(faceBox.x, objBox.x))
@@ -1885,10 +2160,34 @@ function isObjectNearFace(detection, faceBox) {
   const overlapArea = overlapX * overlapY
   const objArea = objBox.width * objBox.height
   if (objArea <= 0) return false
-  if (overlapArea / objArea > 0.15) return true
-  const centerX = objBox.x + objBox.width / 2
-  const centerY = objBox.y + objBox.height / 2
-  return centerX >= faceBox.x && centerX <= faceBox.x + faceBox.width && centerY >= faceBox.y && centerY <= faceBox.y + faceBox.height
+  const overlapThreshold = (settings.objectOverlapThreshold || 0.4)
+  if (overlapArea / objArea > overlapThreshold) return true
+
+  const center = getBoxCenter(objBox)
+  const proximityRatio = settings.objectFaceProximityRatio || DEFAULTS.objectFaceProximityRatio
+  const marginX = faceBox.width * proximityRatio
+  const marginY = faceBox.height * proximityRatio
+  const expandedFace = {
+    x: faceBox.x - marginX,
+    y: faceBox.y - marginY,
+    width: faceBox.width + marginX * 2,
+    height: faceBox.height + marginY * 2
+  }
+
+  if (center.x >= expandedFace.x && center.x <= expandedFace.x + expandedFace.width && center.y >= expandedFace.y && center.y <= expandedFace.y + expandedFace.height) {
+    return true
+  }
+
+  const mouthCenter = getMouthCenter(faceLandmarks)
+  if (mouthCenter) {
+    const dx = center.x - mouthCenter.x
+    const dy = center.y - mouthCenter.y
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    const mouthThreshold = (settings.mouthProximityRatio || DEFAULTS.mouthProximityRatio) * faceBox.height
+    return dist <= mouthThreshold
+  }
+
+  return false
 }
 
 function isHeadTiltedDown(landmarks) {
@@ -1918,32 +2217,74 @@ function detectDrinking (pose, faceLandmarks, detections) {
   const leftWrist = leftWristRaw ? toPixelPoint(leftWristRaw) : null
   const rightWrist = rightWristRaw ? toPixelPoint(rightWristRaw) : null
 
-  const thresholdPx = settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx
+  const faceBox = faceLandmarks ? getFaceBoundingBox(faceLandmarks) : null
+  const thresholdPx = faceBox ? (faceBox.height * (settings.drinkDistanceRatio || 0.45)) : (settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx)
   let drank = false
 
-  const waterDetection = detections?.find(d => d.score > 0.4 && isWaterObject(d))
-  const faceBox = faceLandmarks ? getFaceBoundingBox(faceLandmarks) : null
-  const waterNearFace = waterDetection && faceBox && isObjectNearFace(waterDetection, faceBox)
+  const sampleMatchedDetection = detections?.find(d => isCupDetectionMatch(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
+  const waterDetection = detections?.find(d => d.score > (settings.objectScoreThreshold || DEFAULTS.objectScoreThreshold) && isWaterObject(d))
+  const fallbackDetection = detections?.find(d => d.score > (settings.objectFallbackScoreThreshold || DEFAULTS.objectFallbackScoreThreshold) && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
+  const candidateObject = sampleMatchedDetection || waterDetection || fallbackDetection
+  const candidateUsedFallback = !!fallbackDetection && !sampleMatchedDetection && !waterDetection
+  const candidateUsedSampleMatch = !!sampleMatchedDetection
+  if (candidateUsedSampleMatch) {
+    _log.debug && _log.debug('[DRINK] 当前对象与已注册杯具样本匹配，优先使用该候选', sampleMatchedDetection)
+  }
+  if (candidateUsedFallback) {
+    _log.debug && _log.debug('[DRINK] 使用手边候选对象作为饮水检测目标', fallbackDetection)
+  }
+  const objectNearFace = candidateObject && faceBox && isObjectNearFace(candidateObject, faceBox, faceLandmarks)
+  const cupMatched = candidateObject && isCupDetectionMatch(candidateObject)
+  if (cupMatched) {
+    _log.debug && _log.debug('[DRINK] Water object matches saved cup samples')
+  }
   const headTilted = isHeadTiltedDown(faceLandmarks)
   const mouthOpen = isMouthOpen(faceLandmarks)
 
-  if (leftWrist && (leftWristRaw.score === undefined || leftWristRaw.score > 0.3)) {
+  const wristScoreThreshold = settings.wristScoreThreshold || 0.5
+  const approachDelta = faceBox ? (faceBox.height * 0.03) : 10
+  const prevLeftD = prevLeftWrist ? distance(nose, prevLeftWrist) : null
+  const prevRightD = prevRightWrist ? distance(nose, prevRightWrist) : null
+
+  if (leftWrist && (leftWristRaw && leftWristRaw.score !== undefined && leftWristRaw.score >= wristScoreThreshold)) {
     const d = distance(nose, leftWrist)
-    if (d < thresholdPx) drank = true
+    const approaching = prevLeftD !== null ? (prevLeftD - d) > approachDelta : false
+    if (d < thresholdPx && (approaching || prevLeftD === null)) drank = true
   }
-  if (rightWrist && (rightWristRaw.score === undefined || rightWristRaw.score > 0.3)) {
+  if (rightWrist && (rightWristRaw && rightWristRaw.score !== undefined && rightWristRaw.score >= wristScoreThreshold)) {
     const d = distance(nose, rightWrist)
-    if (d < thresholdPx) drank = true
+    const approaching = prevRightD !== null ? (prevRightD - d) > approachDelta : false
+    if (d < thresholdPx && (approaching || prevRightD === null)) drank = true
   }
 
-  if (waterNearFace && headTilted) {
-    drank = true
-    _log.debug && _log.debug('[DRINK] Water object near face and head tilted detected', { label: waterDetection.class, score: waterDetection.score })
+  // If a candidate object is near the hand while the hand is approaching, consider that a drink action
+  if (candidateObject && faceBox) {
+    if (leftWrist && prevLeftD !== null) {
+      const objNearLeft = isObjectNearPoint(candidateObject, leftWrist, faceBox)
+      const approachingLeft = (prevLeftD - distance(nose, leftWrist)) > approachDelta
+      if (objNearLeft && approachingLeft) {
+        drank = true
+        _log.debug && _log.debug('[DRINK] 目标对象靠近左手且手在接近')
+      }
+    }
+    if (rightWrist && prevRightD !== null) {
+      const objNearRight = isObjectNearPoint(candidateObject, rightWrist, faceBox)
+      const approachingRight = (prevRightD - distance(nose, rightWrist)) > approachDelta
+      if (objNearRight && approachingRight) {
+        drank = true
+        _log.debug && _log.debug('[DRINK] 目标对象靠近右手且手在接近')
+      }
+    }
   }
 
-  if (waterNearFace && mouthOpen) {
+  if (objectNearFace && (headTilted || mouthOpen)) {
     drank = true
-    _log.debug && _log.debug('[DRINK] Water object near face and mouth open detected', { label: waterDetection.class, score: waterDetection.score })
+    _log.debug && _log.debug('[DRINK] 目标对象靠近脸部且检测到低头/张口', { label: candidateObject?.class || candidateObject?.label, score: candidateObject?.score })
+  }
+
+  if (cupMatched && (objectNearFace || headTilted || mouthOpen)) {
+    drank = true
+    _log.debug && _log.debug('[DRINK] Cup sample matched and additional drink evidence present')
   }
 
   // Debounce/confirm drink detection using DrinkDetector
@@ -1956,6 +2297,10 @@ function detectDrinking (pose, faceLandmarks, detections) {
       _log.debug && _log.debug('[DRINK] Drink action confirmed while absent — ignoring')
     }
   }
+
+  // update previous wrist positions for next-tick velocity checks
+  prevLeftWrist = leftWrist ? { x: leftWrist.x, y: leftWrist.y } : null
+  prevRightWrist = rightWrist ? { x: rightWrist.x, y: rightWrist.y } : null
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   // Only evaluate drink reminders when user is present
@@ -2255,6 +2600,7 @@ async function setup () {
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   await loadPrimaryFaceFromStore()
   attachEvents()
+  await loadSavedCupDescriptor()
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {
     window.electronAPI.onCheckUnsaved(() => {

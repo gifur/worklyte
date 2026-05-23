@@ -63,8 +63,10 @@
         </div>
         <button id="btnStart" class="primary">开启摄像头</button>
         <button id="btnStop" class="secondary">关闭摄像头</button>
-          <button id="registerPrimaryFaceMainBtn" class="primary">拍照注册主用户</button>
+          <button id="registerPrimaryFaceMainBtn" class="primary">使用用户快照截取</button>
+          <button id="registerCupMainBtn" class="primary">注册杯子（喝水检测）</button>
         <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
+        <label class="toggle-label"><input type="checkbox" id="toggleOverlay" checked> 显示捕获轮廓</label>
       </section>
 
       <section class="cards">
@@ -188,10 +190,10 @@
             <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
           </label>
           <div id="primaryFaceStatus" class="small-muted">未注册主用户</div>
+          <div id="cupStatusMain" class="small-muted">未注册杯具</div>
         </div>
         <div class="settings-actions">
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
-          <button type="button" id="registerPrimaryFaceBtn" class="primary">注册主用户（拍照）</button>
           <button type="button" id="clearPrimaryFaceBtn" class="secondary">重置主用户</button>
           <button type="submit" class="primary">保存</button>
         </div>
