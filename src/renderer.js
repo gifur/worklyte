@@ -5,6 +5,7 @@ import { evaluateSittingFromPose } from './lib/sitting-detector.js'
 import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
 import { setStoreItemThrottled, flushStoreWrites } from './lib/store.js'
+import * as faceLock from './lib/face-lock.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
@@ -25,6 +26,9 @@ const settingsPage = document.getElementById('settingsPage')
 const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
+const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
+const registerPrimaryFaceMainBtn = document.getElementById('registerPrimaryFaceMainBtn')
+const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
@@ -33,6 +37,7 @@ const statusFocus = document.getElementById('statusFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
+const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -377,6 +382,7 @@ const DEFAULTS = {
   workTimeAfternoonEnd: '17:30',
   detectionIntervalMs: 100,
   earThreshold: 0.21,
+  primaryMatchThreshold: 0.6,
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
   showFloatingBall: true,
@@ -879,6 +885,7 @@ function applySettingsFromForm () {
   settings.focusPixelThreshold = Number(settingsForm.elements['focusPixelThreshold']?.value || settings.focusPixelThreshold)
   settings.yawThresholdDeg = Number(settingsForm.elements['yawThresholdDeg']?.value || settings.yawThresholdDeg)
   settings.focusConfirmFrames = Number(settingsForm.elements['focusConfirmFrames']?.value || settings.focusConfirmFrames)
+  settings.primaryMatchThreshold = Number(settingsForm.elements['primaryMatchThreshold']?.value || settings.primaryMatchThreshold)
   settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
   settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
@@ -907,6 +914,7 @@ function populateSettingsForm () {
   if (settingsForm.elements['focusPixelThreshold']) settingsForm.elements['focusPixelThreshold'].value = settings.focusPixelThreshold
   if (settingsForm.elements['yawThresholdDeg']) settingsForm.elements['yawThresholdDeg'].value = settings.yawThresholdDeg
   if (settingsForm.elements['focusConfirmFrames']) settingsForm.elements['focusConfirmFrames'].value = settings.focusConfirmFrames
+  if (settingsForm.elements['primaryMatchThreshold']) settingsForm.elements['primaryMatchThreshold'].value = settings.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
   settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
@@ -922,6 +930,29 @@ function populateSettingsForm () {
   }
   // Reset unsaved changes flag when populating form
   hasUnsavedSettingsChanges = false
+}
+
+function updatePrimaryStatusUI() {
+  if (!primaryFace) {
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '未注册主用户'
+    primaryLockEnabled = false
+  } else {
+    const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `主用户已注册 ${at}`
+    primaryLockEnabled = true
+  }
+}
+
+async function loadPrimaryFaceFromStore() {
+  try {
+    const pf = await faceLock.getPrimaryFace()
+    primaryFace = pf
+    updatePrimaryStatusUI()
+  } catch (err) {
+    _log.warn && _log.warn('Failed to load primary face from store', err)
+    primaryFace = null
+    updatePrimaryStatusUI()
+  }
 }
 
 // Add change event listener to settings form
@@ -1188,6 +1219,63 @@ function attachEvents () {
     })
   }
 
+  async function registerPrimaryFaceAction() {
+    const confirmed = await showModalDialog({
+      title: '注册主用户',
+      message: '请坐正对摄像头并点击“拍照注册”。后续所有检测将以该照片为基准，仅在本机本地存储。继续？',
+      buttons: [
+        { label: '取消', class: 'secondary' },
+        { label: '拍照注册', class: 'primary' }
+      ],
+      showCheckbox: false
+    }).then(r => r.response === 1)
+
+    if (!confirmed) return
+
+    if (!currentFaceLandmarks) {
+      showStatusMessage('未检测到面部，请先开启摄像头并正对摄像头')
+      setTimeout(hideStatusMessage, 1800)
+      return
+    }
+    try {
+      const desc = faceLock.createDescriptorFromLandmarks(currentFaceLandmarks, overlay)
+      await faceLock.savePrimaryFace(desc)
+      primaryFace = await faceLock.getPrimaryFace()
+      updatePrimaryStatusUI()
+      showStatusMessage('主用户已注册')
+      setTimeout(hideStatusMessage, 1800)
+    } catch (err) {
+      _log.warn && _log.warn('Failed to register primary face', err)
+      showStatusMessage('注册失败，请重试')
+      setTimeout(hideStatusMessage, 1800)
+    }
+  }
+
+  if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
+  if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', registerPrimaryFaceAction)
+  if (clearPrimaryFaceBtn) {
+    clearPrimaryFaceBtn.addEventListener('click', async () => {
+      const confirmed = await openConfirmDialog('确定要重置已注册的主用户吗？此操作将删除本地存储的人脸描述符。')
+      if (!confirmed) return
+      try {
+        const ok = await faceLock.clearPrimaryFace()
+        if (ok) {
+          primaryFace = null
+          updatePrimaryStatusUI()
+          showStatusMessage('已重置主用户')
+          setTimeout(hideStatusMessage, 1500)
+        } else {
+          showStatusMessage('重置失败')
+          setTimeout(hideStatusMessage, 1500)
+        }
+      } catch (err) {
+        _log.warn && _log.warn('Failed to clear primary face', err)
+        showStatusMessage('重置失败')
+        setTimeout(hideStatusMessage, 1500)
+      }
+    })
+  }
+
   if (delayButton && delayModeSelect) {
     delayButton.addEventListener('click', () => {
       const minutes = Number(delayModeSelect.value)
@@ -1219,6 +1307,11 @@ let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 60 * 1000 })
 let focusStateDetector = null
+let primaryFace = null
+let primaryLockEnabled = false
+let primaryMatch = false
+const PRIMARY_DEFAULT_THRESHOLD = 0.6
+let primaryMatchThreshold = PRIMARY_DEFAULT_THRESHOLD
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
 function toPixelPoint(p) {
@@ -1256,7 +1349,29 @@ let lastDate = new Date().toDateString() // Track date for daily reset
 
 function onFaceResults(results) {
   const now = Date.now()
-  const hasFace = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0
+  const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
+  const rawHasFace = !!landmarks
+
+  // If a primary face is registered, try to match against it and only consider
+  // the user present when the primary face matches. Otherwise, default to raw presence.
+  let hasFace = rawHasFace
+  if (rawHasFace && primaryFace && primaryFace.descriptor) {
+    try {
+      let cand = null
+      if (faceLock.isFaceApiAvailable()) {
+        // prefer face-api descriptor from media element
+        cand = await faceLock.createDescriptorFromMedia(video)
+      }
+      if (!cand) cand = faceLock.createDescriptorFromLandmarks(landmarks, overlay)
+      const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
+      primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
+      _log.debug && _log.debug('[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
+      hasFace = primaryMatch
+    } catch (err) {
+      _log.warn && _log.warn('Face-lock compare failed', err)
+      hasFace = false
+    }
+  }
 
   // Presence state stabilization
   if (settings.presenceStateStabilization) {
@@ -1303,8 +1418,6 @@ function onFaceResults(results) {
     }
     return
   }
-
-  const landmarks = results.multiFaceLandmarks[0]
   currentFaceLandmarks = landmarks
   // 有人
   updatePresence(true)
@@ -2116,6 +2229,20 @@ async function setup () {
   await loadPackageInfo()
   await loadModels()
   await loadPoseModel()
+  // attempt to initialize face-api (models served from local model server)
+  try {
+    if (window.faceapi && window.electronAPI?.getModelServerUrl) {
+      const modelServerUrl = await window.electronAPI.getModelServerUrl()
+      const faceApiModelsUrl = `${modelServerUrl}/assets/models/face-api`
+      const ok = await faceLock.initFaceApi(faceApiModelsUrl)
+      _log.info && _log.info('[FACE-LOCK] faceapi init:', ok, 'modelsUrl:', faceApiModelsUrl)
+    }
+  } catch (err) {
+    _log.warn && _log.warn('faceapi init attempt failed', err)
+  }
+  // load primary face descriptor from store (if any)
+  primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
+  await loadPrimaryFaceFromStore()
   attachEvents()
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {

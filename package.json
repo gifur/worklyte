@@ -13,6 +13,7 @@
     "build": "electron-builder --win",
     "test": "vitest run",
     "smoke-run": "node ./scripts/smoke-run.js",
+    "download:faceapi": "node ./scripts/download-faceapi-models.js",
     "test-single": "vitest run $1",
     "coverage": "vitest run --coverage",
     "tdd": "vitest --watch test"
