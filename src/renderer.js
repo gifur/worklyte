@@ -1255,33 +1255,10 @@ function onFaceResults(results) {
       presenceStateStable = true
       console.log(`[PRESENCE] State stabilized: ${pendingPresenceState ? '有人' : '无人'}`)
     }
-
-    if (presenceStateStable && hasFace !== isPresent) {
-      // State change confirmed
-      const duration = now - lastPresenceChangeTime
-      if (isPresent) {
-        presenceDuration += duration
-        lastAbsenceTime = now
-      } else {
-        absenceDuration += duration
-        lastPresenceTime = now
-      }
-      // Check if changing from present to absent (无人状态稳定5秒后重置眨眼计时器和久坐计时器)
-      if (isPresent && !hasFace) {
-        console.info('[PRESENCE] State changed from present to absent (无人状态稳定5秒), resetting blink timer and sitting timer')
-        resetBlinkTimer()
-        clearSittingTimer()
-        updateBlinkStatus()
-        updateSitting(false)
-      }
-      if (!isPresent && hasFace) {
-        console.info('presence regained, resetting blink timer')
-        resetBlinkTimer()
-      }
-      isPresent = hasFace
-      lastPresenceChangeTime = now
-      updateActivityDisplay()
-      console.log(`[PRESENCE] State changed to: ${hasFace ? '有人' : '无人'}`)
+    if (presenceStateStable && pendingPresenceState !== isPresent) {
+      // Commit stabilized state change via centralized handler
+      console.log(`[PRESENCE] Committing stabilized state change to: ${pendingPresenceState ? '有人' : '无人'}`)
+      updatePresence(pendingPresenceState)
     }
     
     // NOTE: do NOT reset timers while the state is still in stabilization period. Only act once
@@ -1293,25 +1270,9 @@ function onFaceResults(results) {
     // }
     
   } else {
-    // Original logic without stabilization
+    // Original logic without stabilization: delegate to centralized handler
     if (hasFace !== isPresent) {
-      // State change
-      const duration = now - lastPresenceChangeTime
-      if (isPresent) {
-        presenceDuration += duration
-        lastAbsenceTime = now
-      } else {
-        absenceDuration += duration
-        lastPresenceTime = now
-      }
-      if (!isPresent && hasFace) {
-        console.info('presence regained, resetting blink timer')
-        resetBlinkTimer()
-		updateBlinkStatus()
-      }
-      isPresent = hasFace
-      lastPresenceChangeTime = now
-      updateActivityDisplay()
+      updatePresence(hasFace)
     }
   }
 
@@ -1578,17 +1539,54 @@ function stopDetectionLoop () {
 
 function updatePresence (present) {
   statusPresence.textContent = `状态：${present ? '有人' : '无人'}`
+
+  const now = Date.now()
+  // If no change, just update display and return
+  if (present === isPresent) {
+    // Still update lastPresenceChangeTime to avoid stale durations on long runs
+    lastPresenceChangeTime = now
+    updateActivityDisplay()
+    return
+  }
+
+  // State transition
+  const duration = now - lastPresenceChangeTime
+  if (isPresent) {
+    // present -> absent
+    presenceDuration += duration
+    lastAbsenceTime = now
+    console.info('[PRESENCE] Transition: present -> absent, resetting blink and sitting timers')
+    resetBlinkTimer()
+    clearSittingTimer()
+    updateBlinkStatus()
+    updateSitting(false)
+  } else {
+    // absent -> present
+    absenceDuration += duration
+    lastPresenceTime = now
+    console.info('[PRESENCE] Transition: absent -> present, resetting blink timer and drink timer')
+    resetBlinkTimer()
+    // Reset drink timer so reminders don't fire for absence period
+    lastDrinkTime = Date.now()
+    _log.info && _log.info('[PRESENCE] Presence regained — reset lastDrinkTime')
+  }
+
+  // Persist a simple presence marker for external inspection when absent
   if (!present) {
     if (window.electronAPI?.getStoreItem) {
       window.electronAPI.getStoreItem('worklyte.presence').then(last => {
         if (!last) {
-          window.electronAPI.setStoreItem('worklyte.presence', { leftAt: Date.now() }).catch(() => {})
+          window.electronAPI.setStoreItem('worklyte.presence', { leftAt: now }).catch(() => {})
         }
       }).catch(() => {})
     }
   } else {
     if (window.electronAPI?.deleteStoreItem) window.electronAPI.deleteStoreItem('worklyte.presence').catch(() => {})
   }
+
+  isPresent = !!present
+  lastPresenceChangeTime = now
+  updateActivityDisplay()
 }
 
 function updateBlinkStatus () {
@@ -1809,15 +1807,22 @@ function detectDrinking (pose, faceLandmarks, detections) {
   // Debounce/confirm drink detection using DrinkDetector
   const confirmed = drinkDetector.update(drank)
   if (confirmed) {
-    lastDrinkTime = Date.now()
-    _log.info && _log.info('[DRINK] Drink action confirmed, resetting lastDrinkTime')
+    if (isPresent) {
+      lastDrinkTime = Date.now()
+      _log.info && _log.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
+    } else {
+      _log.debug && _log.debug('[DRINK] Drink action confirmed while absent — ignoring')
+    }
   }
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
-    console.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-    notifyReminder('Worklyte', '请记得喝水', 'drink')
-    lastDrinkTime = Date.now()
+  // Only evaluate drink reminders when user is present
+  if (isPresent) {
+    if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
+      _log.info && _log.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
+      notifyReminder('Worklyte', '请记得喝水', 'drink')
+      lastDrinkTime = Date.now()
+    }
   }
 }
 
@@ -2014,6 +2019,11 @@ function updateActivityDisplay() {
 
 function updateDrinkStatus() {
   if (!statusDrink) return
+  if (!isPresent) {
+    statusDrink.textContent = '无人：暂停'
+    return
+  }
+
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (false && sinceDrinkMin < 1) {
     statusDrink.textContent = '刚刚喝过水'
