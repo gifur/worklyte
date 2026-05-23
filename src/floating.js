@@ -5,6 +5,9 @@ const overtimeEl = document.getElementById('overtime')
 const floatModeEl = document.getElementById('floatMode')
 const floatCard = document.getElementById('floatCard')
 
+// Logger shim: use exposed electron logger when available, fallback to console
+const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
+
 function formatDuration(value, unit) {
   if (value == null || value === '' || Number.isNaN(Number(value))) return '—'
   const seconds = unit === 'm'
@@ -43,12 +46,12 @@ function formatSeconds(secondsValue) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  console.log('Floating window DOM loaded, window size:', window.innerWidth, window.innerHeight)
+  _log.info && _log.info('Floating window DOM loaded, window size:', window.innerWidth, window.innerHeight)
 })
 
 floatCard.addEventListener('dblclick', async (event) => {
   event.preventDefault()
-  console.log('Double-click detected, showing main window')
+  _log.info && _log.info('Double-click detected, showing main window')
   await window.electronAPI.showMainWindow()
 })
 

@@ -1,6 +1,9 @@
 import initI18n from './i18n.js'
 import * as stats from './lib/stats.js'
 
+// Logger shim: use exposed electron logger when available, fallback to console
+const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
+
 const video = document.getElementById('video')
 const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
@@ -163,31 +166,31 @@ function initializeConfirmDialog() {
 
 async function notifyReminder(title, message, type = null, actions = []) {
   const externalActions = actions.map(action => action.label)
-  console.log(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
+  _log.info && _log.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
   if (window.electronAPI?.showNotification) {
     try {
       const result = await window.electronAPI.showNotification(title, message, { actions: externalActions })
-      console.info('[NOTIFY] External notification result:', result)
+      _log.info && _log.info('[NOTIFY] External notification result:', result)
       if (result?.success && result?.action) {
-        console.info('[NOTIFY] External notification result:', result)
-        console.log('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
+        _log.info && _log.info('[NOTIFY] External notification result:', result)
+        _log.info && _log.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
         const matchedAction = actions.find(a => a.label === result.action)
         if (matchedAction?.callback) {
-          console.info('[NOTIFY] Executing action callback for:', result.action)
+          _log.info && _log.info('[NOTIFY] Executing action callback for:', result.action)
           try {
             matchedAction.callback()
-            console.info('[NOTIFY] Action callback executed successfully')
+            _log.info && _log.info('[NOTIFY] Action callback executed successfully')
           } catch (error) {
-            console.error('[NOTIFY] Action callback failed:', error)
+            _log.error && _log.error('[NOTIFY] Action callback failed:', error)
           }
         } else {
-          console.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
+          _log.warn && _log.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
         }
       } else {
-        console.info('[NOTIFY] No action taken by user or notification failed')
+        _log.info && _log.info('[NOTIFY] No action taken by user or notification failed')
       }
     } catch (err) {
-      console.warn('[NOTIFY] External notification failed:', err)
+      _log.warn && _log.warn('[NOTIFY] External notification failed:', err)
     }
   }
 
@@ -200,9 +203,9 @@ async function notifyReminder(title, message, type = null, actions = []) {
       else if (type === 'sit') stats.sitReminders++
       else if (type === 'drink') stats.drinkReminders++
       await saveDailyStats(today, stats)
-      console.log(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
+      _log.info && _log.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
     } catch (err) {
-      console.warn('Failed to record reminder stats', err)
+      _log.warn && _log.warn('Failed to record reminder stats', err)
     }
   }
 }
@@ -210,7 +213,7 @@ async function notifyReminder(title, message, type = null, actions = []) {
 function resetBlinkTimer() {
   const before = lastBlinkTime
   lastBlinkTime = Date.now()
-  console.log(`[BLINK] Reset blink timer: before=${new Date(before).toISOString()}, after=${new Date(lastBlinkTime).toISOString()}`)
+  _log.info && _log.info(`[BLINK] Reset blink timer: before=${new Date(before).toISOString()}, after=${new Date(lastBlinkTime).toISOString()}`)
   blinkFrameCount = 0
   eyeClosedFrameCount = 0
   eyeOpenFrameCount = 0
@@ -228,7 +231,7 @@ function sendFloatingData() {
     overtime: dailyOvertime,
     mode: currentMode
   }
-  console.debug('sending floating overlay data', payload)
+  _log.debug && _log.debug('sending floating overlay data', payload)
   window.electronAPI.updateFloatingData(payload)
 } 
 
@@ -252,7 +255,7 @@ async function showPage(pageId) {
     }).then(result => result.response === 1)
     
     if (!shouldProceed) {
-      console.log('Page switch cancelled due to unsaved settings changes')
+      _log.info && _log.info('Page switch cancelled due to unsaved settings changes')
       return
     }
   }
@@ -272,7 +275,7 @@ async function showPage(pageId) {
     if (!nav) return
     nav.classList.toggle('active', page === pageId)
   })
-  console.info(`页面切换到：${pageId}`)
+  _log.info && _log.info(`页面切换到：${pageId}`)
 }
 
 function setStatusText(element, text) {
@@ -284,7 +287,7 @@ function setStatusText(element, text) {
 function checkDelayEnd() {
   if (!delayEndTime) return
   if (Date.now() >= delayEndTime) {
-    console.info('delay ended, restoring detect mode')
+  _log.info && _log.info('delay ended, restoring detect mode')
     delayEndTime = null
     clearInterval(delayTimer)
     delayTimer = null
@@ -296,7 +299,7 @@ function checkDelayEnd() {
 function setMode(mode, reason = '') {
   if (mode === currentMode) {
     if (mode === 'detect' && !detectionActive) {
-      console.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
+      _log.info && _log.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
       resetBlinkTimer()
       startDetectionLoop()
     }
@@ -307,7 +310,7 @@ function setMode(mode, reason = '') {
   }
   currentMode = mode
   updateModeUI()
-  console.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
+  _log.info && _log.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
   if (window.electronAPI?.notifyModeUpdate) {
     window.electronAPI.notifyModeUpdate(currentMode)
   }
@@ -320,7 +323,7 @@ function setMode(mode, reason = '') {
     setStatusText(statusFocus, '勿扰模式 已暂停')
   } else {
     stopDetectionLoop() // Ensure clean state
-    console.info('switching to detect mode; resetting blink timer')
+    _log.info && _log.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
     setStatusText(statusBlink, '正在检测...')
     setStatusText(statusSit, '正在检测...')
@@ -345,7 +348,7 @@ function applyDelay(minutesOrMidnight) {
     delayMs = minutes * 60000
     label = `${minutes} 分钟`
   }
-  console.info(`delay mode enabled for ${label}`)
+  _log.info && _log.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
   if (delayTimer) {
     clearInterval(delayTimer)

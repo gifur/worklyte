@@ -7,6 +7,14 @@ import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
 import express from 'express'
 import DndManager from './dndManager.js'
+import log from 'electron-log'
+
+// Configure logging: file log kept in production, console logging only in development
+log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
+log.transports.console.level = process.env.NODE_ENV === 'development' ? 'debug' : false
+
+// Shadow module-local console to route to electron-log so existing console.* calls are captured
+const console = log
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -1,5 +1,27 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+// Try to load electron-log; if it's unavailable in this sandboxed preload (bundler/runtime),
+// provide a safe fallback logger so preload doesn't crash and renderer still gets a logger.
+let log
+try {
+  log = require('electron-log')
+  log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
+  log.transports.console.level = process.env.NODE_ENV === 'development' ? 'debug' : false
+} catch (err) {
+  // Fallback stub
+  const safe = (...args) => {
+    try { console.log(...args) } catch (e) { /* swallow */ }
+  }
+  log = {
+    info: (...a) => safe('[preload][info]', ...a),
+    warn: (...a) => safe('[preload][warn]', ...a),
+    error: (...a) => safe('[preload][error]', ...a),
+    debug: (...a) => safe('[preload][debug]', ...a),
+    log: (...a) => safe('[preload][log]', ...a),
+    transports: { file: { level: 'warn' }, console: { level: false } }
+  }
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   listCameras: async () => {
     try {
@@ -94,4 +116,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sendSettingsSaved: () => {
     ipcRenderer.send('settings-saved')
   }
+})
+
+// Expose a lightweight logger to renderer. Renderer should call these instead of console.* in production.
+contextBridge.exposeInMainWorld('logger', {
+  info: (...args) => log.info(...args),
+  warn: (...args) => log.warn(...args),
+  error: (...args) => log.error(...args),
+  debug: (...args) => log.debug(...args),
+  log: (...args) => log.info(...args)
 })
