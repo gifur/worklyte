@@ -1,4 +1,5 @@
 import initI18n from './i18n.js'
+import * as stats from './lib/stats.js'
 
 const video = document.getElementById('video')
 const overlay = document.getElementById('overlay')
@@ -428,82 +429,34 @@ async function saveSettings () {
 
 async function loadDailyStats() {
   try {
-    const savedWork = await window.electronAPI.getStoreItem('worklyte.dailyWorkTime')
-    const savedOvertime = await window.electronAPI.getStoreItem('worklyte.dailyOvertime')
-    const savedDate = await window.electronAPI.getStoreItem('worklyte.lastDate')
-    if (savedWork != null) dailyWorkTime = parseFloat(savedWork)
-    if (savedOvertime != null) dailyOvertime = parseFloat(savedOvertime)
-    if (savedDate) lastDate = savedDate
+    const r = await stats.loadDailyStats()
+    if (r.work != null) dailyWorkTime = r.work
+    if (r.overtime != null) dailyOvertime = r.overtime
+    if (r.lastDate) lastDate = r.lastDate
   } catch (err) {
-    console.warn('Failed to load daily stats from store', err)
+    console.warn('Failed to load daily stats', err)
   }
 }
 
 // Statistics data management
-async function saveDailyStats(date, stats) {
-  const key = `worklyte.stats.${date}`
+async function saveDailyStats(date, statsObj) {
   try {
-    await window.electronAPI.setStoreItem(key, stats)
+    await stats.saveDailyStats(date, statsObj)
   } catch (err) {
-    console.warn('Failed to save daily stats to store', err)
+    console.warn('Failed to save daily stats', err)
   }
 }
 
 async function loadDailyStatsForDate(date) {
-  const key = `worklyte.stats.${date}`
-  try {
-    const data = await window.electronAPI.getStoreItem(key)
-    return data ? data : {
-      blinkReminders: 0,
-      sitReminders: 0,
-      drinkReminders: 0,
-      workTime: 0,
-      overtime: 0
-    }
-  } catch (err) {
-    console.warn('Failed to load daily stats from store', err)
-    return {
-      blinkReminders: 0,
-      sitReminders: 0,
-      drinkReminders: 0,
-      workTime: 0,
-      overtime: 0
-    }
-  }
+  return await stats.loadDailyStatsForDate(date)
 }
 
 function formatLocalDate(date) {
-  const d = new Date(date)
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return stats.formatLocalDate(date)
 }
 
 async function getStatsForPeriod(startDate, endDate) {
-  const stats = {
-    blinkReminders: 0,
-    sitReminders: 0,
-    drinkReminders: 0,
-    workTime: 0,
-    overtime: 0
-  }
-
-  const current = new Date(startDate)
-  const end = new Date(endDate)
-
-  while (current <= end) {
-    const dateStr = formatLocalDate(current)
-    const dailyStats = await loadDailyStatsForDate(dateStr)
-    stats.blinkReminders += dailyStats.blinkReminders || 0
-    stats.sitReminders += dailyStats.sitReminders || 0
-    stats.drinkReminders += dailyStats.drinkReminders || 0
-    stats.workTime += dailyStats.workTime || 0
-    stats.overtime += dailyStats.overtime || 0
-    current.setDate(current.getDate() + 1)
-  }
-
-  return stats
+  return await stats.getStatsForPeriod(startDate, endDate)
 }
 
 function getWeekRange(date) {
@@ -830,29 +783,19 @@ async function renderStatsDetails(startDate, endDate, period) {
 
 async function resetAllStats() {
   const confirmed = await openConfirmDialog('确定要重置所有统计数据吗？此操作不可撤销。')
-  if (!confirmed) {
-    return
-  }
+  if (!confirmed) return
   try {
-    const keys = await window.electronAPI.listStoreKeys()
-    for (const key of keys) {
-      if (key && key.startsWith('worklyte.stats.')) {
-        await window.electronAPI.deleteStoreItem(key)
-      }
+    const ok = await stats.resetAllStats()
+    if (ok) {
+      dailyWorkTime = 0
+      dailyOvertime = 0
+      await refreshStats()
+      console.log('All statistics data has been reset')
+    } else {
+      console.error('stats.resetAllStats returned false')
     }
-
-    // Reset current daily stats
-    dailyWorkTime = 0
-    dailyOvertime = 0
-    await window.electronAPI.setStoreItem('worklyte.dailyWorkTime', '0')
-    await window.electronAPI.setStoreItem('worklyte.dailyOvertime', '0')
-    await window.electronAPI.setStoreItem('worklyte.lastDate', new Date().toDateString())
-
-    // Refresh display
-    await refreshStats()
-    console.log('All statistics data has been reset')
   } catch (err) {
-    console.error('Failed to reset stats in store', err)
+    console.error('Failed to reset stats', err)
   }
 }
 

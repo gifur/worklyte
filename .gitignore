@@ -12,3 +12,4 @@ coverage
 test-*
 repo/
 flatpak-node-generator.py
+logs/
