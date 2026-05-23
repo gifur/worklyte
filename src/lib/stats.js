@@ -1,4 +1,5 @@
 import { getStoreItem, setStoreItem, listStoreKeys, deleteStoreItem } from './store.js'
+import logger from './logger.js'
 
 export function formatLocalDate(date) {
   const d = new Date(date)
@@ -19,7 +20,7 @@ export async function loadDailyStats() {
       lastDate: savedDate || null
     }
   } catch (err) {
-    console.warn('stats.loadDailyStats failed', err)
+    logger.warn && logger.warn('stats.loadDailyStats failed', err)
     return { work: null, overtime: null, lastDate: null }
   }
 }
@@ -30,7 +31,7 @@ export async function saveDailyStats(date, stats) {
     await setStoreItem(key, stats)
     return true
   } catch (err) {
-    console.warn('stats.saveDailyStats failed', err)
+    logger.warn && logger.warn('stats.saveDailyStats failed', err)
     return false
   }
 }
@@ -47,7 +48,7 @@ export async function loadDailyStatsForDate(date) {
       overtime: 0
     }
   } catch (err) {
-    console.warn('stats.loadDailyStatsForDate failed', err)
+    logger.warn && logger.warn('stats.loadDailyStatsForDate failed', err)
     return {
       blinkReminders: 0,
       sitReminders: 0,
@@ -97,7 +98,7 @@ export async function resetAllStats() {
     await setStoreItem('worklyte.lastDate', new Date().toDateString())
     return true
   } catch (err) {
-    console.error('stats.resetAllStats failed', err)
+    logger.error && logger.error('stats.resetAllStats failed', err)
     return false
   }
 }

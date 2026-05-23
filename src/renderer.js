@@ -1,5 +1,9 @@
 import initI18n from './i18n.js'
 import * as stats from './lib/stats.js'
+import DrinkDetector from './lib/drink-detector.js'
+import { evaluateSittingFromPose } from './lib/sitting-detector.js'
+import { evaluateFocusFromPose } from './lib/focus-detector.js'
+import { setStoreItemThrottled, flushStoreWrites } from './lib/store.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
@@ -410,7 +414,7 @@ async function loadSettings () {
       // No electronAPI available; keep defaults
     }
   } catch (err) {
-    console.warn('Failed to load settings from main store', err)
+    _log.warn && _log.warn('Failed to load settings from main store', err)
   }
   return merged
 }
@@ -424,9 +428,9 @@ async function saveSettings () {
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
-    console.log('Settings saved successfully')
+    _log.info && _log.info('Settings saved successfully')
   } catch (err) {
-    console.warn('settings save failed, fallback to localStorage', err)
+    _log.warn && _log.warn('settings save failed, fallback to localStorage', err)
   }
 }
 
@@ -437,7 +441,7 @@ async function loadDailyStats() {
     if (r.overtime != null) dailyOvertime = r.overtime
     if (r.lastDate) lastDate = r.lastDate
   } catch (err) {
-    console.warn('Failed to load daily stats', err)
+    _log.warn && _log.warn('Failed to load daily stats', err)
   }
 }
 
@@ -446,7 +450,7 @@ async function saveDailyStats(date, statsObj) {
   try {
     await stats.saveDailyStats(date, statsObj)
   } catch (err) {
-    console.warn('Failed to save daily stats', err)
+    _log.warn && _log.warn('Failed to save daily stats', err)
   }
 }
 
@@ -547,7 +551,7 @@ function updateStatsDisplay(stats) {
 function initStatsChart() {
   if (!statsChartCanvas) return
   if (!window.Chart) {
-    console.warn('Chart.js is not loaded, chart will not be displayed')
+    _log.warn && _log.warn('Chart.js is not loaded, chart will not be displayed')
     return
   }
   const ctx = statsChartCanvas.getContext('2d')
@@ -629,6 +633,15 @@ function initStatsChart() {
   })
 }
 
+// Ensure pending store writes are flushed when the renderer unloads
+window.addEventListener('beforeunload', () => {
+  try {
+    flushStoreWrites()
+  } catch (e) {
+    // ignore
+  }
+})
+
 async function updateStatsChart(startDate, endDate) {
   if (!statsChart) return
   const labels = []
@@ -661,7 +674,7 @@ async function updateStatsChart(startDate, endDate) {
   statsChart.data.datasets[3].data = workTimeData
   statsChart.data.datasets[4].data = overtimeData
   statsChart.update()
-  console.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
+  _log.info && _log.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
 }
 
 
@@ -672,10 +685,10 @@ function loadPackageInfo() {
       if (aboutAuthorEl) aboutAuthorEl.textContent = info.author || '未知'
       if (aboutVersionEl) aboutVersionEl.textContent = info.version || '1.0.0'
       if (appVersionEl) appVersionEl.textContent = info.version || '1.0.0'
-      console.info('Loaded package info:', info)
+      _log.info && _log.info('Loaded package info:', info)
     }
   }).catch(err => {
-    console.warn('Failed to load package info', err)
+    _log.warn && _log.warn('Failed to load package info', err)
   })
 }
 
@@ -689,7 +702,7 @@ async function refreshStats() {
     selectedDates.push(new Date())
   }
 
-  console.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
+  _log.info && _log.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
   const period = periodSelect ? periodSelect.value : 'day'
   let startDate, endDate
 
@@ -720,12 +733,12 @@ async function refreshStats() {
   updateStatsDisplay(stats)
   await renderStatsDetails(startDate, endDate, period)
   await updateStatsChart(startDate, endDate)
-  console.log(`Refreshed stats for period ${period}:`, stats)
+  _log.info && _log.info(`Refreshed stats for period ${period}:`, stats)
 }
 
 async function renderStatsDetails(startDate, endDate, period) {
   if (!detailsGrid) {
-    console.warn('detailsGrid element not found, cannot render details')
+    _log.warn && _log.warn('detailsGrid element not found, cannot render details')
     return
   }
 
@@ -781,7 +794,7 @@ async function renderStatsDetails(startDate, endDate, period) {
   }
 
   detailsGrid.innerHTML = cells.join('')
-  console.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
+  _log.info && _log.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
 }
 
 async function resetAllStats() {
@@ -793,12 +806,12 @@ async function resetAllStats() {
       dailyWorkTime = 0
       dailyOvertime = 0
       await refreshStats()
-      console.log('All statistics data has been reset')
+      _log.info && _log.info('All statistics data has been reset')
     } else {
-      console.error('stats.resetAllStats returned false')
+      _log.error && _log.error('stats.resetAllStats returned false')
     }
   } catch (err) {
-    console.error('Failed to reset stats', err)
+    _log.error && _log.error('Failed to reset stats', err)
   }
 }
 
@@ -824,7 +837,7 @@ function initStatsPage() {
       }
     })
   } else {
-    console.warn('Flatpickr not loaded, date picker will not be available')
+    _log.warn && _log.warn('Flatpickr not loaded, date picker will not be available')
   }
 
   // Event listeners
@@ -905,7 +918,7 @@ function populateSettingsForm () {
 if (settingsForm) {
   settingsForm.addEventListener('change', () => {
     hasUnsavedSettingsChanges = true
-    console.log('Settings form changed, unsaved changes detected')
+    _log.info && _log.info('Settings form changed, unsaved changes detected')
   })
 }
 
@@ -932,16 +945,16 @@ async function loadModels () {
 
   faceMesh.onResults(onFaceResults)
 
-  console.info('[OBJECT] Loading COCO-SSD object detector')
+  _log.info && _log.info('[OBJECT] Loading COCO-SSD object detector')
   const modelServerUrl = await window.electronAPI.getModelServerUrl()
   const localModelUrl = `${modelServerUrl}/assets/models/ssdlite-mobilenet-v2/model.json`
-  console.info('[OBJECT] Loading SSD model from local server:', localModelUrl)
+  _log.info && _log.info('[OBJECT] Loading SSD model from local server:', localModelUrl)
   objectDetector = await window.cocoSsd.load({
         modelUrl: localModelUrl,
         base: 'lite_mobilenet_v2'  // 可选：'mobilenet_v1', 'mobilenet_v2', 'lite_mobilenet_v2'
       });
   //objectDetector = await window.cocoSsd.load()
-  console.info('[OBJECT] COCO-SSD object detector loaded successfully')
+  _log.info && _log.info('[OBJECT] COCO-SSD object detector loaded successfully')
 
   await faceMesh.initialize()
   modelsLoaded = true
@@ -1188,6 +1201,7 @@ let lastPoseSitting = null
 let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
+let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 60 * 1000 })
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
 function toPixelPoint(p) {
@@ -1218,6 +1232,8 @@ let pendingPresenceState = null
 let dailyWorkTime = 0 // in minutes
 let dailyOvertime = 0 // in minutes
 let lastWorkCheckTime = Date.now()
+
+// store-throttle is implemented in src/lib/store.js
 
 let lastDate = new Date().toDateString() // Track date for daily reset
 
@@ -1304,7 +1320,8 @@ function onFaceResults(results) {
     updatePresence(false)
     const now = Date.now()
     if (now - lastFaceSeenTime > 1000) {
-      if (window.electronAPI?.setStoreItem) window.electronAPI.setStoreItem('worklyte.lastAbsent', { at: now })
+      // Throttled write to avoid frequent store writes on jittery detection
+      setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
     }
     return
   }
@@ -1789,9 +1806,11 @@ function detectDrinking (pose, faceLandmarks, detections) {
     _log.debug && _log.debug('[DRINK] Water object near face and mouth open detected', { label: waterDetection.class, score: waterDetection.score })
   }
 
-  if (drank) {
+  // Debounce/confirm drink detection using DrinkDetector
+  const confirmed = drinkDetector.update(drank)
+  if (confirmed) {
     lastDrinkTime = Date.now()
-    console.info('[DRINK] Drink action detected, resetting lastDrinkTime')
+    _log.info && _log.info('[DRINK] Drink action confirmed, resetting lastDrinkTime')
   }
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
@@ -1804,82 +1823,25 @@ function detectDrinking (pose, faceLandmarks, detections) {
 
 // 使用 pose 判断是否坐着（基于 hips/shoulders 的 y 坐标）
 function detectSittingByPose (pose) {
-  const keypoints = pose.keypoints || []
-  const leftHipRaw = keypoints.find(k => k.name === 'left_hip' || k.part === 'leftHip')
-  const rightHipRaw = keypoints.find(k => k.name === 'right_hip' || k.part === 'rightHip')
-  const leftShoulderRaw = keypoints.find(k => k.name === 'left_shoulder' || k.part === 'leftShoulder')
-  const rightShoulderRaw = keypoints.find(k => k.name === 'right_shoulder' || k.part === 'rightShoulder')
-  const leftKneeRaw = keypoints.find(k => k.name === 'left_knee' || k.part === 'leftKnee')
-  const rightKneeRaw = keypoints.find(k => k.name === 'right_knee' || k.part === 'rightKnee')
-
-  // Convert to pixel coordinates if necessary
-  const leftHip = leftHipRaw ? toPixelPoint(leftHipRaw) : null
-  const rightHip = rightHipRaw ? toPixelPoint(rightHipRaw) : null
-  const leftShoulder = leftShoulderRaw ? toPixelPoint(leftShoulderRaw) : null
-  const rightShoulder = rightShoulderRaw ? toPixelPoint(rightShoulderRaw) : null
-  const leftKnee = leftKneeRaw ? toPixelPoint(leftKneeRaw) : null
-  const rightKnee = rightKneeRaw ? toPixelPoint(rightKneeRaw) : null
-  if (!leftHip || !rightHip || !leftShoulder || !rightShoulder) {
-    console.debug('[POSE] Not enough keypoints for sitting detection')
+  const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, { torsoRatioThreshold: settings.sitFaceHeightRatioThreshold || DEFAULTS.sitFaceHeightRatioThreshold })
+  if (res == null || res.isSitting === null) {
+    _log.debug && _log.debug('[POSE] Not enough keypoints for sitting detection (delegated)')
     return null
   }
-
-  const hipY = (leftHip.y + rightHip.y) / 2
-  const shoulderY = (leftShoulder.y + rightShoulder.y) / 2
-  const height = overlay.height
-  const hipShoulderDist = hipY - shoulderY
-  const torsoRatio = hipShoulderDist / height
-
-  let kneeHipDist = null
-  if (leftKnee && rightKnee) {
-    const kneeY = (leftKnee.y + rightKnee.y) / 2
-    kneeHipDist = kneeY - hipY
-  }
-
-  const sittingByTorso = torsoRatio < 0.28
-  const sittingByKnees = kneeHipDist !== null ? kneeHipDist < height * 0.22 : false
-  const isSitting = sittingByTorso || sittingByKnees
-
-  lastPoseSitting = isSitting
-  console.debug('[POSE] Sitting detection', {
-    hipY,
-    shoulderY,
-    hipShoulderDist,
-    torsoRatio,
-    kneeHipDist,
-    sittingByTorso,
-    sittingByKnees,
-    isSitting
-  })
-
-  updateSitting(isSitting)
-  return isSitting
+  lastPoseSitting = res.isSitting
+  _log.debug && _log.debug('[POSE] Sitting detection (delegated)', res)
+  updateSitting(res.isSitting)
+  return res.isSitting
 }
 
 // 使用 pose 判断是否注视（启发式：鼻子与两眼连线中间）
 function detectFocusByPose (pose) {
-  // 尝试从 keypoints 推断头部是否朝向摄像头（占位）
-  const keypoints = pose.keypoints || []
-  const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose')
-  const leftEyeRaw = keypoints.find(k => k.name === 'left_eye' || k.part === 'leftEye')
-  const rightEyeRaw = keypoints.find(k => k.name === 'right_eye' || k.part === 'rightEye')
-  if (!noseRaw || !leftEyeRaw || !rightEyeRaw) {
+  const res = evaluateFocusFromPose(pose, toPixelPoint, { thresholdPx: settings.focusPixelThreshold || 30 })
+  if (!res || res.isFacing === null) {
     updateFocus(false)
     return
   }
-  // Convert to pixel coordinates when necessary
-  const nose = toPixelPoint(noseRaw)
-  const leftEye = toPixelPoint(leftEyeRaw)
-  const rightEye = toPixelPoint(rightEyeRaw)
-  if (!nose || !leftEye || !rightEye) {
-    updateFocus(false)
-    return
-  }
-  const eyeCenterX = (leftEye.x + rightEye.x) / 2
-  const diff = Math.abs(nose.x - eyeCenterX)
-  const thresholdPx = settings.focusPixelThreshold || 30
-  const isFacing = diff < thresholdPx
-  updateFocus(isFacing)
+  updateFocus(res.isFacing)
 }
 
 function getFaceBoundingBox(landmarks) {
@@ -2194,11 +2156,10 @@ async function updateWorkTime() {
       console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
     }
     // Persist updated values (non-blocking)
-    if (window.electronAPI?.setStoreItem) {
-      window.electronAPI.setStoreItem('worklyte.dailyWorkTime', dailyWorkTime.toString()).catch(() => {})
-      window.electronAPI.setStoreItem('worklyte.dailyOvertime', dailyOvertime.toString()).catch(() => {})
-      window.electronAPI.setStoreItem('worklyte.lastDate', lastDate).catch(() => {})
-    }
+      // Use throttled writes to avoid high-frequency persistence
+      setStoreItemThrottled('worklyte.dailyWorkTime', dailyWorkTime.toString(), 30 * 1000)
+      setStoreItemThrottled('worklyte.dailyOvertime', dailyOvertime.toString(), 30 * 1000)
+      setStoreItemThrottled('worklyte.lastDate', lastDate, 30 * 1000)
 
     // Save to daily stats (async)
     const today = formatLocalDate(new Date())
