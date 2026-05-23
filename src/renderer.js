@@ -1347,7 +1347,7 @@ let lastWorkCheckTime = Date.now()
 
 let lastDate = new Date().toDateString() // Track date for daily reset
 
-function onFaceResults(results) {
+async function onFaceResults(results) {
   const now = Date.now()
   const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
   const rawHasFace = !!landmarks
@@ -1708,6 +1708,9 @@ function updatePresence (present) {
     // Reset drink timer so reminders don't fire for absence period
     lastDrinkTime = Date.now()
     _log.info && _log.info('[PRESENCE] Presence regained — reset lastDrinkTime')
+    // Reset sitting timer so we don't carry over absence period
+    resetSittingTimer()
+    _log.info && _log.info('[PRESENCE] Presence regained — reset sitting timer')
   }
 
   // Persist a simple presence marker for external inspection when absent
@@ -1967,6 +1970,14 @@ function detectDrinking (pose, faceLandmarks, detections) {
 
 // 使用 pose 判断是否坐着（基于 hips/shoulders 的 y 坐标）
 function detectSittingByPose (pose) {
+  // Do not perform sitting detection when no user is present
+  if (!isPresent) {
+    _log.debug && _log.debug('[POSE] Skipping sitting detection because no user is present')
+    // Ensure timers are cleared while absent
+    clearSittingTimer()
+    return null
+  }
+
   const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, { torsoRatioThreshold: settings.sitFaceHeightRatioThreshold || DEFAULTS.sitFaceHeightRatioThreshold })
   if (res == null || res.isSitting === null) {
     _log.debug && _log.debug('[POSE] Not enough keypoints for sitting detection (delegated)')
