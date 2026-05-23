@@ -3,6 +3,7 @@ import * as stats from './lib/stats.js'
 import DrinkDetector from './lib/drink-detector.js'
 import { evaluateSittingFromPose } from './lib/sitting-detector.js'
 import { evaluateFocusFromPose } from './lib/focus-detector.js'
+import FocusStateDetector from './lib/focus-state-detector.js'
 import { setStoreItemThrottled, flushStoreWrites } from './lib/store.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
@@ -366,6 +367,9 @@ const DEFAULTS = {
   blinkTimeoutSec: 30,
   sitTimeoutMin: 30,
   sitFaceHeightRatioThreshold: 0.25,
+  focusPixelThreshold: 30,
+  yawThresholdDeg: 15,
+  focusConfirmFrames: 3,
   drinkTimeoutMin: 10,
   workTimeMorningStart: '09:00',
   workTimeMorningEnd: '12:00',
@@ -872,6 +876,9 @@ function applySettingsFromForm () {
   settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
   settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
   settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
+  settings.focusPixelThreshold = Number(settingsForm.elements['focusPixelThreshold']?.value || settings.focusPixelThreshold)
+  settings.yawThresholdDeg = Number(settingsForm.elements['yawThresholdDeg']?.value || settings.yawThresholdDeg)
+  settings.focusConfirmFrames = Number(settingsForm.elements['focusConfirmFrames']?.value || settings.focusConfirmFrames)
   settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
   settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
   settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
@@ -897,6 +904,9 @@ function populateSettingsForm () {
   settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
   settingsForm.elements['earThreshold'].value = settings.earThreshold
   settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
+  if (settingsForm.elements['focusPixelThreshold']) settingsForm.elements['focusPixelThreshold'].value = settings.focusPixelThreshold
+  if (settingsForm.elements['yawThresholdDeg']) settingsForm.elements['yawThresholdDeg'].value = settings.yawThresholdDeg
+  if (settingsForm.elements['focusConfirmFrames']) settingsForm.elements['focusConfirmFrames'].value = settings.focusConfirmFrames
   settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
   settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
   settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
@@ -1135,6 +1145,12 @@ function attachEvents () {
     event.preventDefault()
     applySettingsFromForm()
     await saveSettings()
+    // apply focus confirm frames dynamically
+    try {
+      if (focusStateDetector && settings.focusConfirmFrames) focusStateDetector.setConfirmFrames(settings.focusConfirmFrames)
+    } catch (err) {
+      _log.warn && _log.warn('Failed to update focusStateDetector confirmFrames', err)
+    }
     showStatusMessage('设置已保存')
     setTimeout(hideStatusMessage, 1800)
   })
@@ -1202,6 +1218,7 @@ let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
 let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 60 * 1000 })
+let focusStateDetector = null
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
 function toPixelPoint(p) {
@@ -1419,6 +1436,9 @@ function onFaceResults(results) {
 
   // Update work time
   updateWorkTime()
+
+  // After handling face results, try to detect focus using pose if available
+  // (focus detection is delegated elsewhere when pose data is available)
 }
 
 function startDetectionLoop () {
@@ -1847,12 +1867,54 @@ function detectSittingByPose (pose) {
 
 // 使用 pose 判断是否注视（启发式：鼻子与两眼连线中间）
 function detectFocusByPose (pose) {
-  const res = evaluateFocusFromPose(pose, toPixelPoint, { thresholdPx: settings.focusPixelThreshold || 30 })
-  if (!res || res.isFacing === null) {
+  // If user is not present, do not perform focus detection or force state.
+  if (!isPresent) {
+    try {
+      focusStateDetector?.reset()
+    } catch (err) {
+      _log.warn && _log.warn('Failed to reset focusStateDetector when not present', err)
+    }
     updateFocus(false)
     return
   }
-  updateFocus(res.isFacing)
+  const res = evaluateFocusFromPose(pose, toPixelPoint, { thresholdPx: settings.focusPixelThreshold || 30 })
+  if (!res || res.isFacing === null) {
+    const confirmed = focusStateDetector?.update(null)
+    if (confirmed === true) updateFocus(true)
+    else if (confirmed === false) updateFocus(false)
+    return
+  }
+
+  // Strong immediate confirmation: if nose is well within half the adaptive threshold
+  // and yaw is significantly below configured yaw threshold, accept immediately.
+  const yawThresh = settings.yawThresholdDeg || DEFAULTS.yawThresholdDeg
+  const strongFacing = res.isFacing && res.diff < (res.thresholdPx * 0.5) && (res.yawDegrees || 0) < (yawThresh * 0.5)
+  const strongNotFacing = !res.isFacing && (res.diff > (res.thresholdPx * 1.5) || (res.yawDegrees || 0) > (yawThresh * 1.5))
+
+  // Only apply strong forcing when user is present (extra safety)
+  if (isPresent && strongFacing) {
+    try {
+      focusStateDetector?.forceState(true)
+    } catch (err) {
+      _log.warn && _log.warn('Failed to force focus state true', err)
+    }
+    updateFocus(true)
+    return
+  }
+
+  if (isPresent && strongNotFacing) {
+    try {
+      focusStateDetector?.forceState(false)
+    } catch (err) {
+      _log.warn && _log.warn('Failed to force focus state false', err)
+    }
+    updateFocus(false)
+    return
+  }
+
+  const confirmed = focusStateDetector?.update(res.isFacing)
+  if (confirmed === true) updateFocus(true)
+  else if (confirmed === false) updateFocus(false)
 }
 
 function getFaceBoundingBox(landmarks) {
@@ -2040,6 +2102,13 @@ function updateDrinkStatus() {
 
 async function setup () {
   settings = await loadSettings()
+  // instantiate focusStateDetector with loaded settings
+  try {
+    focusStateDetector = new FocusStateDetector({ confirmFrames: settings.focusConfirmFrames || DEFAULTS.focusConfirmFrames })
+  } catch (err) {
+    _log.warn && _log.warn('Failed to instantiate focusStateDetector', err)
+    focusStateDetector = null
+  }
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
   currentMode = settings.mode || 'detect'
