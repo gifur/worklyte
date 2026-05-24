@@ -405,11 +405,17 @@ const DEFAULTS = {
   primaryMatchThreshold: 0.6,
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
+  drinkDistanceRatio: 0.75,
+  drinkScoreThreshold: 2,
+  wristScoreThreshold: 0.35,
+  drinkApproachRatio: 0.03,
   drinkSampleCount: 3,
   cupMatchThreshold: 0.25,
   objectScoreThreshold: 0.6,
   objectFallbackScoreThreshold: 0.2,
   objectFaceProximityRatio: 0.35,
+  objectToHandDistanceRatio: 0.35,
+  objectOverlapThreshold: 0.4,
   mouthProximityRatio: 0.14,
   showFloatingBall: true,
   showFloatingBallOnMain: false,
@@ -2206,20 +2212,36 @@ function isMouthOpen(landmarks) {
   return lowerLip.y - upperLip.y > 0.02
 }
 
+function isUsableWristKeypoint(raw, point) {
+  if (!raw || !point) return false
+  const threshold = settings.wristScoreThreshold || DEFAULTS.wristScoreThreshold
+  return raw.score === undefined || raw.score >= threshold
+}
+
+function getDrinkDistanceThreshold(faceBox) {
+  const fixedThreshold = settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx
+  if (!faceBox) return fixedThreshold
+  return Math.max(fixedThreshold, faceBox.height * (settings.drinkDistanceRatio || DEFAULTS.drinkDistanceRatio))
+}
+
+function getApproachDelta(faceBox) {
+  if (!faceBox) return 10
+  return faceBox.height * (settings.drinkApproachRatio || DEFAULTS.drinkApproachRatio)
+}
+
 function detectDrinking (pose, faceLandmarks, detections) {
   const keypoints = pose?.keypoints || []
   const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
   const leftWristRaw = keypoints.find(k => k.name === 'left_wrist' || k.part === 'leftWrist' || k.part === 'left_wrist')
   const rightWristRaw = keypoints.find(k => k.name === 'right_wrist' || k.part === 'rightWrist' || k.part === 'right_wrist')
 
-  // Convert pose keypoints to pixel coordinates when needed
   const nose = toPixelPoint(noseRaw) || { x: 0, y: 0 }
   const leftWrist = leftWristRaw ? toPixelPoint(leftWristRaw) : null
   const rightWrist = rightWristRaw ? toPixelPoint(rightWristRaw) : null
-
   const faceBox = faceLandmarks ? getFaceBoundingBox(faceLandmarks) : null
-  const thresholdPx = faceBox ? (faceBox.height * (settings.drinkDistanceRatio || 0.45)) : (settings.drinkDistanceThresholdPx || DEFAULTS.drinkDistanceThresholdPx)
-  let drank = false
+  const mouthCenter = getMouthCenter(faceLandmarks)
+  const drinkTarget = mouthCenter || nose
+  const thresholdPx = getDrinkDistanceThreshold(faceBox)
 
   const sampleMatchedDetection = detections?.find(d => isCupDetectionMatch(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
   const waterDetection = detections?.find(d => d.score > (settings.objectScoreThreshold || DEFAULTS.objectScoreThreshold) && isWaterObject(d))
@@ -2228,92 +2250,99 @@ function detectDrinking (pose, faceLandmarks, detections) {
   const candidateUsedFallback = !!fallbackDetection && !sampleMatchedDetection && !waterDetection
   const candidateUsedSampleMatch = !!sampleMatchedDetection
   if (candidateUsedSampleMatch) {
-    _log.debug && _log.debug('[DRINK] 当前对象与已注册杯具样本匹配，优先使用该候选', sampleMatchedDetection)
+    _log.debug && _log.debug('[DRINK] Saved cup sample matched', sampleMatchedDetection)
   }
   if (candidateUsedFallback) {
-    _log.debug && _log.debug('[DRINK] 使用手边候选对象作为饮水检测目标', fallbackDetection)
+    _log.debug && _log.debug('[DRINK] Using nearby fallback object as drink candidate', fallbackDetection)
   }
+
   const objectNearFace = candidateObject && faceBox && isObjectNearFace(candidateObject, faceBox, faceLandmarks)
-  const cupMatched = candidateObject && isCupDetectionMatch(candidateObject)
-  if (cupMatched) {
-    _log.debug && _log.debug('[DRINK] Water object matches saved cup samples')
-  }
+  const cupMatched = candidateUsedSampleMatch || (candidateObject && isCupDetectionMatch(candidateObject))
   const headTilted = isHeadTiltedDown(faceLandmarks)
   const mouthOpen = isMouthOpen(faceLandmarks)
+  const approachDelta = getApproachDelta(faceBox)
+  const prevLeftD = prevLeftWrist ? distance(drinkTarget, prevLeftWrist) : null
+  const prevRightD = prevRightWrist ? distance(drinkTarget, prevRightWrist) : null
+  const leftUsable = isUsableWristKeypoint(leftWristRaw, leftWrist)
+  const rightUsable = isUsableWristKeypoint(rightWristRaw, rightWrist)
+  const leftDistance = leftUsable ? distance(drinkTarget, leftWrist) : Infinity
+  const rightDistance = rightUsable ? distance(drinkTarget, rightWrist) : Infinity
+  const nearestWristDistance = Math.min(leftDistance, rightDistance)
+  const wristNearMouth = nearestWristDistance <= thresholdPx
+  const wristApproaching = (leftUsable && prevLeftD !== null && (prevLeftD - leftDistance) > approachDelta) || (rightUsable && prevRightD !== null && (prevRightD - rightDistance) > approachDelta)
 
-  const wristScoreThreshold = settings.wristScoreThreshold || 0.5
-  const approachDelta = faceBox ? (faceBox.height * 0.03) : 10
-  const prevLeftD = prevLeftWrist ? distance(nose, prevLeftWrist) : null
-  const prevRightD = prevRightWrist ? distance(nose, prevRightWrist) : null
-
-  if (leftWrist && (leftWristRaw && leftWristRaw.score !== undefined && leftWristRaw.score >= wristScoreThreshold)) {
-    const d = distance(nose, leftWrist)
-    const approaching = prevLeftD !== null ? (prevLeftD - d) > approachDelta : false
-    if (d < thresholdPx && (approaching || prevLeftD === null)) drank = true
-  }
-  if (rightWrist && (rightWristRaw && rightWristRaw.score !== undefined && rightWristRaw.score >= wristScoreThreshold)) {
-    const d = distance(nose, rightWrist)
-    const approaching = prevRightD !== null ? (prevRightD - d) > approachDelta : false
-    if (d < thresholdPx && (approaching || prevRightD === null)) drank = true
-  }
-
-  // If a candidate object is near the hand while the hand is approaching, consider that a drink action
+  let objectNearHand = false
   if (candidateObject && faceBox) {
-    if (leftWrist && prevLeftD !== null) {
-      const objNearLeft = isObjectNearPoint(candidateObject, leftWrist, faceBox)
-      const approachingLeft = (prevLeftD - distance(nose, leftWrist)) > approachDelta
-      if (objNearLeft && approachingLeft) {
-        drank = true
-        _log.debug && _log.debug('[DRINK] 目标对象靠近左手且手在接近')
-      }
-    }
-    if (rightWrist && prevRightD !== null) {
-      const objNearRight = isObjectNearPoint(candidateObject, rightWrist, faceBox)
-      const approachingRight = (prevRightD - distance(nose, rightWrist)) > approachDelta
-      if (objNearRight && approachingRight) {
-        drank = true
-        _log.debug && _log.debug('[DRINK] 目标对象靠近右手且手在接近')
-      }
-    }
+    objectNearHand = (leftUsable && isObjectNearPoint(candidateObject, leftWrist, faceBox)) || (rightUsable && isObjectNearPoint(candidateObject, rightWrist, faceBox))
   }
 
-  if (objectNearFace && (headTilted || mouthOpen)) {
-    drank = true
-    _log.debug && _log.debug('[DRINK] 目标对象靠近脸部且检测到低头/张口', { label: candidateObject?.class || candidateObject?.label, score: candidateObject?.score })
+  let drinkScore = 0
+  const drinkEvidence = []
+  if (wristNearMouth) {
+    drinkScore += 2
+    drinkEvidence.push('wrist-near-mouth')
+  }
+  if (wristApproaching) {
+    drinkScore += 1
+    drinkEvidence.push('wrist-approaching')
+  }
+  if (objectNearHand) {
+    drinkScore += 1
+    drinkEvidence.push('object-near-hand')
+  }
+  if (objectNearFace) {
+    drinkScore += 2
+    drinkEvidence.push('object-near-face')
+  }
+  if (cupMatched) {
+    drinkScore += 1
+    drinkEvidence.push('cup-match')
+  }
+  if (mouthOpen && (wristNearMouth || objectNearFace)) {
+    drinkScore += 1
+    drinkEvidence.push('mouth-open')
+  }
+  if (headTilted && (wristNearMouth || objectNearFace || objectNearHand)) {
+    drinkScore += 0.5
+    drinkEvidence.push('head-tilt')
   }
 
-  if (cupMatched && (objectNearFace || headTilted || mouthOpen)) {
-    drank = true
-    _log.debug && _log.debug('[DRINK] Cup sample matched and additional drink evidence present')
+  const scoreThreshold = settings.drinkScoreThreshold || DEFAULTS.drinkScoreThreshold
+  const drank = drinkScore >= scoreThreshold
+  if (drank) {
+    _log.debug && _log.debug('[DRINK] Drink evidence score', {
+      score: drinkScore,
+      threshold: scoreThreshold,
+      evidence: drinkEvidence,
+      nearestWristDistance,
+      distanceThreshold: thresholdPx,
+      label: candidateObject?.class || candidateObject?.label,
+      objectScore: candidateObject?.score
+    })
   }
 
-  // Debounce/confirm drink detection using DrinkDetector
   const confirmed = drinkDetector.update(drank)
   if (confirmed) {
     if (isPresent) {
       lastDrinkTime = Date.now()
       _log.info && _log.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
     } else {
-      _log.debug && _log.debug('[DRINK] Drink action confirmed while absent — ignoring')
+      _log.debug && _log.debug('[DRINK] Drink action confirmed while absent - ignoring')
     }
   }
 
-  // update previous wrist positions for next-tick velocity checks
   prevLeftWrist = leftWrist ? { x: leftWrist.x, y: leftWrist.y } : null
   prevRightWrist = rightWrist ? { x: rightWrist.x, y: rightWrist.y } : null
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  // Only evaluate drink reminders when user is present
-  if (isPresent) {
-    if (sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
-      _log.info && _log.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-      notifyReminder('Worklyte', '请记得喝水', 'drink')
-      lastDrinkTime = Date.now()
-    }
+  if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
+    _log.info && _log.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
+    notifyReminder('Worklyte', '请记得喝水', 'drink')
+    lastDrinkTime = Date.now()
   }
 }
 
-// 使用 pose 判断是否坐着（基于 hips/shoulders 的 y 坐标）
+// Use pose landmarks to determine whether the user is sitting.
 function detectSittingByPose (pose) {
   // Do not perform sitting detection when no user is present
   if (!isPresent) {
