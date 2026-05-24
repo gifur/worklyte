@@ -8,6 +8,8 @@ import { createPresenceStabilizer } from './lib/presence-stabilizer.js'
 import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
 import { PersonalizedDrinkTemplateDetector, dtwDistance, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
+import { createDiagnosticsUI, getErrorMessage } from './lib/diagnostics-ui.js'
+import { createModelManager } from './lib/model-manager.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
@@ -32,14 +34,22 @@ const settingsForm = document.getElementById('settingsForm')
 const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
 const registerPrimaryFaceMainBtn = document.getElementById('registerPrimaryFaceMainBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
+const registerCupBtn = document.getElementById('registerCupBtn')
 const registerCupMainBtn = document.getElementById('registerCupMainBtn')
 const trainDrinkActionMainBtn = document.getElementById('trainDrinkActionMainBtn')
 const resetDrinkActionTemplatesBtn = document.getElementById('resetDrinkActionTemplatesBtn')
+const cupStatusEl = document.getElementById('cupStatus')
+const cupStatusMainEl = document.getElementById('cupStatusMain')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
 const statusSit = document.getElementById('statusSit')
 const statusFocus = document.getElementById('statusFocus')
+const diagPresence = document.getElementById('diagPresence')
+const diagBlink = document.getElementById('diagBlink')
+const diagDrink = document.getElementById('diagDrink')
+const diagSit = document.getElementById('diagSit')
+const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
@@ -411,6 +421,8 @@ const DEFAULTS = {
   workTimeAfternoonStart: '14:00',
   workTimeAfternoonEnd: '17:30',
   detectionIntervalMs: 100,
+  poseDetectionFrameStride: 2,
+  objectDetectionFrameStride: 3,
   earThreshold: 0.21,
   primaryMatchThreshold: 0.6,
   earConsecutiveFrames: 2,
@@ -463,14 +475,64 @@ let detectionActive = false
 let detectionTimerId = null
 let modelsLoaded = false
 let poseDetector = null
+let poseDetectorUnavailable = false
 let faceMesh = null
 let holistic = null
+let holisticUnavailable = false
 let objectDetector = null
 let currentFaceLandmarks = null
 let currentHolisticResults = null
 let currentObjectDetections = []
+let lastPoseResults = null
 let savedCupDescriptors = []
 let drinkActionTemplates = []
+let detectionFrameIndex = 0
+let objectDetectorUnavailable = false
+const descriptorCanvas = document.createElement('canvas')
+const descriptorCtx = descriptorCanvas.getContext('2d', { willReadFrequently: true })
+const motionSampleCanvas = document.createElement('canvas')
+const motionSampleCtx = motionSampleCanvas.getContext('2d', { willReadFrequently: true })
+const appearanceSampleCanvas = document.createElement('canvas')
+const appearanceSampleCtx = appearanceSampleCanvas.getContext('2d', { willReadFrequently: true })
+
+const diagnosticsUI = createDiagnosticsUI({
+  diagnosticEls: {
+    presence: diagPresence,
+    blink: diagBlink,
+    drink: diagDrink,
+    sit: diagSit,
+    focus: diagFocus
+  },
+  statusEls: {
+    presence: statusPresence,
+    blink: statusBlink,
+    drink: statusDrink,
+    sit: statusSit,
+    focus: statusFocus
+  }
+})
+
+const setDiagnosticStatus = diagnosticsUI.setStatus
+const modelManager = createModelManager({
+  win: window,
+  log: _log,
+  setDiagnosticStatus,
+  onFaceResults,
+  onHolisticResults: (results) => {
+    currentHolisticResults = results
+  }
+})
+
+function syncModelState() {
+  modelsLoaded = modelManager.state.modelsLoaded
+  faceMesh = modelManager.state.faceMesh
+  poseDetector = modelManager.state.poseDetector
+  poseDetectorUnavailable = modelManager.state.poseUnavailable
+  holistic = modelManager.state.holistic
+  holisticUnavailable = modelManager.state.holisticUnavailable
+  objectDetector = modelManager.state.objectDetector
+  objectDetectorUnavailable = modelManager.state.objectUnavailable
+}
 
 async function loadSettings () {
   let merged = { ...DEFAULTS }
@@ -1026,75 +1088,21 @@ if (settingsForm) {
 }
 
 async function loadModels () {
-  if (!window.FaceMesh) {
-    throw new Error('FaceMesh is not available on window. Ensure MediaPipe FaceMesh script is loaded before renderer.js.')
-  }
-  faceMesh = new window.FaceMesh({
-    locateFile: (file) => {
-      return new URL(`../node_modules/@mediapipe/face_mesh/${file}`, window.location.href).toString()
-    }
-  })
-
-  faceMesh.setOptions({
-    maxNumFaces: 1,
-    refineLandmarks: true,
-    minDetectionConfidence: 0.5,
-    minTrackingConfidence: 0.5
-  })
-
-  faceMesh.onResults(onFaceResults)
-
-  if (window.cocoSsd) {
-    try {
-      _log.info && _log.info('[OBJECT] Loading optional COCO-SSD object detector')
-      const modelServerUrl = await window.electronAPI.getModelServerUrl()
-      const localModelUrl = `${modelServerUrl}/assets/models/ssdlite-mobilenet-v2/model.json`
-      _log.info && _log.info('[OBJECT] Loading SSD model from local server:', localModelUrl)
-      objectDetector = await window.cocoSsd.load({
-        modelUrl: localModelUrl,
-        base: 'lite_mobilenet_v2'
-      })
-      _log.info && _log.info('[OBJECT] COCO-SSD object detector loaded successfully')
-    } catch (err) {
-      objectDetector = null
-      _log.warn && _log.warn('[OBJECT] COCO-SSD unavailable; drink cup assistance disabled', err)
-    }
-  } else {
-    objectDetector = null
-    _log.warn && _log.warn('[OBJECT] COCO-SSD script unavailable; drink cup assistance disabled')
-  }
-
-  await faceMesh.initialize()
-  modelsLoaded = true
+  const result = await modelManager.loadFaceMesh()
+  syncModelState()
+  return result
 }
 
-async function loadPoseModel () {
-  try {
-    console.info('[POSE] Initializing TensorFlow backend for MoveNet pose detection')
-    if (!window.tf) {
-      throw new Error('TensorFlow.js not loaded')
-    }
-    await window.tf.ready()
-    await window.tf.setBackend('webgl')
-    await window.tf.ready()
-    if (!window.poseDetection) {
-      throw new Error('Pose detection library not loaded')
-    }
-    const modelServerUrl = await window.electronAPI.getModelServerUrl()
-    const localModelUrl = `${modelServerUrl}/assets/models/movenet/model.json`
-    console.info('[POSE] Loading MoveNet model from local server:', localModelUrl)
-    poseDetector = await window.poseDetection.createDetector(
-      window.poseDetection.SupportedModels.MoveNet,
-      {
-        modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
-        modelUrl: localModelUrl
-      }
-    )
-    console.info('[POSE] MoveNet pose detector loaded successfully from local server')
-  } catch (err) {
-    poseDetector = null
-    console.error('[POSE] Failed to initialize MoveNet pose detector', err)
-  }
+async function ensureObjectDetectorLoaded () {
+  const result = await modelManager.ensureObjectDetectorLoaded()
+  syncModelState()
+  return result
+}
+
+async function ensurePoseModelLoaded () {
+  const result = await modelManager.ensurePoseModelLoaded()
+  syncModelState()
+  return result
 }
 
 async function listCameras () {
@@ -1182,12 +1190,17 @@ async function startCamera () {
     video.setAttribute('playsinline', '')
     video.setAttribute('autoplay', '')
     await video.play()
+    setDiagnosticStatus('camera', 'ready', '摄像头已启动')
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
     if (currentMode === 'detect') {
       startDetectionLoop()
+      void ensurePoseModelLoaded()
+      if (drinkActionTemplates.length > 0 || drinkTrainingActive) void ensureHolisticModelLoaded()
+      if (savedCupDescriptors.length > 0) void ensureObjectDetectorLoaded()
     }
   } catch (err) {
+    setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
     console.error('Failed to open camera', err)
   }
 }
@@ -1200,6 +1213,7 @@ function stopCamera () {
   }
   video.pause()
   video.srcObject = null
+  setDiagnosticStatus('camera', 'unknown', '摄像头已关闭')
   stopDetectionLoop()
 }
 
@@ -1327,6 +1341,8 @@ function attachEvents () {
 
   if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
   if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', managePrimaryFaceAction)
+  if (registerCupBtn) registerCupBtn.addEventListener('click', registerCupSample)
+  if (registerCupMainBtn) registerCupMainBtn.addEventListener('click', registerCupSample)
   if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
 
@@ -1483,9 +1499,6 @@ async function onFaceResults(results) {
       hasFace = false
     }
   }
-  const registerCupBtn = document.getElementById('registerCupBtn')
-  if (registerCupBtn) registerCupBtn.addEventListener('click', registerCupSample)
-  if (registerCupMainBtn) registerCupMainBtn.addEventListener('click', registerCupSample)
 
   let shouldProcessFaceFrame = hasFace
   let presenceCommittedThisFrame = false
@@ -1657,13 +1670,9 @@ async function onFaceResults(results) {
 }
 
 function startDetectionLoop () {
-  if (!modelsLoaded) {
-    console.warn('models not loaded yet')
-    return
-  }
-  if (!faceMesh) {
-    console.warn('FaceMesh instance is not ready')
-    return
+  if (!modelsLoaded || !faceMesh) {
+    setDiagnosticStatus('faceMesh', 'unavailable', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型不可用')
+    console.warn('FaceMesh unavailable; starting degraded detection loop')
   }
   if (detectionActive) {
     console.info('detection loop already active, skipping start')
@@ -1678,12 +1687,6 @@ function startDetectionLoop () {
 
   const detectionCallback = async () => {
     if (!detectionActive) return
-    console.debug('detection loop tick', {
-      videoReadyState: video.readyState,
-      paused: video.paused,
-      visibility: document.visibilityState,
-      mode: currentMode
-    })
 
     if (document.visibilityState === 'hidden') {
       console.debug('document hidden, continuing background detection')
@@ -1706,17 +1709,32 @@ function startDetectionLoop () {
       }
 
       ctx.clearRect(0, 0, overlay.width, overlay.height)
+      detectionFrameIndex += 1
+      const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride))
+      const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride))
+      const needsHolistic = drinkTrainingActive || drinkActionTemplates.length > 0
+      const needsObjectDetector = true
 
-      try {
-        await faceMesh.send({ image: video })
-      } catch (err) {
-        console.warn('faceMesh.send error', err)
+      if (!poseDetector && !modelManager.state.poseLoadPromise && !poseDetectorUnavailable) void ensurePoseModelLoaded()
+      if (needsHolistic && !holistic && !modelManager.state.holisticLoadPromise && !holisticUnavailable) void ensureHolisticModelLoaded()
+      if (needsObjectDetector && !objectDetector && !modelManager.state.objectLoadPromise && !objectDetectorUnavailable) void ensureObjectDetectorLoaded()
+
+      if (faceMesh) {
+        try {
+          await faceMesh.send({ image: video })
+        } catch (err) {
+          setDiagnosticStatus('faceMesh', 'unavailable', `人脸检测运行失败：${getErrorMessage(err)}`)
+          console.warn('faceMesh.send error', err)
+          currentFaceLandmarks = null
+        }
+      } else {
         currentFaceLandmarks = null
       }
 
       // object detection
       let detections = []
-      if (objectDetector) {
+      const shouldRunObjectDetection = objectDetector && (detectionFrameIndex % objectStride === 0 || currentObjectDetections.length === 0)
+      if (shouldRunObjectDetection) {
         try {
           detections = await objectDetector.detect(video)
           currentObjectDetections = detections
@@ -1725,25 +1743,36 @@ function startDetectionLoop () {
           console.warn('object detection error', err)
           currentObjectDetections = []
         }
+      } else {
+        detections = currentObjectDetections
+        if (objectDetector && toggleOverlay?.checked) renderObjectDetections(detections)
       }
 
       // pose detection (MoveNet)
       let poses = []
-      if (poseDetector) {
+      const shouldRunPoseDetection = poseDetector && (detectionFrameIndex % poseStride === 0 || !lastPoseResults)
+      if (shouldRunPoseDetection) {
         try {
           poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+          lastPoseResults = poses && poses.length > 0 ? poses[0] : null
         } catch (err) {
           console.warn('pose detect error', err)
         }
+      } else if (lastPoseResults) {
+        poses = [lastPoseResults]
       }
 
-      if (holistic) {
+      let holisticResultsForFrame = null
+      if (holistic && needsHolistic) {
         try {
           await holistic.send({ image: video })
+          holisticResultsForFrame = currentHolisticResults
         } catch (err) {
           console.warn('holistic.send error', err)
           currentHolisticResults = null
         }
+      } else if (!needsHolistic) {
+        currentHolisticResults = null
       }
 
       // Drink action detection using FaceMesh + object detection + pose
@@ -1752,7 +1781,7 @@ function startDetectionLoop () {
         if (pose) {
           renderPose(pose)
         }
-        detectDrinking(pose, currentFaceLandmarks, currentObjectDetections, currentHolisticResults)
+        detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
         if (pose) {
           const poseSittingResult = detectSittingByPose(pose)
           console.debug('[DETECT] Pose sitting result:', poseSittingResult)
@@ -1778,6 +1807,10 @@ function stopDetectionLoop () {
     clearTimeout(detectionTimerId)
     detectionTimerId = null
   }
+  detectionFrameIndex = 0
+  lastPoseResults = null
+  currentObjectDetections = []
+  currentHolisticResults = null
   console.info('detection loop stopped')
 }
 
@@ -2045,13 +2078,12 @@ function getDescriptorForDetection(detection) {
   try {
     if (!detection || !detection.bbox) return null
     const { x, y, width, height } = getBoxFromDetection(detection)
-    const c = document.createElement('canvas')
-    c.width = Math.max(8, Math.floor(width))
-    c.height = Math.max(8, Math.floor(height))
-    const cx = c.getContext('2d')
+    descriptorCanvas.width = Math.max(8, Math.floor(width))
+    descriptorCanvas.height = Math.max(8, Math.floor(height))
+    const cx = descriptorCtx
     // draw current video frame into canvas crop
-    cx.drawImage(video, x, y, width, height, 0, 0, c.width, c.height)
-    const imgData = cx.getImageData(0, 0, c.width, c.height)
+    cx.drawImage(video, x, y, width, height, 0, 0, descriptorCanvas.width, descriptorCanvas.height)
+    const imgData = cx.getImageData(0, 0, descriptorCanvas.width, descriptorCanvas.height)
     return computeColorHistogramFromImageData(imgData, 8)
   } catch (err) {
     _log.warn && _log.warn('Failed to compute descriptor for detection', err)
@@ -2076,10 +2108,8 @@ function getCupStatusText() {
 
 function updateCupStatusUI() {
   const text = getCupStatusText()
-  const el = document.getElementById('cupStatus')
-  if (el) el.textContent = text
-  const elMain = document.getElementById('cupStatusMain')
-  if (elMain) elMain.textContent = text
+  if (cupStatusEl) cupStatusEl.textContent = text
+  if (cupStatusMainEl) cupStatusMainEl.textContent = text
 }
 
 function getBestCupMatchDistance(descriptor) {
@@ -2124,6 +2154,13 @@ async function saveCupDescriptors() {
 
 async function registerCupSample() {
   try {
+    showStatusMessage('正在加载杯具识别模型...')
+    const detector = await ensureObjectDetectorLoaded()
+    if (!detector) {
+      showStatusMessage('杯具识别模型不可用：请确认本地模型文件已下载完整', 'error')
+      setTimeout(hideStatusMessage, 3000)
+      return
+    }
     const sampleCount = settings.drinkSampleCount || DEFAULTS.drinkSampleCount
     const newSamples = []
     const clearExisting = savedCupDescriptors.length > 0
@@ -2319,10 +2356,9 @@ function sampleMotionBox(box, previousSample) {
     if (!box || box.width < 8 || box.height < 8 || !video || video.readyState < 2) return null
     const sampleWidth = 24
     const sampleHeight = 24
-    const c = document.createElement('canvas')
-    c.width = sampleWidth
-    c.height = sampleHeight
-    const cx = c.getContext('2d', { willReadFrequently: true })
+    motionSampleCanvas.width = sampleWidth
+    motionSampleCanvas.height = sampleHeight
+    const cx = motionSampleCtx
     cx.drawImage(video, box.x, box.y, box.width, box.height, 0, 0, sampleWidth, sampleHeight)
     const data = cx.getImageData(0, 0, sampleWidth, sampleHeight).data
     let changed = 0
@@ -2349,32 +2385,11 @@ function sampleMotionBox(box, previousSample) {
   }
 }
 
-async function loadHolisticModel() {
-  if (!window.Holistic) {
-    _log.warn && _log.warn('[HOLISTIC] MediaPipe Holistic is not available; personalized drink detection disabled')
-    return
-  }
-  try {
-    holistic = new window.Holistic({
-      locateFile: (file) => new URL(`../node_modules/@mediapipe/holistic/${file}`, window.location.href).toString()
-    })
-    holistic.setOptions({
-      modelComplexity: 1,
-      smoothLandmarks: true,
-      refineFaceLandmarks: true,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5
-    })
-    holistic.onResults((results) => {
-      currentHolisticResults = results
-    })
-    await holistic.initialize()
-    _log.info && _log.info('[HOLISTIC] MediaPipe Holistic initialized')
-  } catch (err) {
-    holistic = null
-    currentHolisticResults = null
-    _log.warn && _log.warn('[HOLISTIC] Failed to initialize MediaPipe Holistic', err)
-  }
+async function ensureHolisticModelLoaded () {
+  const result = await modelManager.ensureHolisticModelLoaded()
+  syncModelState()
+  if (!result) currentHolisticResults = null
+  return result
 }
 
 function sampleBoxAppearance(box) {
@@ -2382,10 +2397,9 @@ function sampleBoxAppearance(box) {
     if (!box || box.width < 8 || box.height < 8 || !video || video.readyState < 2) return null
     const sampleWidth = 24
     const sampleHeight = 24
-    const c = document.createElement('canvas')
-    c.width = sampleWidth
-    c.height = sampleHeight
-    const cx = c.getContext('2d', { willReadFrequently: true })
+    appearanceSampleCanvas.width = sampleWidth
+    appearanceSampleCanvas.height = sampleHeight
+    const cx = appearanceSampleCtx
     cx.drawImage(video, box.x, box.y, box.width, box.height, 0, 0, sampleWidth, sampleHeight)
     const data = cx.getImageData(0, 0, sampleWidth, sampleHeight).data
     let nonSkin = 0
@@ -2560,7 +2574,7 @@ function getDrinkTemplateSuccessAdvice(templateCount, coverage) {
 
 function getDrinkNegativeTemplateSuccessAdvice(negativeCount) {
   if (negativeCount < 2) {
-    return '建议再录入 1 次不同手势的如托腮、摸嘴等防误判样本。'
+    return '建议再录入 1 次不同手势的如托腮、摸嘴、挠颈等防误判样本。'
   }
   return ''
 }
@@ -2720,7 +2734,7 @@ function startDrinkActionRecording() {
   drinkTemplateDetector.resetRuntime()
   setDrinkTrainingButton('完成录制')
   if (isNegativeTemplate) {
-    showStatusMessage('开始录制防误判样本：请把手靠近脸、托腮或摸嘴，但不要拿杯子、不要喝水；完成后可点击“完成录制”', 'negative')
+    showStatusMessage('开始录制防误判样本：请把手靠近脸、托腮或摸嘴、挠颈，但不要拿杯子、不要喝水；完成后可点击“完成录制”', 'negative')
   } else {
     showStatusMessage('开始录制喝水动作，请正常喝一口水；完成后可点击“完成录制”', 'positive')
   }
@@ -2747,9 +2761,11 @@ async function trainDrinkActionTemplate() {
     return
   }
   if (drinkTrainingTimers.length > 0) return
-  if (!holistic) {
-    showStatusMessage('喝水学习需要 Holistic 模型加载成功')
-    setTimeout(hideStatusMessage, 2000)
+  showStatusMessage('正在加载喝水动作学习模型...')
+  const holisticModel = await ensureHolisticModelLoaded()
+  if (!holisticModel) {
+    showStatusMessage('喝水动作学习模型不可用：请确认本地 Holistic 模型文件已下载完整', 'error')
+    setTimeout(hideStatusMessage, 3000)
     return
   }
   if (!detectionActive || video.readyState < 2) {
@@ -2791,7 +2807,7 @@ async function trainDrinkActionTemplate() {
     const delay = (Math.ceil(prepareMs / 1000) - remaining) * 1000
     drinkTrainingTimers.push(setTimeout(() => {
       if (drinkPendingTemplateKind === 'negative') {
-        showStatusMessage(`准备录制防误判样本，${remaining} 秒后开始；请做手靠脸/托腮/摸嘴动作，但不要拿杯子喝水`, 'negative')
+        showStatusMessage(`准备录制防误判样本，${remaining} 秒后开始；请做手靠脸/托腮/摸嘴/挠颈等动作，但不要拿杯子喝水`, 'negative')
       } else {
         showStatusMessage(`准备喝水动作，${remaining} 秒后开始录制`, 'positive')
       }
@@ -3303,8 +3319,9 @@ async function setup () {
   await initI18n('zh-CN')
   await loadPackageInfo()
   await loadModels()
-  await loadPoseModel()
-  await loadHolisticModel()
+  await ensureObjectDetectorLoaded()
+  await ensurePoseModelLoaded()
+  await ensureHolisticModelLoaded()
   // attempt to initialize face-api (models served from local model server)
   try {
     if (window.faceapi && window.electronAPI?.getModelServerUrl) {

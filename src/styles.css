@@ -441,6 +441,19 @@ button.secondary:hover {
   font-size: 1.15rem;
   color: #1f2937;
 }
+.card .card-diagnostic {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #64748b;
+  white-space: pre-wrap;
+}
+.card .card-diagnostic.warning {
+  color: #b45309;
+}
+.card .card-diagnostic.error {
+  color: #dc2626;
+}
 .video-pane {
   position: relative;
   width: 100%;
