@@ -1,6 +1,7 @@
 const blinkTimeEl = document.getElementById('blinkTime')
 const sitTimeEl = document.getElementById('sitTime')
 const workTimeEl = document.getElementById('workTime')
+const drinkTimeEl = document.getElementById('drinkTime')
 const overtimeEl = document.getElementById('overtime')
 const floatModeEl = document.getElementById('floatMode')
 const floatCard = document.getElementById('floatCard')
@@ -55,11 +56,12 @@ floatCard.addEventListener('dblclick', async (event) => {
   await window.electronAPI.showMainWindow()
 })
 
-window.electronAPI.onFloatingData(({ blinkSeconds, sittingMinutes, workTime, overtime, mode }) => {
-  //console.log('Received floating data:', { blinkSeconds, sittingMinutes, workTime, overtime, mode })
+window.electronAPI.onFloatingData(({ blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode }) => {
+  //console.log('Received floating data:', { blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode })
   blinkTimeEl.textContent = formatDuration(blinkSeconds, 's')
   sitTimeEl.textContent = formatDuration(sittingMinutes, 'm')
   workTimeEl.textContent = formatDuration(workTime, 'm')
+  drinkTimeEl.textContent = formatDuration(drinkMinutes, 'm')
   overtimeEl.textContent = formatDuration(overtime, 'm')
   floatModeEl.textContent = `模式：${mode === 'dnd' ? '勿扰' : '检测'}`
 })

@@ -254,9 +254,11 @@ function sendFloatingData() {
   if (!window.electronAPI?.updateFloatingData) return
   const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
   const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
+  const drinkMinutes = currentMode === 'detect' ? (Date.now() - lastDrinkTime) / 60000 : 0
   const payload = {
     blinkSeconds,
     sittingMinutes,
+    drinkMinutes,
     workTime: dailyWorkTime,
     overtime: dailyOvertime,
     mode: currentMode
@@ -973,11 +975,11 @@ function populateSettingsForm () {
 
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '未注册主用户'
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '未预设当前用户'
     primaryLockEnabled = false
   } else {
     const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `主用户已注册 ${at}`
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `已预设当前用户 ${at}`
     primaryLockEnabled = true
   }
 }
@@ -1267,11 +1269,11 @@ function attachEvents () {
 
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({
-      title: '注册主用户',
-      message: '请坐正对摄像头并点击“拍照注册”。后续所有检测将以该照片为基准，仅在本机本地存储。继续？',
+      title: '预设使用用户',
+      message: '请坐正对摄像头并点击“拍照注册”。后续所有检测将以该照片为基准（数据仅在本地存储）。继续？',
       buttons: [
         { label: '取消', class: 'secondary' },
-        { label: '拍照注册', class: 'primary' }
+        { label: '拍照', class: 'primary' }
       ],
       showCheckbox: false
     }).then(r => r.response === 1)
@@ -1302,12 +1304,12 @@ function attachEvents () {
 
   async function managePrimaryFaceAction() {
     const result = await showModalDialog({
-      title: '管理主用户',
-      message: '请选择对使用用户的操作：',
+      title: '管理当前使用用户',
+      message: '请选择操作：',
       buttons: [
         { label: '取消', class: 'secondary' },
-        { label: '注册使用用户（拍照）', class: 'primary' },
-        { label: '重置使用用户', class: 'danger' }
+        { label: '拍摄', class: 'primary' },
+        { label: '重置', class: 'danger' }
       ],
       showCheckbox: false
     })
@@ -1319,7 +1321,7 @@ function attachEvents () {
     }
 
     if (result.response === 2) {
-      const confirmed = await openConfirmDialog('确定要重置已注册的使用用户吗？此操作将删除本地存储的人脸描述符。')
+      const confirmed = await openConfirmDialog('确定要重置当前的使用用户吗？此操作将删除本地存储的人脸描述数据')
       if (!confirmed) return
       try {
         const ok = await faceLock.clearPrimaryFace()

@@ -140,7 +140,7 @@ let appIsQuiting = false
 let currentRendererMode = 'detect'
 
 const FLOAT_WIDTH = 300
-const FLOAT_HEIGHT = 120
+const FLOAT_HEIGHT = 140
 
 function pointInBounds(point, bounds) {
   return point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height
