@@ -143,20 +143,30 @@ export function matchDrinkTemplates(windowVectors, templates, { minFrames = 8, t
   return { matched: best.score <= threshold, score: best.score, template: best.template }
 }
 
+function isNegativeMatch(positiveMatch, negativeMatch) {
+  if (!negativeMatch?.matched) return false
+  if (!positiveMatch?.matched) return true
+  return negativeMatch.score <= positiveMatch.score
+}
+
 export class PersonalizedDrinkTemplateDetector {
   constructor({
     templates = [],
+    negativeTemplates = [],
     windowFrames = 30,
     minFrames = 8,
     threshold = 0.36,
+    negativeThreshold = threshold,
     confirmFrames = 2,
     confirmWindowSize = 4,
     cooldownMs = 20 * 1000
   } = {}) {
     this.templates = templates
+    this.negativeTemplates = negativeTemplates
     this.windowFrames = windowFrames
     this.minFrames = minFrames
     this.threshold = threshold
+    this.negativeThreshold = negativeThreshold
     this.window = []
     this.lastFeature = null
     this.lastMatch = null
@@ -167,14 +177,16 @@ export class PersonalizedDrinkTemplateDetector {
     })
   }
 
-  configure({ windowFrames, minFrames, threshold } = {}) {
+  configure({ windowFrames, minFrames, threshold, negativeThreshold } = {}) {
     if (windowFrames) this.windowFrames = windowFrames
     if (minFrames) this.minFrames = minFrames
     if (threshold) this.threshold = threshold
+    if (negativeThreshold) this.negativeThreshold = negativeThreshold
   }
 
-  setTemplates(templates = []) {
+  setTemplates(templates = [], negativeTemplates = []) {
     this.templates = templates
+    this.negativeTemplates = negativeTemplates
   }
 
   resetRuntime() {
@@ -205,15 +217,33 @@ export class PersonalizedDrinkTemplateDetector {
     }
     this.window.push(feature.vector)
     if (this.window.length > this.windowFrames) this.window.shift()
-    const match = matchDrinkTemplates(this.window, this.templates, {
+    const positiveMatch = matchDrinkTemplates(this.window, this.templates, {
       minFrames: this.minFrames,
       threshold: this.threshold
     })
-    this.lastMatch = match.score < Infinity
-      ? { matched: match.matched, score: match.score, threshold: this.threshold, template: match.template, at: Date.now() }
+    const negativeMatch = matchDrinkTemplates(this.window, this.negativeTemplates, {
+      minFrames: this.minFrames,
+      threshold: this.negativeThreshold
+    })
+    const blockedByNegative = isNegativeMatch(positiveMatch, negativeMatch)
+    const matched = positiveMatch.matched && !blockedByNegative
+    this.lastMatch = positiveMatch.score < Infinity
+      ? {
+          matched,
+          positiveMatched: positiveMatch.matched,
+          negativeMatched: negativeMatch.matched,
+          blockedByNegative,
+          score: positiveMatch.score,
+          negativeScore: negativeMatch.score,
+          threshold: this.threshold,
+          negativeThreshold: this.negativeThreshold,
+          template: positiveMatch.template,
+          negativeTemplate: negativeMatch.template,
+          at: Date.now()
+        }
       : null
     return {
-      confirmed: this.confirmDetector.update(match.matched),
+      confirmed: this.confirmDetector.update(matched),
       feature,
       match: this.lastMatch
     }

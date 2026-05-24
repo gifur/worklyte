@@ -63,4 +63,25 @@ describe('drink template detector', () => {
     expect(detector.update(makeHolisticResults()).confirmed).toBe(false)
     expect(detector.update(makeHolisticResults()).confirmed).toBe(true)
   })
+
+  it('suppresses positive matches when a negative hand-near-face template is closer', () => {
+    const positive = extractHolisticDrinkFeature(makeHolisticResults(0.1, 0.1))
+    const negative = extractHolisticDrinkFeature(makeHolisticResults(0.02, 0.02))
+    const detector = new PersonalizedDrinkTemplateDetector({
+      templates: [{ id: 1, sequence: [positive.vector] }],
+      negativeTemplates: [{ id: 2, sequence: [negative.vector] }],
+      minFrames: 1,
+      threshold: 1,
+      negativeThreshold: 0.001,
+      confirmFrames: 1,
+      confirmWindowSize: 1,
+      cooldownMs: 1000
+    })
+
+    const result = detector.update(makeHolisticResults(0.02, 0.02))
+
+    expect(result.confirmed).toBe(false)
+    expect(result.match.blockedByNegative).toBe(true)
+    expect(result.match.negativeMatched).toBe(true)
+  })
 })

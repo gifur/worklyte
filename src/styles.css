@@ -15,6 +15,18 @@
 .status-message[aria-hidden="false"] {
   display: block;
 }
+.status-message.positive {
+  background: #2563eb;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.3);
+}
+.status-message.negative {
+  background: #b45309;
+  box-shadow: 0 10px 30px rgba(180, 83, 9, 0.3);
+}
+.status-message.error {
+  background: #dc2626;
+  box-shadow: 0 10px 30px rgba(220, 38, 38, 0.3);
+}
 .container {
   max-width: 1320px;
   margin: 0 auto;

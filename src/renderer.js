@@ -6,7 +6,7 @@ import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
 import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
-import { PersonalizedDrinkTemplateDetector, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
+import { PersonalizedDrinkTemplateDetector, dtwDistance, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
@@ -91,13 +91,16 @@ function updateAutoStartStatus() {
   }
 }
 
-function showStatusMessage(message) {
+function showStatusMessage(message, type = 'positive') {
   statusMessage.textContent = message
+  statusMessage.classList.remove('positive', 'negative', 'error')
+  statusMessage.classList.add(type)
   statusMessage.setAttribute('aria-hidden', 'false')
 }
 
 function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
+  statusMessage.classList.remove('positive', 'negative', 'error')
 }
 
 function waitForSampleCapture(message, seconds = 3) {
@@ -427,6 +430,7 @@ const DEFAULTS = {
   drinkTemplateWindowFrames: 30,
   drinkTemplateMinFrames: 8,
   drinkTemplateThreshold: 0.36,
+  drinkTemplateSimilarityThreshold: 0.18,
   drinkTrainingPrepareMs: 3000,
   drinkTrainingDurationMs: 10000,
   drinkSampleCount: 3,
@@ -1407,6 +1411,7 @@ let drinkTrainingSamples = []
 let drinkTrainingTimers = []
 let lastDrinkTemplateMatch = null
 let drinkPendingTemplateMode = 'append'
+let drinkPendingTemplateKind = 'positive'
 let drinkTemplateDetector = new PersonalizedDrinkTemplateDetector({ confirmFrames: 2, confirmWindowSize: 4, cooldownMs: 20 * 1000 })
 let focusStateDetector = null
 let primaryFace = null
@@ -2485,7 +2490,9 @@ function updateDrinkGestureState({ cupEvidence, candidateApproaching, candidateA
 }
 
 function updateDrinkTemplateStatusUI() {
-  const count = drinkActionTemplates.length
+  const positiveCount = drinkActionTemplates.filter(item => item.kind !== 'negative').length
+  const negativeCount = drinkActionTemplates.filter(item => item.kind === 'negative').length
+  const count = positiveCount + negativeCount
   const latest = count > 0
     ? drinkActionTemplates.reduce((best, item) => {
         const time = Date.parse(item.createdAt || 0)
@@ -2493,7 +2500,9 @@ function updateDrinkTemplateStatusUI() {
       }, 0)
     : 0
   const latestText = latest ? `，最近 ${new Date(latest).toLocaleString()}` : ''
-  const text = count > 0 ? `已学习喝水动作模板：${count} 个${latestText}` : '未学习喝水动作模板'
+  const text = count > 0
+    ? `已学习喝水模板：正样本 ${positiveCount} 个，防误判样本 ${negativeCount} 个${latestText}`
+    : '未学习喝水动作模板'
   if (drinkTemplateStatusEl) drinkTemplateStatusEl.textContent = text
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = count === 0 || drinkTrainingActive
 }
@@ -2503,10 +2512,56 @@ function normalizeDrinkActionTemplate(template, index = 0) {
   return {
     id: template.id || Date.now() + index,
     label: template.label || `模板 ${index + 1}`,
+    kind: template.kind === 'negative' ? 'negative' : 'positive',
     createdAt: template.createdAt || new Date().toISOString(),
     frameCount: template.frameCount || template.sequence.length,
     sequence: template.sequence
   }
+}
+
+function getDrinkTrainingFailureAdvice(frameCount, minFrames, kind = 'positive') {
+  const isNegativeTemplate = kind === 'negative'
+  if (frameCount === 0) {
+    return isNegativeTemplate
+      ? '未采集到有效关键点。请确认手和嘴都在画面内，并在开始录制后再做手靠脸动作。'
+      : '未采集到有效关键点。请确认手和嘴都在画面内，杯子不要完全挡住手部，并在开始录制后再举杯。'
+  }
+  return isNegativeTemplate
+    ? `只采集到 ${frameCount}/${minFrames} 帧。请放慢动作，录制时保持手和嘴部可见，必要时稍微后退一点。`
+    : `只采集到 ${frameCount}/${minFrames} 帧。请放慢动作，录制时保持手、杯子和嘴部可见，必要时稍微后退一点。`
+}
+
+function evaluateNewDrinkTemplateCoverage(sequence, previousTemplates) {
+  if (!previousTemplates.length) {
+    return { tooSimilar: false, bestScore: Infinity }
+  }
+  let bestScore = Infinity
+  previousTemplates.forEach(template => {
+    if (!template?.sequence?.length) return
+    bestScore = Math.min(bestScore, dtwDistance(sequence, template.sequence))
+  })
+  const threshold = settings.drinkTemplateSimilarityThreshold || DEFAULTS.drinkTemplateSimilarityThreshold
+  return {
+    tooSimilar: bestScore <= threshold,
+    bestScore
+  }
+}
+
+function getDrinkTemplateSuccessAdvice(templateCount, coverage) {
+  if (templateCount < 3) {
+    return `建议再学习 ${3 - templateCount} 次不同角度、速度的喝水样本。`
+  }
+  if (coverage.tooSimilar) {
+    return '这次样本和已有模板很相似；建议再学习 1 次不同角度或不同速度的喝水样本。'
+  }
+  return ''
+}
+
+function getDrinkNegativeTemplateSuccessAdvice(negativeCount) {
+  if (negativeCount < 2) {
+    return '建议再录入 1 次不同手势的如托腮、摸嘴等防误判样本。'
+  }
+  return ''
 }
 
 async function loadDrinkActionTemplates() {
@@ -2536,6 +2591,7 @@ async function clearDrinkActionTemplates() {
   drinkActionTemplates = []
   lastDrinkTemplateMatch = null
   drinkPendingTemplateMode = 'append'
+  drinkPendingTemplateKind = 'positive'
   drinkTemplateDetector.resetRuntime()
   await saveDrinkActionTemplates()
   showStatusMessage('已清空喝水动作模板')
@@ -2562,40 +2618,71 @@ async function finishDrinkActionTraining(reason = 'manual') {
   }
   drinkTrainingActive = false
   setDrinkTrainingButton('学习喝水动作')
+  const minFrames = settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames
   const sequence = trimDrinkFeatureSequence(drinkTrainingSamples, settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames)
-  if (sequence.length < (settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames)) {
-    showStatusMessage(`学习失败：关键点帧不足 (${sequence.length}/${settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames})，请让手和嘴都出现在画面中`)
+  const isNegativeTemplate = drinkPendingTemplateKind === 'negative'
+  if (sequence.length < minFrames) {
+    showStatusMessage(`学习失败：${getDrinkTrainingFailureAdvice(sequence.length, minFrames, drinkPendingTemplateKind)}`, 'error')
     setTimeout(hideStatusMessage, 3000)
     _log.warn && _log.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
     drinkTrainingSamples = []
     return
   }
+  const previousTemplates = drinkPendingTemplateMode === 'replace' ? [] : drinkActionTemplates.slice()
+  const previousPositiveTemplates = previousTemplates.filter(item => item.kind !== 'negative')
+  const coverage = evaluateNewDrinkTemplateCoverage(sequence, previousPositiveTemplates)
   if (drinkPendingTemplateMode === 'replace') {
     drinkActionTemplates = []
   }
-  const nextIndex = drinkActionTemplates.length + 1
+  const sameKindCount = drinkActionTemplates.filter(item => (item.kind === 'negative') === isNegativeTemplate).length
+  const nextIndex = sameKindCount + 1
   drinkActionTemplates.push({
     id: Date.now(),
-    label: `模板 ${nextIndex}`,
+    label: isNegativeTemplate ? `防误判样本 ${nextIndex}` : `模板 ${nextIndex}`,
+    kind: isNegativeTemplate ? 'negative' : 'positive',
     createdAt: new Date().toISOString(),
     frameCount: sequence.length,
     sequence
   })
   drinkPendingTemplateMode = 'append'
-  drinkActionTemplates = drinkActionTemplates.slice(-5)
+  drinkPendingTemplateKind = 'positive'
+  const positiveTemplates = drinkActionTemplates.filter(item => item.kind !== 'negative').slice(-5)
+  const negativeTemplates = drinkActionTemplates.filter(item => item.kind === 'negative').slice(-2)
+  drinkActionTemplates = [...positiveTemplates, ...negativeTemplates]
   await saveDrinkActionTemplates()
-  showStatusMessage(`喝水动作学习完成：${sequence.length} 帧，当前 ${drinkActionTemplates.length} 个模板`)
-  setTimeout(hideStatusMessage, 2500)
-  _log.info && _log.info('[DRINK-ML] Saved drink action template', { frames: sequence.length, count: drinkActionTemplates.length, reason })
+  const positiveCount = drinkActionTemplates.filter(item => item.kind !== 'negative').length
+  const negativeCount = drinkActionTemplates.filter(item => item.kind === 'negative').length
+  const successAdvice = isNegativeTemplate
+    ? getDrinkNegativeTemplateSuccessAdvice(negativeCount)
+    : getDrinkTemplateSuccessAdvice(positiveCount, coverage)
+  const successText = isNegativeTemplate
+    ? `防误判样本录入完成：${sequence.length} 帧，当前 ${negativeCount} 个防误判样本。${successAdvice}`
+    : `喝水动作学习完成：${sequence.length} 帧，当前 ${positiveCount} 个喝水模板。${successAdvice}`
+  showStatusMessage(successText, isNegativeTemplate ? 'negative' : 'positive')
+  setTimeout(hideStatusMessage, successAdvice ? 5000 : 2500)
+  _log.info && _log.info('[DRINK-ML] Saved drink action template', {
+    frames: sequence.length,
+    positiveCount,
+    negativeCount,
+    kind: isNegativeTemplate ? 'negative' : 'positive',
+    reason,
+    bestTemplateDistance: coverage.bestScore,
+    tooSimilar: coverage.tooSimilar
+  })
   drinkTrainingSamples = []
 }
 
 function startDrinkActionRecording() {
+  const isNegativeTemplate = drinkPendingTemplateKind === 'negative'
   drinkTrainingActive = true
   drinkTrainingSamples = []
   drinkTemplateDetector.resetRuntime()
   setDrinkTrainingButton('完成录制')
-  showStatusMessage('开始录制喝水动作，请正常喝一口水；完成后可点击“完成录制”')
+  if (isNegativeTemplate) {
+    showStatusMessage('开始录制防误判样本：请把手靠近脸、托腮或摸嘴，但不要拿杯子、不要喝水；完成后可点击“完成录制”', 'negative')
+  } else {
+    showStatusMessage('开始录制喝水动作，请正常喝一口水；完成后可点击“完成录制”', 'positive')
+  }
 
   const durationMs = settings.drinkTrainingDurationMs || DEFAULTS.drinkTrainingDurationMs
   const startedAt = Date.now()
@@ -2603,7 +2690,11 @@ function startDrinkActionRecording() {
     drinkTrainingTimers.push(setTimeout(() => {
       if (!drinkTrainingActive) return
       const remaining = Math.max(0, Math.ceil((durationMs - (Date.now() - startedAt)) / 1000))
-      showStatusMessage(`正在录制喝水动作，还剩约 ${remaining} 秒；可点击“完成录制”提前结束`)
+      if (isNegativeTemplate) {
+        showStatusMessage(`正在录制防误判样本，还剩约 ${remaining} 秒；保持手靠脸但不要喝水，可点击“完成录制”提前结束`, 'negative')
+      } else {
+        showStatusMessage(`正在录制喝水动作，还剩约 ${remaining} 秒；可点击“完成录制”提前结束`, 'positive')
+      }
     }, elapsed))
   }
   drinkTrainingTimers.push(setTimeout(() => finishDrinkActionTraining('timeout'), durationMs))
@@ -2626,21 +2717,29 @@ async function trainDrinkActionTemplate() {
     return
   }
 
-  if (drinkActionTemplates.length > 0) {
-    const result = await showModalDialog({
-      title: '管理喝水动作模板',
-      message: `当前已有 ${drinkActionTemplates.length} 个喝水动作模板。可以追加一个新模板，也可以覆盖旧模板重新学习。`,
-      buttons: [
-        { label: '取消', class: 'secondary' },
-        { label: '追加学习', class: 'primary' },
-        { label: '覆盖重学', class: 'danger' }
-      ],
-      showCheckbox: false
-    })
-    if (result.response === 0) return
-    drinkPendingTemplateMode = result.response === 2 ? 'replace' : 'append'
+  const positiveCount = drinkActionTemplates.filter(item => item.kind !== 'negative').length
+  const negativeCount = drinkActionTemplates.filter(item => item.kind === 'negative').length
+  const result = await showModalDialog({
+    title: '管理喝水动作模板',
+    message: `当前已有 ${positiveCount} 个喝水样本、${negativeCount} 个防误判样本。可以录入喝水样本，也可以录入托腮、摸嘴等防误判样本；覆盖重学会清空现有样本。`,
+    buttons: [
+      { label: '取消', class: 'secondary' },
+      { label: positiveCount > 0 ? '追加喝水样本' : '录入喝水样本', class: 'primary' },
+      { label: negativeCount > 0 ? '追加防误判样本' : '录入防误判样本', class: 'secondary' },
+      { label: '覆盖重学', class: 'danger' }
+    ],
+    showCheckbox: false
+  })
+  if (result.response === 0) return
+  if (result.response === 2) {
+    drinkPendingTemplateMode = 'append'
+    drinkPendingTemplateKind = 'negative'
+  } else if (result.response === 3) {
+    drinkPendingTemplateMode = 'replace'
+    drinkPendingTemplateKind = 'positive'
   } else {
     drinkPendingTemplateMode = 'append'
+    drinkPendingTemplateKind = 'positive'
   }
 
   const prepareMs = settings.drinkTrainingPrepareMs || DEFAULTS.drinkTrainingPrepareMs
@@ -2651,7 +2750,11 @@ async function trainDrinkActionTemplate() {
   for (let remaining = Math.ceil(prepareMs / 1000); remaining > 0; remaining--) {
     const delay = (Math.ceil(prepareMs / 1000) - remaining) * 1000
     drinkTrainingTimers.push(setTimeout(() => {
-      showStatusMessage(`准备喝水动作，${remaining} 秒后开始录制`)
+      if (drinkPendingTemplateKind === 'negative') {
+        showStatusMessage(`准备录制防误判样本，${remaining} 秒后开始；请做手靠脸/托腮/摸嘴动作，但不要拿杯子喝水`, 'negative')
+      } else {
+        showStatusMessage(`准备喝水动作，${remaining} 秒后开始录制`, 'positive')
+      }
     }, delay))
   }
   drinkTrainingTimers.push(setTimeout(() => {
@@ -2663,9 +2766,13 @@ function configureDrinkTemplateDetector() {
   drinkTemplateDetector.configure({
     windowFrames: settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames,
     minFrames: settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames,
-    threshold: settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold
+    threshold: settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold,
+    negativeThreshold: settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold
   })
-  drinkTemplateDetector.setTemplates(drinkActionTemplates)
+  drinkTemplateDetector.setTemplates(
+    drinkActionTemplates.filter(item => item.kind !== 'negative'),
+    drinkActionTemplates.filter(item => item.kind === 'negative')
+  )
 }
 
 function detectPersonalizedDrinking(holisticResults) {
@@ -2681,7 +2788,9 @@ function detectPersonalizedDrinking(holisticResults) {
   if (result.match) {
     _log.debug && _log.debug('[DRINK-ML] Template match', {
       matched: result.match.matched,
+      blockedByNegative: result.match.blockedByNegative,
       score: result.match.score,
+      negativeScore: result.match.negativeScore,
       threshold: result.match.threshold,
       windowFrames: drinkTemplateDetector.window.length,
       templateFrames: result.match.template?.sequence?.length
@@ -2690,7 +2799,7 @@ function detectPersonalizedDrinking(holisticResults) {
   return result.confirmed
 }
 function detectDrinking (pose, faceLandmarks, detections, holisticResults = null) {
-  if (holisticResults && drinkActionTemplates.length > 0) {
+  if (holisticResults && drinkActionTemplates.some(item => item.kind !== 'negative')) {
     const personalizedConfirmed = detectPersonalizedDrinking(holisticResults)
     if (personalizedConfirmed) {
       if (isPresent) {
@@ -3096,8 +3205,13 @@ function updateDrinkStatus() {
   }
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  const templateInfo = drinkActionTemplates.length > 0
-    ? `\n模板：${drinkActionTemplates.length} 个${lastDrinkTemplateMatch ? `，匹配 ${lastDrinkTemplateMatch.score.toFixed(2)}/${lastDrinkTemplateMatch.threshold}` : ''}`
+  const positiveCount = drinkActionTemplates.filter(item => item.kind !== 'negative').length
+  const negativeCount = drinkActionTemplates.filter(item => item.kind === 'negative').length
+  const matchInfo = lastDrinkTemplateMatch
+    ? `，正 ${lastDrinkTemplateMatch.score.toFixed(2)}/${lastDrinkTemplateMatch.threshold}${Number.isFinite(lastDrinkTemplateMatch.negativeScore) ? `，防误判 ${lastDrinkTemplateMatch.negativeScore.toFixed(2)}/${lastDrinkTemplateMatch.negativeThreshold}` : ''}${lastDrinkTemplateMatch.blockedByNegative ? '，已抑制' : ''}`
+    : ''
+  const templateInfo = positiveCount + negativeCount > 0
+    ? `\n模板：正 ${positiveCount} 个，防误判 ${negativeCount} 个${matchInfo}`
     : '\n模板：未学习'
   if (false && sinceDrinkMin < 1) {
     statusDrink.textContent = `刚刚喝过水${templateInfo}`
