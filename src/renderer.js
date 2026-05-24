@@ -4,6 +4,7 @@ import DrinkDetector from './lib/drink-detector.js'
 import { evaluateSittingFromPose } from './lib/sitting-detector.js'
 import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
+import { createPresenceStabilizer } from './lib/presence-stabilizer.js'
 import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
 import { PersonalizedDrinkTemplateDetector, dtwDistance, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
@@ -1446,10 +1447,7 @@ let absenceDuration = 0
 let lastPresenceTime = null
 let lastAbsenceTime = null
 
-// Presence state stabilization
-let presenceStateStable = false
-let presenceStateStartTime = Date.now()
-let pendingPresenceState = null
+const presenceStabilizer = createPresenceStabilizer()
 
 // Work time tracking
 let dailyWorkTime = 0 // in minutes
@@ -1489,54 +1487,40 @@ async function onFaceResults(results) {
   if (registerCupBtn) registerCupBtn.addEventListener('click', registerCupSample)
   if (registerCupMainBtn) registerCupMainBtn.addEventListener('click', registerCupSample)
 
-  // Presence state stabilization
+  let shouldProcessFaceFrame = hasFace
+  let presenceCommittedThisFrame = false
   if (settings.presenceStateStabilization) {
-    if (hasFace !== pendingPresenceState) {
-      pendingPresenceState = hasFace
-      presenceStateStartTime = now
-      presenceStateStable = false
-      console.log(`[PRESENCE] State change pending: ${hasFace ? '有人' : '无人'}, starting stabilization timer`)
+    const stabilized = presenceStabilizer.update(hasFace, isPresent, now)
+    if (stabilized.committed) {
+      console.log(`[PRESENCE] Committing stabilized state change to: ${stabilized.nextPresence ? '有人' : '无人'}`)
+      updatePresence(stabilized.nextPresence)
+      if (!stabilized.nextPresence && now - lastFaceSeenTime > 1000) {
+        setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
+      }
+      presenceCommittedThisFrame = true
     }
-
-    const stabilizationTime = hasFace ? 3000 : 5000 // 3秒有人确认，5秒无人确认
-    if (!presenceStateStable && now - presenceStateStartTime >= stabilizationTime) {
-      presenceStateStable = true
-      console.log(`[PRESENCE] State stabilized: ${pendingPresenceState ? '有人' : '无人'}`)
-    }
-    if (presenceStateStable && pendingPresenceState !== isPresent) {
-      // Commit stabilized state change via centralized handler
-      console.log(`[PRESENCE] Committing stabilized state change to: ${pendingPresenceState ? '有人' : '无人'}`)
-      updatePresence(pendingPresenceState)
-    }
-    
-    // NOTE: do NOT reset timers while the state is still in stabilization period. Only act once
-    // the state becomes stable to avoid rapid flapping that would reset user timers.
-    // if(presenceStateStable && !hasFace) {
-    //   resetBlinkTimer()
-    // } else if (!presenceStateStable && hasFace) {
-    //   resetBlinkTimer()
-    // }
-    
-  } else {
-    // Original logic without stabilization: delegate to centralized handler
-    if (hasFace !== isPresent) {
-      updatePresence(hasFace)
-    }
+    shouldProcessFaceFrame = stabilized.nextPresence && hasFace
+  } else if (hasFace !== isPresent) {
+    updatePresence(hasFace)
+    presenceCommittedThisFrame = hasFace
   }
 
-  if (!hasFace) {
+  if (!shouldProcessFaceFrame) {
     currentFaceLandmarks = null
-    updatePresence(false)
-    const now = Date.now()
-    if (now - lastFaceSeenTime > 1000) {
-      // Throttled write to avoid frequent store writes on jittery detection
-      setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
+    if (!hasFace && !settings.presenceStateStabilization) {
+      const now = Date.now()
+      if (now - lastFaceSeenTime > 1000) {
+        // Throttled write to avoid frequent store writes on jittery detection
+        setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
+      }
     }
     return
   }
   currentFaceLandmarks = landmarks
   // 有人
-  updatePresence(true)
+  if (!presenceCommittedThisFrame) {
+    updatePresence(true)
+  }
   lastFaceSeenTime = Date.now()
 
   if (toggleOverlay?.checked) {
