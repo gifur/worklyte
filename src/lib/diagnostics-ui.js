@@ -67,10 +67,18 @@ export function createDiagnosticsUI({ diagnosticEls = {}, statusEls = {} } = {})
     return diagnostics[key]
   }
 
+  function getSnapshot() {
+    return Object.entries(diagnostics).reduce((snapshot, [key, value]) => {
+      snapshot[key] = { ...value }
+      return snapshot
+    }, {})
+  }
+
   return {
     setStatus,
     getStatus,
     getUnavailableReasons,
+    getSnapshot,
     update
   }
 }

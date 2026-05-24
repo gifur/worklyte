@@ -13,7 +13,8 @@ export function createModelManager({
   log = console,
   setDiagnosticStatus = () => {},
   onFaceResults = () => {},
-  onHolisticResults = () => {}
+  onHolisticResults = () => {},
+  timeoutMs = 15000
 } = {}) {
   const scriptLoadPromises = new Map()
   const state = {
@@ -48,6 +49,18 @@ export function createModelManager({
     return promise
   }
 
+  function withTimeout(promise, label) {
+    let timeoutId = null
+    const timeout = new Promise((_, reject) => {
+      timeoutId = win.setTimeout(() => {
+        reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`))
+      }, timeoutMs)
+    })
+    return Promise.race([promise, timeout]).finally(() => {
+      if (timeoutId !== null) win.clearTimeout(timeoutId)
+    })
+  }
+
   async function loadFaceMesh() {
     setDiagnosticStatus('faceMesh', 'loading', '人脸模型加载中')
     try {
@@ -66,7 +79,7 @@ export function createModelManager({
       })
 
       state.faceMesh.onResults(onFaceResults)
-      await state.faceMesh.initialize()
+      await withTimeout(state.faceMesh.initialize(), 'FaceMesh initialization')
       state.modelsLoaded = true
       setDiagnosticStatus('faceMesh', 'ready', '人脸模型已加载')
       return state.faceMesh
@@ -85,16 +98,16 @@ export function createModelManager({
     setDiagnosticStatus('object', 'loading', '杯具识别模型加载中')
     state.objectLoadPromise = (async () => {
       try {
-        if (!win.cocoSsd) await loadLocalScript(LOCAL_SCRIPT_PATHS.cocoSsd)
+        if (!win.cocoSsd) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.cocoSsd), 'COCO-SSD script loading')
         if (!win.cocoSsd) throw new Error('COCO-SSD script did not expose window.cocoSsd')
         log.info && log.info('[OBJECT] Loading optional COCO-SSD object detector')
         const modelServerUrl = await win.electronAPI.getModelServerUrl()
         const localModelUrl = `${modelServerUrl}/assets/models/ssdlite-mobilenet-v2/model.json`
         log.info && log.info('[OBJECT] Loading SSD model from local server:', localModelUrl)
-        state.objectDetector = await win.cocoSsd.load({
+        state.objectDetector = await withTimeout(win.cocoSsd.load({
           modelUrl: localModelUrl,
           base: 'lite_mobilenet_v2'
-        })
+        }), 'COCO-SSD model loading')
         log.info && log.info('[OBJECT] COCO-SSD object detector loaded successfully')
         setDiagnosticStatus('object', 'ready', '杯具识别模型已加载')
         return state.objectDetector
@@ -118,23 +131,23 @@ export function createModelManager({
     state.poseLoadPromise = (async () => {
       try {
         log.info && log.info('[POSE] Initializing TensorFlow backend for MoveNet pose detection')
-        if (!win.tf) await loadLocalScript(LOCAL_SCRIPT_PATHS.tf)
-        await loadLocalScript(LOCAL_SCRIPT_PATHS.tfWebgl)
-        await win.tf.ready()
-        await win.tf.setBackend('webgl')
-        await win.tf.ready()
-        if (!win.poseDetection) await loadLocalScript(LOCAL_SCRIPT_PATHS.poseDetection)
+        if (!win.tf) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tf), 'TensorFlow.js script loading')
+        await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfWebgl), 'TensorFlow.js WebGL backend loading')
+        await withTimeout(win.tf.ready(), 'TensorFlow.js ready')
+        await withTimeout(win.tf.setBackend('webgl'), 'TensorFlow.js WebGL backend setup')
+        await withTimeout(win.tf.ready(), 'TensorFlow.js WebGL ready')
+        if (!win.poseDetection) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.poseDetection), 'Pose detection script loading')
         if (!win.poseDetection) throw new Error('Pose detection library not loaded')
         const modelServerUrl = await win.electronAPI.getModelServerUrl()
         const localModelUrl = `${modelServerUrl}/assets/models/movenet/model.json`
         log.info && log.info('[POSE] Loading MoveNet model from local server:', localModelUrl)
-        state.poseDetector = await win.poseDetection.createDetector(
+        state.poseDetector = await withTimeout(win.poseDetection.createDetector(
           win.poseDetection.SupportedModels.MoveNet,
           {
             modelType: win.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
             modelUrl: localModelUrl
           }
-        )
+        ), 'MoveNet model loading')
         log.info && log.info('[POSE] MoveNet pose detector loaded successfully from local server')
         setDiagnosticStatus('pose', 'ready', '姿态模型已加载')
         return state.poseDetector
@@ -157,7 +170,7 @@ export function createModelManager({
     setDiagnosticStatus('holistic', 'loading', '个性化喝水模型加载中')
     state.holisticLoadPromise = (async () => {
       try {
-        if (!win.Holistic) await loadLocalScript(LOCAL_SCRIPT_PATHS.holistic)
+        if (!win.Holistic) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.holistic), 'Holistic script loading')
         if (!win.Holistic) {
           log.warn && log.warn('[HOLISTIC] MediaPipe Holistic is not available; personalized drink detection disabled')
           state.holisticUnavailable = true
@@ -175,7 +188,7 @@ export function createModelManager({
           minTrackingConfidence: 0.5
         })
         state.holistic.onResults(onHolisticResults)
-        await state.holistic.initialize()
+        await withTimeout(state.holistic.initialize(), 'Holistic initialization')
         log.info && log.info('[HOLISTIC] MediaPipe Holistic initialized')
         setDiagnosticStatus('holistic', 'ready', '个性化喝水模型已加载')
         return state.holistic

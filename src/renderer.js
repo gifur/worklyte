@@ -13,6 +13,8 @@ import { createModelManager } from './lib/model-manager.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
+const DEBUG_HOT_PATH = false
+const MODEL_LOAD_TIMEOUT_MS = 15000
 
 const video = document.getElementById('video')
 const overlay = document.getElementById('overlay')
@@ -32,14 +34,9 @@ const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
 const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
-const registerPrimaryFaceMainBtn = document.getElementById('registerPrimaryFaceMainBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
-const registerCupBtn = document.getElementById('registerCupBtn')
-const registerCupMainBtn = document.getElementById('registerCupMainBtn')
 const trainDrinkActionMainBtn = document.getElementById('trainDrinkActionMainBtn')
 const resetDrinkActionTemplatesBtn = document.getElementById('resetDrinkActionTemplatesBtn')
-const cupStatusEl = document.getElementById('cupStatus')
-const cupStatusMainEl = document.getElementById('cupStatusMain')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
@@ -55,6 +52,8 @@ const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
 const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
 const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
+const diagnosticsDetailsEl = document.getElementById('diagnosticsDetails')
+const refreshDiagnosticsBtn = document.getElementById('refreshDiagnosticsBtn')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -112,24 +111,6 @@ function showStatusMessage(message, type = 'positive') {
 function hideStatusMessage() {
   statusMessage.setAttribute('aria-hidden', 'true')
   statusMessage.classList.remove('positive', 'negative', 'error')
-}
-
-function waitForSampleCapture(message, seconds = 3) {
-  return new Promise(resolve => {
-    let remaining = seconds
-    showStatusMessage(`${message} ${remaining} 秒后开始采集...`)
-    const intervalId = setInterval(() => {
-      remaining -= 1
-      if (remaining > 0) {
-        showStatusMessage(`${message} ${remaining} 秒后开始采集...`)
-      }
-    }, 1000)
-    setTimeout(() => {
-      clearInterval(intervalId)
-      hideStatusMessage()
-      resolve(true)
-    }, seconds * 1000)
-  })
 }
 
 function showModalDialog({ title = '请确认', message = '', buttons = [], showCheckbox = false, checkboxLabel = '', checkboxChecked = false }) {
@@ -325,6 +306,7 @@ async function showPage(pageId) {
     if (!nav) return
     nav.classList.toggle('active', page === pageId)
   })
+  if (pageId === 'settingsPage') updateDiagnosticsDetailsUI()
   _log.info && _log.info(`页面切换到：${pageId}`)
 }
 
@@ -447,8 +429,6 @@ const DEFAULTS = {
   drinkTemplateSimilarityThreshold: 0.18,
   drinkTrainingPrepareMs: 3000,
   drinkTrainingDurationMs: 10000,
-  drinkSampleCount: 3,
-  cupMatchThreshold: 0.25,
   objectScoreThreshold: 0.6,
   objectFallbackScoreThreshold: 0.2,
   objectFaceProximityRatio: 0.35,
@@ -484,12 +464,9 @@ let currentFaceLandmarks = null
 let currentHolisticResults = null
 let currentObjectDetections = []
 let lastPoseResults = null
-let savedCupDescriptors = []
 let drinkActionTemplates = []
 let detectionFrameIndex = 0
 let objectDetectorUnavailable = false
-const descriptorCanvas = document.createElement('canvas')
-const descriptorCtx = descriptorCanvas.getContext('2d', { willReadFrequently: true })
 const motionSampleCanvas = document.createElement('canvas')
 const motionSampleCtx = motionSampleCanvas.getContext('2d', { willReadFrequently: true })
 const appearanceSampleCanvas = document.createElement('canvas')
@@ -512,11 +489,16 @@ const diagnosticsUI = createDiagnosticsUI({
   }
 })
 
-const setDiagnosticStatus = diagnosticsUI.setStatus
+function setDiagnosticStatus(key, status, message = '') {
+  diagnosticsUI.setStatus(key, status, message)
+  updateDiagnosticsDetailsUI()
+}
+
 const modelManager = createModelManager({
   win: window,
   log: _log,
   setDiagnosticStatus,
+  timeoutMs: MODEL_LOAD_TIMEOUT_MS,
   onFaceResults,
   onHolisticResults: (results) => {
     currentHolisticResults = results
@@ -532,6 +514,66 @@ function syncModelState() {
   holisticUnavailable = modelManager.state.holisticUnavailable
   objectDetector = modelManager.state.objectDetector
   objectDetectorUnavailable = modelManager.state.objectUnavailable
+  updateDiagnosticsDetailsUI()
+}
+
+function getDiagnosticStatusLabel(status) {
+  const labels = {
+    ready: '可用',
+    loading: '加载中',
+    unavailable: '不可用',
+    unknown: '未启动'
+  }
+  return labels[status] || status || '未知'
+}
+
+function createDiagnosticDetailItem(title, status, message) {
+  const item = document.createElement('div')
+  item.className = 'diagnostics-detail-item'
+  item.dataset.status = status || 'unknown'
+
+  const label = document.createElement('strong')
+  label.textContent = `${title}：${getDiagnosticStatusLabel(status)}`
+
+  const detail = document.createElement('span')
+  detail.textContent = message || '暂无详情'
+
+  item.appendChild(label)
+  item.appendChild(detail)
+  return item
+}
+
+function updateDiagnosticsDetailsUI() {
+  if (!diagnosticsDetailsEl) return
+  const snapshot = diagnosticsUI.getSnapshot()
+  const groups = getDrinkTemplateGroups()
+  const items = [
+    ['摄像头', snapshot.camera],
+    ['人脸模型', snapshot.faceMesh],
+    ['姿态模型', snapshot.pose],
+    ['杯具识别', snapshot.object],
+    ['喝水模板模型', snapshot.holistic],
+    ['检测循环', {
+      status: detectionActive ? 'ready' : 'unknown',
+      message: `模式：${currentMode}；视频：${video?.readyState >= 2 ? '就绪' : '未就绪'}；间隔：${settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs}ms`
+    }],
+    ['喝水模板', {
+      status: groups.hasPositive ? 'ready' : 'unknown',
+      message: `正样本 ${groups.positiveCount} 个，防误判 ${groups.negativeCount} 个；窗口 ${settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames} 帧；阈值 ${settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold}`
+    }],
+    ['检测节流', {
+      status: 'ready',
+      message: `姿态每 ${settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride} 帧；物体每 ${settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride} 帧`
+    }],
+    ['模型超时', {
+      status: 'ready',
+      message: `单个脚本或模型加载超过 ${Math.round(MODEL_LOAD_TIMEOUT_MS / 1000)} 秒会进入不可用降级状态`
+    }]
+  ]
+
+  diagnosticsDetailsEl.replaceChildren(...items.map(([title, info]) => (
+    createDiagnosticDetailItem(title, info?.status, info?.message)
+  )))
 }
 
 async function loadSettings () {
@@ -1058,12 +1100,14 @@ function populateSettingsForm () {
 
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '未预设当前用户'
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。'
     primaryLockEnabled = false
+    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
   } else {
     const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `已预设当前用户 ${at}`
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。如识别不稳定，可点击“停用锁定”恢复普通有人/无人检测。`
     primaryLockEnabled = true
+    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
 }
 
@@ -1197,7 +1241,7 @@ async function startCamera () {
       startDetectionLoop()
       void ensurePoseModelLoaded()
       if (drinkActionTemplates.length > 0 || drinkTrainingActive) void ensureHolisticModelLoaded()
-      if (savedCupDescriptors.length > 0) void ensureObjectDetectorLoaded()
+      void ensureObjectDetectorLoaded()
     }
   } catch (err) {
     setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
@@ -1251,6 +1295,9 @@ function attachEvents () {
     navAbout.addEventListener('click', () => {
       showPage('aboutPage')
     })
+  }
+  if (refreshDiagnosticsBtn) {
+    refreshDiagnosticsBtn.addEventListener('click', updateDiagnosticsDetailsUI)
   }
 
   settingsForm.addEventListener('submit', async (event) => {
@@ -1309,8 +1356,8 @@ function attachEvents () {
 
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({
-      title: '预设使用用户',
-      message: '请坐正对摄像头并点击“拍照注册”。后续所有检测将以该照片为基准（数据仅在本地存储）。继续？',
+      title: '登记当前用户',
+      message: '这是可选增强功能，适合多人环境。登记后，只有匹配当前用户的人脸才会计入你的健康统计和提醒；数据仅保存在本地。请坐正对摄像头并点击“拍照”。',
       buttons: [
         { label: '取消', class: 'secondary' },
         { label: '拍照', class: 'primary' }
@@ -1339,52 +1386,32 @@ function attachEvents () {
     }
   }
 
-  if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
-  if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', managePrimaryFaceAction)
-  if (registerCupBtn) registerCupBtn.addEventListener('click', registerCupSample)
-  if (registerCupMainBtn) registerCupMainBtn.addEventListener('click', registerCupSample)
-  if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
-  if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
-
-  async function managePrimaryFaceAction() {
-    const result = await showModalDialog({
-      title: '管理当前使用用户',
-      message: '请选择操作：',
-      buttons: [
-        { label: '取消', class: 'secondary' },
-        { label: '拍摄', class: 'primary' },
-        { label: '重置', class: 'danger' }
-      ],
-      showCheckbox: false
-    })
-
-    if (result.response === 1) {
-      // register
-      await registerPrimaryFaceAction()
-      return
-    }
-
-    if (result.response === 2) {
-      const confirmed = await openConfirmDialog('确定要重置当前的使用用户吗？此操作将删除本地存储的人脸描述数据')
-      if (!confirmed) return
-      try {
-        const ok = await faceLock.clearPrimaryFace()
-        if (ok) {
-          primaryFace = null
-          updatePrimaryStatusUI()
-          showStatusMessage('已重置使用用户')
-          setTimeout(hideStatusMessage, 1500)
-        } else {
-          showStatusMessage('重置失败')
-          setTimeout(hideStatusMessage, 1500)
-        }
-      } catch (err) {
-        _log.warn && _log.warn('Failed to clear primary face', err)
-        showStatusMessage('重置失败')
+  async function clearPrimaryFaceAction() {
+    const confirmed = await openConfirmDialog('确定要停用当前用户锁定吗？此操作会删除本地保存的人脸数据，并恢复普通有人/无人检测。')
+    if (!confirmed) return
+    try {
+      const ok = await faceLock.clearPrimaryFace()
+      if (ok) {
+        primaryFace = null
+        primaryMatch = false
+        updatePrimaryStatusUI()
+        showStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
+        setTimeout(hideStatusMessage, 1800)
+      } else {
+        showStatusMessage('停用失败')
         setTimeout(hideStatusMessage, 1500)
       }
+    } catch (err) {
+      _log.warn && _log.warn('Failed to clear primary face', err)
+      showStatusMessage('停用失败')
+      setTimeout(hideStatusMessage, 1500)
     }
   }
+
+  if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
+  if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.addEventListener('click', clearPrimaryFaceAction)
+  if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
+  if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
 
   if (delayButton && delayModeSelect) {
     delayButton.addEventListener('click', () => {
@@ -1492,7 +1519,7 @@ async function onFaceResults(results) {
       if (!cand) cand = faceLock.createDescriptorFromLandmarks(landmarks, overlay)
       const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
       primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
-      _log.debug && _log.debug('[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
+      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
       hasFace = primaryMatch
     } catch (err) {
       _log.warn && _log.warn('Face-lock compare failed', err)
@@ -1606,13 +1633,13 @@ async function onFaceResults(results) {
           eyeClosedFrameCount = 0
           if (duration >= 40 && duration < 1400) {
             lastBlinkTime = Date.now()
-            console.log(`[BLINK] Blink detected after ${duration}ms`)
+            if (DEBUG_HOT_PATH) console.debug(`[BLINK] Blink detected after ${duration}ms`)
           }
         }
       }
     } else {
       // Eyes not detected, pause blink detection
-      console.debug('[BLINK] Eyes not detected, pausing blink detection')
+      if (DEBUG_HOT_PATH) console.debug('[BLINK] Eyes not detected, pausing blink detection')
       // Reset blink state when eyes are not detected
       isEyesClosed = false
       eyeClosedFrameCount = 0
@@ -1653,7 +1680,7 @@ async function onFaceResults(results) {
   const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
   const thresholdPx = overlay.height * ratioThreshold
   const isSitting = faceBox.height > thresholdPx
-  console.debug('face sitting detection', {
+  if (DEBUG_HOT_PATH) console.debug('face sitting detection', {
     faceHeight: faceBox.height,
     overlayHeight: overlay.height,
     ratioThreshold,
@@ -1689,8 +1716,10 @@ function startDetectionLoop () {
     if (!detectionActive) return
 
     if (document.visibilityState === 'hidden') {
-      console.debug('document hidden, continuing background detection')
-      console.debug('hidden-state detection keepalive tick')
+      if (DEBUG_HOT_PATH) {
+        console.debug('document hidden, continuing background detection')
+        console.debug('hidden-state detection keepalive tick')
+      }
     }
 
     try {
@@ -1704,7 +1733,7 @@ function startDetectionLoop () {
       }
 
       if (video.readyState < 2) {
-        console.debug('video not ready, retrying detection tick')
+        if (DEBUG_HOT_PATH) console.debug('video not ready, retrying detection tick')
         return
       }
 
@@ -1784,7 +1813,7 @@ function startDetectionLoop () {
         detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
         if (pose) {
           const poseSittingResult = detectSittingByPose(pose)
-          console.debug('[DETECT] Pose sitting result:', poseSittingResult)
+          if (DEBUG_HOT_PATH) console.debug('[DETECT] Pose sitting result:', poseSittingResult)
           detectFocusByPose(pose)
         }
       }
@@ -1877,7 +1906,7 @@ function updatePresence (present) {
 
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
-  console.debug(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
+  if (DEBUG_HOT_PATH) console.debug(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
     statusBlink.textContent = '刚刚有眨眼'
   } else {
@@ -1895,24 +1924,14 @@ function clearSittingTimer() {
   sittingStart = null
   sitReminderActive = false
   lastSitReminderAt = null
-  console.info('[SITTING] Cleared sitting timer due to absence')
+  if (DEBUG_HOT_PATH) console.debug('[SITTING] Cleared sitting timer due to absence')
 }
 
 function resetSittingTimer() {
-  const beforeReset = {
-    sittingStart: sittingStart ? new Date(sittingStart).toISOString() : null,
-    sitReminderActive,
-    lastSitReminderAt: lastSitReminderAt ? new Date(lastSitReminderAt).toISOString() : null
-  }
   sittingStart = Date.now()
   sitReminderActive = false
   lastSitReminderAt = null
-  const afterReset = {
-    sittingStart: sittingStart ? new Date(sittingStart).toISOString() : null,
-    sitReminderActive,
-    lastSitReminderAt: lastSitReminderAt ? new Date(lastSitReminderAt).toISOString() : null
-  }
-  console.log('[RESET] Sitting timer reset:', { before: beforeReset, after: afterReset })
+  if (DEBUG_HOT_PATH) console.debug('[RESET] Sitting timer reset')
 }
 
 function updateSitting (isSitting) {
@@ -1926,7 +1945,7 @@ function updateSitting (isSitting) {
       sittingStart = now
       sitReminderActive = false
       lastSitReminderAt = null
-      console.log(`[SITTING] Started sitting at ${new Date(sittingStart).toISOString()}`)
+      if (DEBUG_HOT_PATH) console.debug(`[SITTING] Started sitting at ${new Date(sittingStart).toISOString()}`)
     }
 
     const elapsedMin = (now - sittingStart) / 1000 / 60
@@ -1943,7 +1962,7 @@ function updateSitting (isSitting) {
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              console.log(`[SITTING] Resetting sitting timer`)
+              if (DEBUG_HOT_PATH) console.debug('[SITTING] Resetting sitting timer')
               //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
@@ -1957,7 +1976,7 @@ function updateSitting (isSitting) {
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              console.log(`[SITTING] Resetting sitting timer`)
+              if (DEBUG_HOT_PATH) console.debug('[SITTING] Resetting sitting timer')
               //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
@@ -1965,7 +1984,7 @@ function updateSitting (isSitting) {
       }
     }
   } else {
-    console.log(`[SITTING] Not sitting, resetting timers`)
+    if (DEBUG_HOT_PATH) console.debug('[SITTING] Not sitting, resetting timers')
     sittingStart = null
     sitReminderActive = false
     lastSitReminderAt = null
@@ -1979,7 +1998,7 @@ function updateFocus (isFocused) {
   statusFocus.textContent = isFocused ? '注视中' : '未注视'
   if (!isFocused && currentMode === 'detect') {
     // 在检测模式下，未注视也可以继续跟踪状态
-    console.debug('focus lost, continuing detection')
+    if (DEBUG_HOT_PATH) console.debug('focus lost, continuing detection')
   }
   sendFloatingData()
 }
@@ -2054,179 +2073,6 @@ function isObjectNearPoint(detection, point, faceBox) {
 function getBoxFromDetection(detection) {
   const [x, y, width, height] = detection.bbox || [0, 0, 0, 0]
   return { x, y, width, height }
-}
-
-function computeColorHistogramFromImageData(imgData, binsPerChannel = 8) {
-  const data = imgData.data
-  const total = imgData.width * imgData.height
-  const bins = new Array(binsPerChannel * 3).fill(0)
-  const step = 256 / binsPerChannel
-  for (let i = 0; i < data.length; i += 4) {
-    const r = Math.floor(data[i] / step)
-    const g = Math.floor(data[i + 1] / step)
-    const b = Math.floor(data[i + 2] / step)
-    bins[r] += 1
-    bins[binsPerChannel + g] += 1
-    bins[binsPerChannel * 2 + b] += 1
-  }
-  // normalize
-  for (let i = 0; i < bins.length; i++) bins[i] = bins[i] / total
-  return bins
-}
-
-function getDescriptorForDetection(detection) {
-  try {
-    if (!detection || !detection.bbox) return null
-    const { x, y, width, height } = getBoxFromDetection(detection)
-    descriptorCanvas.width = Math.max(8, Math.floor(width))
-    descriptorCanvas.height = Math.max(8, Math.floor(height))
-    const cx = descriptorCtx
-    // draw current video frame into canvas crop
-    cx.drawImage(video, x, y, width, height, 0, 0, descriptorCanvas.width, descriptorCanvas.height)
-    const imgData = cx.getImageData(0, 0, descriptorCanvas.width, descriptorCanvas.height)
-    return computeColorHistogramFromImageData(imgData, 8)
-  } catch (err) {
-    _log.warn && _log.warn('Failed to compute descriptor for detection', err)
-    return null
-  }
-}
-
-function euclideanDistance(a, b) {
-  if (!a || !b || a.length !== b.length) return Infinity
-  let s = 0
-  for (let i = 0; i < a.length; i++) {
-    const d = a[i] - b[i]
-    s += d * d
-  }
-  return Math.sqrt(s)
-}
-
-function getCupStatusText() {
-  const count = savedCupDescriptors?.length || 0
-  return count > 0 ? `已注册杯具 (${count} 个样本)` : '未注册杯具'
-}
-
-function updateCupStatusUI() {
-  const text = getCupStatusText()
-  if (cupStatusEl) cupStatusEl.textContent = text
-  if (cupStatusMainEl) cupStatusMainEl.textContent = text
-}
-
-function getBestCupMatchDistance(descriptor) {
-  if (!descriptor || !savedCupDescriptors || savedCupDescriptors.length === 0) return Infinity
-  return savedCupDescriptors.reduce((best, sample) => Math.min(best, euclideanDistance(descriptor, sample)), Infinity)
-}
-
-function isCupDetectionMatch(detection) {
-  if (!detection || !savedCupDescriptors || savedCupDescriptors.length === 0) return false
-  const descriptor = getDescriptorForDetection(detection)
-  if (!descriptor) return false
-  const distance = getBestCupMatchDistance(descriptor)
-  const threshold = settings.cupMatchThreshold || DEFAULTS.cupMatchThreshold
-  _log.debug && _log.debug('[DRINK] Cup match distance', distance, 'threshold', threshold)
-  return distance <= threshold
-}
-
-async function loadSavedCupDescriptor() {
-  try {
-    const stored = await getStoreItem('worklyte.cupDescriptor')
-    if (stored) {
-      if (Array.isArray(stored[0])) {
-        savedCupDescriptors = stored
-      } else if (Array.isArray(stored)) {
-        savedCupDescriptors = [stored]
-      }
-    }
-    updateCupStatusUI()
-  } catch (err) {
-    _log.warn && _log.warn('Failed to load saved cup descriptor', err)
-  }
-}
-
-async function saveCupDescriptors() {
-  try {
-    await setStoreItem('worklyte.cupDescriptor', savedCupDescriptors)
-    updateCupStatusUI()
-  } catch (err) {
-    _log.warn && _log.warn('Failed to save cup descriptors', err)
-  }
-}
-
-async function registerCupSample() {
-  try {
-    showStatusMessage('正在加载杯具识别模型...')
-    const detector = await ensureObjectDetectorLoaded()
-    if (!detector) {
-      showStatusMessage('杯具识别模型不可用：请确认本地模型文件已下载完整', 'error')
-      setTimeout(hideStatusMessage, 3000)
-      return
-    }
-    const sampleCount = settings.drinkSampleCount || DEFAULTS.drinkSampleCount
-    const newSamples = []
-    const clearExisting = savedCupDescriptors.length > 0
-    if (clearExisting) {
-      const overwrite = await showModalDialog({
-        title: '覆盖旧杯具样本',
-        message: '已存在已注册杯具样本。是否覆盖并重新采集新的样本？',
-        buttons: [
-          { label: '取消', class: 'secondary' },
-          { label: '覆盖采集', class: 'primary' }
-        ],
-        showCheckbox: false
-      }).then(result => result.response === 1)
-      if (!overwrite) return
-    }
-
-    for (let i = 1; i <= sampleCount; i++) {
-      await waitForSampleCapture(`请把杯子/喝水动作展示在摄像头前，准备采集样本 ${i}/${sampleCount}`)
-
-      let candidate = currentObjectDetections && currentObjectDetections.length > 0 ? currentObjectDetections.find(d => isWaterObject(d) && d.score > 0.4) : null
-      if (!candidate && currentFaceLandmarks) {
-        const faceBox = getFaceBoundingBox(currentFaceLandmarks)
-        candidate = currentObjectDetections.find(d => d.score > 0.25 && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, null, null, faceBox, currentFaceLandmarks))
-        if (candidate) {
-          _log.info && _log.info('[REGISTER] 使用手边/脸部附近对象作为杯具候选样本')
-        }
-      }
-      if (!candidate) {
-        const retry = await showModalDialog({
-          title: '未检测到杯具',
-          message: '当前未检测到杯具，请调整位置，然后重试当前采集。',
-          buttons: [
-            { label: '取消', class: 'secondary' },
-            { label: '重试', class: 'primary' }
-          ],
-          showCheckbox: false
-        }).then(result => result.response === 1)
-        if (retry) {
-          i--
-          continue
-        }
-        break
-      }
-
-      const desc = getDescriptorForDetection(candidate)
-      if (!desc) {
-        _log.warn && _log.warn('Descriptor generation failed')
-        showStatusMessage('杯具样本采集失败，请重试')
-        setTimeout(hideStatusMessage, 1800)
-        i--
-        continue
-      }
-
-      newSamples.push(desc)
-      showStatusMessage(`已采集 ${newSamples.length}/${sampleCount} 个杯具样本`)
-      setTimeout(hideStatusMessage, 1200)
-    }
-
-    if (newSamples.length > 0) {
-      savedCupDescriptors = newSamples
-      await saveCupDescriptors()
-      notifyReminder('Worklyte', `已注册 ${newSamples.length} 个杯具样本`, 'drink')
-    }
-  } catch (err) {
-    _log.warn && _log.warn('Failed to register cup sample', err)
-  }
 }
 
 function getMouthCenter(landmarks) {
@@ -2380,7 +2226,7 @@ function sampleMotionBox(box, previousSample) {
       nonSkinRatio: nonSkin / total
     }
   } catch (err) {
-    _log.debug && _log.debug('[DRINK] Motion sample failed', err)
+    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Motion sample failed', err)
     return null
   }
 }
@@ -2409,7 +2255,7 @@ function sampleBoxAppearance(box) {
     }
     return { nonSkinRatio: nonSkin / total }
   } catch (err) {
-    _log.debug && _log.debug('[DRINK] Appearance sample failed', err)
+    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Appearance sample failed', err)
     return null
   }
 }
@@ -2842,7 +2688,7 @@ function detectPersonalizedDrinking(holisticResults) {
 
   const result = drinkTemplateDetector.update(holisticResults)
   lastDrinkTemplateMatch = result.match
-  if (result.match) {
+  if (DEBUG_HOT_PATH && result.match) {
     _log.debug && _log.debug('[DRINK-ML] Template match', {
       matched: result.match.matched,
       blockedByNegative: result.match.blockedByNegative,
@@ -2862,7 +2708,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     if (lastDrinkTemplateMatch?.blockedByNegative) {
       resetDrinkGestureState()
       drinkDetector.reset()
-      _log.debug && _log.debug('[DRINK-ML] Negative template matched; skipping fallback drink rules for this frame')
+      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK-ML] Negative template matched; skipping fallback drink rules for this frame')
       return
     }
     if (personalizedConfirmed) {
@@ -2915,21 +2761,15 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const hasHandMotionCandidate = !!(leftMotionCandidate || rightMotionCandidate)
 
   const allCandidates = [...(detections || []), ...motionCandidates]
-  const sampleMatchedDetection = allCandidates.find(d => !d.synthetic && isCupDetectionMatch(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
   const waterDetection = allCandidates.find(d => !d.synthetic && d.score > (settings.objectScoreThreshold || DEFAULTS.objectScoreThreshold) && isWaterObject(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
   const fallbackDetection = allCandidates.find(d => d.score > (settings.objectFallbackScoreThreshold || DEFAULTS.objectFallbackScoreThreshold) && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
-  const candidateObject = sampleMatchedDetection || waterDetection || fallbackDetection || null
-  const candidateUsedFallback = !!fallbackDetection && !sampleMatchedDetection && !waterDetection
-  const candidateUsedSampleMatch = !!sampleMatchedDetection
-  if (candidateUsedSampleMatch) {
-    _log.debug && _log.debug('[DRINK] Saved cup sample matched', sampleMatchedDetection)
-  }
-  if (candidateUsedFallback) {
+  const candidateObject = waterDetection || fallbackDetection || null
+  const candidateUsedFallback = !!fallbackDetection && !waterDetection
+  if (DEBUG_HOT_PATH && candidateUsedFallback) {
     _log.debug && _log.debug('[DRINK] Using fallback drink candidate', fallbackDetection)
   }
 
   const objectNearFace = candidateObject && faceBox && isObjectNearFace(candidateObject, faceBox, faceLandmarks)
-  const cupMatched = candidateUsedSampleMatch || (candidateObject && !candidateObject.synthetic && isCupDetectionMatch(candidateObject))
   const headTilted = isHeadTiltedDown(faceLandmarks)
   const mouthOpen = isMouthOpen(faceLandmarks)
 
@@ -2939,12 +2779,12 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   }
   const strongCupEvidence = !!candidateObject &&
     !candidateObject.synthetic &&
-    (candidateUsedSampleMatch || cupMatched || !!waterDetection) &&
+    !!waterDetection &&
     (objectNearHand || objectNearFace)
 
   const mouthOcclusionOnly = !!candidateObject?.mouthOcclusion && !hasHandMotionCandidate && !wristApproaching
   const cupEvidence = !!candidateObject && !mouthOcclusionOnly && (
-    cupMatched ||
+    !!waterDetection ||
     hasHandMotionCandidate ||
     (!candidateObject.mouthOcclusion && (objectNearHand || objectNearFace || candidateObject.synthetic)) ||
     (candidateObject.mouthOcclusion && (wristApproaching || drinkGestureState.hadCupEvidence))
@@ -2978,9 +2818,9 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     drinkScore += 0.5
     drinkEvidence.push('mouth-occlusion')
   }
-  if (cupMatched) {
+  if (waterDetection) {
     drinkScore += 1
-    drinkEvidence.push('cup-match')
+    drinkEvidence.push('water-object')
   }
   if (mouthOpen && (objectNearFace || (cupEvidence && wristNearMouth))) {
     drinkScore += 1
@@ -3000,7 +2840,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     resetDrinkGestureState()
   }
   const drank = fallbackAllowed && gestureConfirmed && drinkScore >= scoreThreshold
-  if (drinkEvidence.length > 0) {
+  if (DEBUG_HOT_PATH && drinkEvidence.length > 0) {
     _log.debug && _log.debug('[DRINK] Drink evidence', {
       score: drinkScore,
       threshold: scoreThreshold,
@@ -3025,7 +2865,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
       lastDrinkTime = Date.now()
       _log.info && _log.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
     } else {
-      _log.debug && _log.debug('[DRINK] Drink action confirmed while absent - ignoring')
+      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Drink action confirmed while absent - ignoring')
     }
   }
 
@@ -3044,7 +2884,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
 function detectSittingByPose (pose) {
   // Do not perform sitting detection when no user is present
   if (!isPresent) {
-    _log.debug && _log.debug('[POSE] Skipping sitting detection because no user is present')
+    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Skipping sitting detection because no user is present')
     // Ensure timers are cleared while absent
     clearSittingTimer()
     return null
@@ -3052,11 +2892,11 @@ function detectSittingByPose (pose) {
 
   const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, { torsoRatioThreshold: settings.sitFaceHeightRatioThreshold || DEFAULTS.sitFaceHeightRatioThreshold })
   if (res == null || res.isSitting === null) {
-    _log.debug && _log.debug('[POSE] Not enough keypoints for sitting detection (delegated)')
+    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Not enough keypoints for sitting detection (delegated)')
     return null
   }
   lastPoseSitting = res.isSitting
-  _log.debug && _log.debug('[POSE] Sitting detection (delegated)', res)
+  if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Sitting detection (delegated)', res)
   updateSitting(res.isSitting)
   return res.isSitting
 }
@@ -3265,7 +3105,7 @@ function isWorkTime() {
   const inWorkRange = ranges.some(([start, end]) => time >= start && time < end)
 
   const result = inWorkRange
-  console.debug('Work time evaluation', { date: now.toDateString(), time, ranges, result })
+  if (DEBUG_HOT_PATH) console.debug('Work time evaluation', { date: now.toDateString(), time, ranges, result })
   return result
 }
 
@@ -3337,7 +3177,6 @@ async function setup () {
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   await loadPrimaryFaceFromStore()
   attachEvents()
-  await loadSavedCupDescriptor()
   await loadDrinkActionTemplates()
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {
@@ -3457,10 +3296,10 @@ async function updateWorkTime() {
   if (isPresent) {
     if (isWorkTime()) {
       dailyWorkTime += elapsedMin
-      console.debug(`Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
+      if (DEBUG_HOT_PATH) console.debug(`Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
     } else {
       dailyOvertime += elapsedMin
-      console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
+      if (DEBUG_HOT_PATH) console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
     }
     // Persist updated values (non-blocking)
       // Use throttled writes to avoid high-frequency persistence

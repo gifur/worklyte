@@ -65,8 +65,6 @@
         <button id="btnStop" class="secondary">关闭摄像头</button>
         <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
         <label class="toggle-label"><input type="checkbox" id="toggleOverlay" checked> 显示捕获轮廓</label>
-        <button id="registerPrimaryFaceMainBtn" class="primary" title="注册当前使用用户的人脸，用于识别当前用户是否在电脑前，属于增强功能">登记使用用户</button>
-        <button id="registerCupMainBtn" class="primary" title="注册当前用户喝水使用的水杯样本，提高喝水检测时对水杯的识别准确率，属于增强功能">登记喝水杯子</button>
         <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>
         <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板和防误判样本">重置喝水模板</button>
       </section>
@@ -140,8 +138,8 @@
         <label>传统喝水检测距离（像素，仅未学习模板时）
           <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
         </label>
-        <fieldset class="radio-group">
-          <legend>增强检测设置</legend>
+        <fieldset class="radio-group advanced-settings-group">
+          <legend>高级辅助：检测稳定性</legend>
           <label class="checkbox-label">
             <input type="checkbox" name="eyeBasedBlinkDetection" /> 基于人眼检测的眨眼记录（未检测到人眼时暂停计时）
           </label>
@@ -192,13 +190,32 @@
             </div>
           </div>
         </fieldset>
-        <div class="settings-note">
-          <label>当前用户相似度阈值
-            <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
-          </label>
-          <div id="primaryFaceStatus" class="small-muted">未预设当前用户</div>
-          <div id="cupStatusMain" class="small-muted">未预设喝水杯具</div>
+        <div class="settings-note advanced-settings-panel">
           <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
+          <div class="advanced-assist">
+            <div class="advanced-assist-header">
+              <strong>高级辅助：当前用户锁定</strong>
+              <div class="advanced-actions">
+                <button type="button" id="registerPrimaryFaceBtn" class="secondary">登记当前用户</button>
+                <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
+              </div>
+            </div>
+            <label>当前用户相似度阈值
+              <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
+            </label>
+            <div id="primaryFaceStatus" class="small-muted">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
+          </div>
+          <div class="advanced-assist">
+            <div class="advanced-assist-header">
+              <strong>诊断详情</strong>
+              <div class="advanced-actions">
+                <button type="button" id="refreshDiagnosticsBtn" class="secondary">刷新</button>
+              </div>
+            </div>
+            <div id="diagnosticsDetails" class="diagnostics-details">
+              <div class="small-muted">暂无诊断信息</div>
+            </div>
+          </div>
         </div>
         <div class="settings-actions">
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
