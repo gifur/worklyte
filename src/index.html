@@ -67,6 +67,8 @@
         <label class="toggle-label"><input type="checkbox" id="toggleOverlay" checked> 显示捕获轮廓</label>
         <button id="registerPrimaryFaceMainBtn" class="primary" title="注册当前使用用户的人脸，用于识别当前用户是否在电脑前，属于增强功能">登记使用用户</button>
         <button id="registerCupMainBtn" class="primary" title="注册当前用户喝水使用的水杯样本，提高喝水检测时对水杯的识别准确率，属于增强功能">登记喝水杯子</button>
+        <button id="trainDrinkActionMainBtn" class="primary" title="录制一次您的喝水动作，用于建立个性化喝水动作模板">学习喝水动作</button>
+        <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板">重置喝水模板</button>
       </section>
 
       <section class="cards">
@@ -191,6 +193,7 @@
           </label>
           <div id="primaryFaceStatus" class="small-muted">未预设当前用户</div>
           <div id="cupStatusMain" class="small-muted">未预设喝水杯具</div>
+          <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
         </div>
         <div class="settings-actions">
           <button type="button" id="restoreDefaults" class="secondary">还原至默认设置</button>
@@ -315,6 +318,7 @@
   <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@latest/dist/tf-backend-webgl.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>

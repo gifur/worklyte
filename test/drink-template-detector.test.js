@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest'
+import {
+  PersonalizedDrinkTemplateDetector,
+  dtwDistance,
+  extractHolisticDrinkFeature,
+  trimDrinkFeatureSequence
+} from '../src/lib/drink-template-detector.js'
+
+function makeFaceLandmarks() {
+  const face = Array.from({ length: 15 }, () => ({ x: 0.5, y: 0.5, z: 0 }))
+  face[0] = { x: 0.5, y: 0.2, z: 0 }
+  face[1] = { x: 0.5, y: 0.8, z: 0 }
+  face[13] = { x: 0.5, y: 0.48, z: 0 }
+  face[14] = { x: 0.5, y: 0.52, z: 0 }
+  return face
+}
+
+function makeHandLandmarks(offsetX = 0.02, offsetY = 0.02) {
+  return Array.from({ length: 21 }, (_, i) => ({
+    x: 0.5 + offsetX + (i % 5) * 0.005,
+    y: 0.5 + offsetY + Math.floor(i / 5) * 0.005,
+    z: 0
+  }))
+}
+
+function makeHolisticResults(offsetX = 0.02, offsetY = 0.02) {
+  return {
+    faceLandmarks: makeFaceLandmarks(),
+    rightHandLandmarks: makeHandLandmarks(offsetX, offsetY)
+  }
+}
+
+describe('drink template detector', () => {
+  it('extracts a normalized drink feature vector from Holistic landmarks', () => {
+    const feature = extractHolisticDrinkFeature(makeHolisticResults())
+    expect(feature).toBeTruthy()
+    expect(feature.side).toBe('right')
+    expect(feature.vector).toHaveLength(17)
+    expect(Number.isFinite(feature.handMouthDistance)).toBe(true)
+  })
+
+  it('trims feature sequences around the center window', () => {
+    const sequence = Array.from({ length: 10 }, (_, i) => [i])
+    expect(trimDrinkFeatureSequence(sequence, 4)).toEqual([[3], [4], [5], [6]])
+  })
+
+  it('returns zero DTW distance for identical sequences', () => {
+    const sequence = [[0, 1], [1, 2], [2, 3]]
+    expect(dtwDistance(sequence, sequence)).toBe(0)
+  })
+
+  it('confirms after repeated template matches', () => {
+    const first = extractHolisticDrinkFeature(makeHolisticResults())
+    const detector = new PersonalizedDrinkTemplateDetector({
+      templates: [{ id: 1, sequence: [first.vector] }],
+      minFrames: 1,
+      threshold: 0.001,
+      confirmFrames: 2,
+      confirmWindowSize: 2,
+      cooldownMs: 1000
+    })
+
+    expect(detector.update(makeHolisticResults()).confirmed).toBe(false)
+    expect(detector.update(makeHolisticResults()).confirmed).toBe(true)
+  })
+})

@@ -6,6 +6,7 @@ import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
 import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
+import { PersonalizedDrinkTemplateDetector, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
 
 // Logger shim: use exposed electron logger when available, fallback to console
 const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
@@ -31,6 +32,8 @@ const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
 const registerPrimaryFaceMainBtn = document.getElementById('registerPrimaryFaceMainBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
 const registerCupMainBtn = document.getElementById('registerCupMainBtn')
+const trainDrinkActionMainBtn = document.getElementById('trainDrinkActionMainBtn')
+const resetDrinkActionTemplatesBtn = document.getElementById('resetDrinkActionTemplatesBtn')
 const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
@@ -40,6 +43,7 @@ const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const statusMessage = document.getElementById('statusMessage')
 const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
+const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -420,6 +424,11 @@ const DEFAULTS = {
   drinkMouthOcclusionNonSkinRatio: 0.38,
   drinkMouthOcclusionRoiWidthRatio: 0.72,
   drinkMouthOcclusionRoiHeightRatio: 0.34,
+  drinkTemplateWindowFrames: 30,
+  drinkTemplateMinFrames: 8,
+  drinkTemplateThreshold: 0.36,
+  drinkTrainingPrepareMs: 3000,
+  drinkTrainingDurationMs: 10000,
   drinkSampleCount: 3,
   cupMatchThreshold: 0.25,
   objectScoreThreshold: 0.6,
@@ -449,10 +458,13 @@ let detectionTimerId = null
 let modelsLoaded = false
 let poseDetector = null
 let faceMesh = null
+let holistic = null
 let objectDetector = null
 let currentFaceLandmarks = null
+let currentHolisticResults = null
 let currentObjectDetections = []
 let savedCupDescriptors = []
+let drinkActionTemplates = []
 
 async function loadSettings () {
   let merged = { ...DEFAULTS }
@@ -1304,6 +1316,8 @@ function attachEvents () {
 
   if (registerPrimaryFaceBtn) registerPrimaryFaceBtn.addEventListener('click', registerPrimaryFaceAction)
   if (registerPrimaryFaceMainBtn) registerPrimaryFaceMainBtn.addEventListener('click', managePrimaryFaceAction)
+  if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
+  if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
 
   async function managePrimaryFaceAction() {
     const result = await showModalDialog({
@@ -1388,6 +1402,11 @@ let drinkGestureState = {
   atMouthFrames: 0,
   hadCupEvidence: false
 }
+let drinkTrainingActive = false
+let drinkTrainingSamples = []
+let drinkTrainingTimers = []
+let lastDrinkTemplateMatch = null
+let drinkTemplateDetector = new PersonalizedDrinkTemplateDetector({ confirmFrames: 2, confirmWindowSize: 4, cooldownMs: 20 * 1000 })
 let focusStateDetector = null
 let primaryFace = null
 let primaryLockEnabled = false
@@ -1722,13 +1741,22 @@ function startDetectionLoop () {
         }
       }
 
+      if (holistic) {
+        try {
+          await holistic.send({ image: video })
+        } catch (err) {
+          console.warn('holistic.send error', err)
+          currentHolisticResults = null
+        }
+      }
+
       // Drink action detection using FaceMesh + object detection + pose
       if ((poses && poses.length > 0) || currentFaceLandmarks) {
         const pose = poses && poses.length > 0 ? poses[0] : null
         if (pose) {
           renderPose(pose)
         }
-        detectDrinking(pose, currentFaceLandmarks, currentObjectDetections)
+        detectDrinking(pose, currentFaceLandmarks, currentObjectDetections, currentHolisticResults)
         if (pose) {
           const poseSittingResult = detectSittingByPose(pose)
           console.debug('[DETECT] Pose sitting result:', poseSittingResult)
@@ -2312,6 +2340,34 @@ function sampleMotionBox(box, previousSample) {
   }
 }
 
+async function loadHolisticModel() {
+  if (!window.Holistic) {
+    _log.warn && _log.warn('[HOLISTIC] MediaPipe Holistic is not available; personalized drink detection disabled')
+    return
+  }
+  try {
+    holistic = new window.Holistic({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`
+    })
+    holistic.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      refineFaceLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    })
+    holistic.onResults((results) => {
+      currentHolisticResults = results
+    })
+    await holistic.initialize()
+    _log.info && _log.info('[HOLISTIC] MediaPipe Holistic initialized')
+  } catch (err) {
+    holistic = null
+    currentHolisticResults = null
+    _log.warn && _log.warn('[HOLISTIC] Failed to initialize MediaPipe Holistic', err)
+  }
+}
+
 function sampleBoxAppearance(box) {
   try {
     if (!box || box.width < 8 || box.height < 8 || !video || video.readyState < 2) return null
@@ -2427,7 +2483,180 @@ function updateDrinkGestureState({ cupEvidence, candidateApproaching, candidateA
     (drinkGestureState.approachFrames > 0 || drinkGestureState.heldFrames >= 2)
 }
 
-function detectDrinking (pose, faceLandmarks, detections) {
+function updateDrinkTemplateStatusUI() {
+  const count = drinkActionTemplates.length
+  const text = count > 0 ? `已学习喝水动作模板：${count} 个` : '未学习喝水动作模板'
+  if (drinkTemplateStatusEl) drinkTemplateStatusEl.textContent = text
+  if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = count === 0 || drinkTrainingActive
+}
+
+async function loadDrinkActionTemplates() {
+  try {
+    const stored = await getStoreItem('worklyte.drinkActionTemplates')
+    drinkActionTemplates = Array.isArray(stored) ? stored.filter(item => Array.isArray(item.sequence) && item.sequence.length > 0) : []
+    updateDrinkTemplateStatusUI()
+    _log.info && _log.info('[DRINK-ML] Loaded drink action templates', drinkActionTemplates.length)
+  } catch (err) {
+    drinkActionTemplates = []
+    updateDrinkTemplateStatusUI()
+    _log.warn && _log.warn('[DRINK-ML] Failed to load drink action templates', err)
+  }
+}
+
+async function saveDrinkActionTemplates() {
+  await setStoreItem('worklyte.drinkActionTemplates', drinkActionTemplates)
+  updateDrinkTemplateStatusUI()
+}
+
+async function clearDrinkActionTemplates() {
+  if (drinkTrainingActive) return
+  const confirmed = await openConfirmDialog('确定要清空已学习的喝水动作模板吗？')
+  if (!confirmed) return
+  drinkActionTemplates = []
+  lastDrinkTemplateMatch = null
+  drinkTemplateDetector.resetRuntime()
+  await saveDrinkActionTemplates()
+  showStatusMessage('已清空喝水动作模板')
+  setTimeout(hideStatusMessage, 1800)
+}
+
+function clearDrinkTrainingTimers() {
+  drinkTrainingTimers.forEach(timer => clearTimeout(timer))
+  drinkTrainingTimers = []
+}
+
+function setDrinkTrainingButton(label, disabled = false) {
+  if (!trainDrinkActionMainBtn) return
+  trainDrinkActionMainBtn.textContent = label
+  trainDrinkActionMainBtn.disabled = disabled
+  updateDrinkTemplateStatusUI()
+}
+
+async function finishDrinkActionTraining(reason = 'manual') {
+  clearDrinkTrainingTimers()
+  if (!drinkTrainingActive && drinkTrainingSamples.length === 0) {
+    setDrinkTrainingButton('学习喝水动作')
+    return
+  }
+  drinkTrainingActive = false
+  setDrinkTrainingButton('学习喝水动作')
+  const sequence = trimDrinkFeatureSequence(drinkTrainingSamples, settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames)
+  if (sequence.length < (settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames)) {
+    showStatusMessage(`学习失败：关键点帧不足 (${sequence.length}/${settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames})，请让手和嘴都出现在画面中`)
+    setTimeout(hideStatusMessage, 3000)
+    _log.warn && _log.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
+    drinkTrainingSamples = []
+    return
+  }
+  drinkActionTemplates.push({
+    id: Date.now(),
+    createdAt: new Date().toISOString(),
+    sequence
+  })
+  drinkActionTemplates = drinkActionTemplates.slice(-5)
+  await saveDrinkActionTemplates()
+  showStatusMessage(`喝水动作学习完成：${sequence.length} 帧，当前 ${drinkActionTemplates.length} 个模板`)
+  setTimeout(hideStatusMessage, 2500)
+  _log.info && _log.info('[DRINK-ML] Saved drink action template', { frames: sequence.length, count: drinkActionTemplates.length, reason })
+  drinkTrainingSamples = []
+}
+
+function startDrinkActionRecording() {
+  drinkTrainingActive = true
+  drinkTrainingSamples = []
+  drinkTemplateDetector.resetRuntime()
+  setDrinkTrainingButton('完成录制')
+  showStatusMessage('开始录制喝水动作，请正常喝一口水；完成后可点击“完成录制”')
+
+  const durationMs = settings.drinkTrainingDurationMs || DEFAULTS.drinkTrainingDurationMs
+  const startedAt = Date.now()
+  for (let elapsed = 1000; elapsed < durationMs; elapsed += 1000) {
+    drinkTrainingTimers.push(setTimeout(() => {
+      if (!drinkTrainingActive) return
+      const remaining = Math.max(0, Math.ceil((durationMs - (Date.now() - startedAt)) / 1000))
+      showStatusMessage(`正在录制喝水动作，还剩约 ${remaining} 秒；可点击“完成录制”提前结束`)
+    }, elapsed))
+  }
+  drinkTrainingTimers.push(setTimeout(() => finishDrinkActionTraining('timeout'), durationMs))
+}
+
+async function trainDrinkActionTemplate() {
+  if (drinkTrainingActive) {
+    await finishDrinkActionTraining('manual')
+    return
+  }
+  if (drinkTrainingTimers.length > 0) return
+  if (!holistic) {
+    showStatusMessage('喝水学习需要 Holistic 模型加载成功')
+    setTimeout(hideStatusMessage, 2000)
+    return
+  }
+  if (!detectionActive || video.readyState < 2) {
+    showStatusMessage('请先开启摄像头，再学习喝水动作')
+    setTimeout(hideStatusMessage, 2000)
+    return
+  }
+
+  const prepareMs = settings.drinkTrainingPrepareMs || DEFAULTS.drinkTrainingPrepareMs
+  setDrinkTrainingButton('准备中...', true)
+  drinkTrainingSamples = []
+  drinkTemplateDetector.resetRuntime()
+
+  for (let remaining = Math.ceil(prepareMs / 1000); remaining > 0; remaining--) {
+    const delay = (Math.ceil(prepareMs / 1000) - remaining) * 1000
+    drinkTrainingTimers.push(setTimeout(() => {
+      showStatusMessage(`准备喝水动作，${remaining} 秒后开始录制`)
+    }, delay))
+  }
+  drinkTrainingTimers.push(setTimeout(() => {
+    clearDrinkTrainingTimers()
+    startDrinkActionRecording()
+  }, prepareMs))
+}
+function configureDrinkTemplateDetector() {
+  drinkTemplateDetector.configure({
+    windowFrames: settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames,
+    minFrames: settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames,
+    threshold: settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold
+  })
+  drinkTemplateDetector.setTemplates(drinkActionTemplates)
+}
+
+function detectPersonalizedDrinking(holisticResults) {
+  configureDrinkTemplateDetector()
+  if (drinkTrainingActive) {
+    const feature = drinkTemplateDetector.extractFeature(holisticResults)
+    if (feature) drinkTrainingSamples.push(feature)
+    return false
+  }
+
+  const result = drinkTemplateDetector.update(holisticResults)
+  lastDrinkTemplateMatch = result.match
+  if (result.match) {
+    _log.debug && _log.debug('[DRINK-ML] Template match', {
+      matched: result.match.matched,
+      score: result.match.score,
+      threshold: result.match.threshold,
+      windowFrames: drinkTemplateDetector.window.length,
+      templateFrames: result.match.template?.sequence?.length
+    })
+  }
+  return result.confirmed
+}
+function detectDrinking (pose, faceLandmarks, detections, holisticResults = null) {
+  if (holisticResults && drinkActionTemplates.length > 0) {
+    const personalizedConfirmed = detectPersonalizedDrinking(holisticResults)
+    if (personalizedConfirmed) {
+      if (isPresent) {
+        lastDrinkTime = Date.now()
+        _log.info && _log.info('[DRINK-ML] Personalized drink action confirmed')
+      }
+      return
+    }
+  } else if (holisticResults && drinkTrainingActive) {
+    detectPersonalizedDrinking(holisticResults)
+  }
+
   const keypoints = pose?.keypoints || []
   const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
   const leftWristRaw = keypoints.find(k => k.name === 'left_wrist' || k.part === 'leftWrist' || k.part === 'left_wrist')
@@ -2821,11 +3050,15 @@ function updateDrinkStatus() {
   }
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
+  const templateInfo = drinkActionTemplates.length > 0
+    ? `\n模板：${drinkActionTemplates.length} 个${lastDrinkTemplateMatch ? `，匹配 ${lastDrinkTemplateMatch.score.toFixed(2)}/${lastDrinkTemplateMatch.threshold}` : ''}`
+    : '\n模板：未学习'
   if (false && sinceDrinkMin < 1) {
-    statusDrink.textContent = '刚刚喝过水'
+    statusDrink.textContent = `刚刚喝过水${templateInfo}`
   } else {
-    statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}`
+    statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}${templateInfo}`
   }
+  statusDrink.style.whiteSpace = 'pre-wrap'
 }
 
 async function setup () {
@@ -2844,6 +3077,7 @@ async function setup () {
   await loadPackageInfo()
   await loadModels()
   await loadPoseModel()
+  await loadHolisticModel()
   // attempt to initialize face-api (models served from local model server)
   try {
     if (window.faceapi && window.electronAPI?.getModelServerUrl) {
@@ -2860,6 +3094,7 @@ async function setup () {
   await loadPrimaryFaceFromStore()
   attachEvents()
   await loadSavedCupDescriptor()
+  await loadDrinkActionTemplates()
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {
     window.electronAPI.onCheckUnsaved(() => {
