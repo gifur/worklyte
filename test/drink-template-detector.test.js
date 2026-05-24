@@ -84,4 +84,25 @@ describe('drink template detector', () => {
     expect(result.match.blockedByNegative).toBe(true)
     expect(result.match.negativeMatched).toBe(true)
   })
+
+  it('uses a more sensitive negative threshold independently from the positive threshold', () => {
+    const positive = extractHolisticDrinkFeature(makeHolisticResults(0.1, 0.1))
+    const negative = extractHolisticDrinkFeature(makeHolisticResults(0.02, 0.02))
+    const detector = new PersonalizedDrinkTemplateDetector({
+      templates: [{ id: 1, sequence: [positive.vector] }],
+      negativeTemplates: [{ id: 2, sequence: [negative.vector] }],
+      minFrames: 1,
+      threshold: 0.001,
+      negativeThreshold: 1,
+      confirmFrames: 1,
+      confirmWindowSize: 1,
+      cooldownMs: 1000
+    })
+
+    const result = detector.update(makeHolisticResults(0.02, 0.02))
+
+    expect(result.match.positiveMatched).toBe(false)
+    expect(result.match.negativeMatched).toBe(true)
+    expect(result.match.blockedByNegative).toBe(true)
+  })
 })

@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="
       default-src 'self';
-      script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com;
+      script-src 'self' 'unsafe-eval';
       style-src 'self' 'unsafe-inline';
       img-src 'self' data: blob:;
-      connect-src 'self' http://127.0.0.1:* http://127.0.0.1 http://localhost:* https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com;
+      connect-src 'self' http://127.0.0.1:* http://127.0.0.1 http://localhost:*;
       font-src 'self';
   ">
   <title>Worklyte</title>
@@ -132,7 +132,7 @@
         <label>EAR 阈值
           <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
         </label>
-        <label>喝水检测距离（像素）
+        <label>传统喝水检测距离（像素，仅未学习模板时）
           <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
         </label>
         <fieldset class="radio-group">
@@ -316,13 +316,13 @@
   <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>
   <link rel="stylesheet" href="../node_modules/flatpickr/dist/flatpickr.min.css">
   <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@latest/dist/tf-backend-webgl.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@latest/dist/pose-detection.min.js"></script>
+  <script src="../node_modules/chart.js/dist/chart.umd.min.js"></script>
+  <script src="../node_modules/@mediapipe/face_mesh/face_mesh.js"></script>
+  <script src="../node_modules/@mediapipe/holistic/holistic.js"></script>
+  <script src="../node_modules/@tensorflow/tfjs/dist/tf.min.js"></script>
+  <script src="../node_modules/@tensorflow/tfjs-backend-webgl/dist/tf-backend-webgl.min.js"></script>
+  <script src="../node_modules/@tensorflow-models/coco-ssd/dist/coco-ssd.min.js"></script>
+  <script src="../node_modules/@tensorflow-models/pose-detection/dist/pose-detection.min.js"></script>
   <script type="module" src="./renderer.js"></script>
 </body>
 </html>

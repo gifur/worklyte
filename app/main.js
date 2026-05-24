@@ -68,10 +68,10 @@ async function startLocalModelServer () {
 function registerCspForSession(session, port) {
   const cspDirectives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com",
+    "script-src 'self' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1:* http://127.0.0.1 http://localhost:* https://cdn.jsdelivr.net https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://googleapis.com`,
+    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1:* http://127.0.0.1 http://localhost:*`,
     "font-src 'self'"
   ].join('; ');
 
