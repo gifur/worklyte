@@ -3,7 +3,7 @@ export default class DrinkDetector {
   // confirmFrames: number of positive votes required
   // windowSize: sliding window length to count positives within
   // cooldownMs: period after a confirmed detection during which new confirms are ignored
-  constructor({ confirmFrames = 3, windowSize = undefined, cooldownMs = 60 * 1000 } = {}) {
+  constructor({ confirmFrames = 3, windowSize = undefined, cooldownMs = 20 * 1000 } = {}) {
     this.confirmFrames = confirmFrames
     this.windowSize = Math.max(windowSize || confirmFrames, confirmFrames)
     this.cooldownMs = cooldownMs

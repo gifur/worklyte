@@ -261,7 +261,7 @@ function sendFloatingData() {
     overtime: dailyOvertime,
     mode: currentMode
   }
-  _log.debug && _log.debug('sending floating overlay data', payload)
+  //_log.debug && _log.debug('sending floating overlay data', payload)
   window.electronAPI.updateFloatingData(payload)
 } 
 
@@ -406,9 +406,15 @@ const DEFAULTS = {
   earConsecutiveFrames: 2,
   drinkDistanceThresholdPx: 60,
   drinkDistanceRatio: 0.75,
-  drinkScoreThreshold: 2,
+  drinkScoreThreshold: 3,
   wristScoreThreshold: 0.35,
   drinkApproachRatio: 0.03,
+  drinkGestureTimeoutMs: 2500,
+  drinkAtMouthFrames: 2,
+  drinkMotionDiffThreshold: 18,
+  drinkMotionMinChangedRatio: 0.08,
+  drinkMotionMinNonSkinRatio: 0.18,
+  drinkHandRoiRatio: 1.25,
   drinkSampleCount: 3,
   cupMatchThreshold: 0.25,
   objectScoreThreshold: 0.6,
@@ -1363,10 +1369,20 @@ let lastPoseSitting = null
 let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
-let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 60 * 1000 })
+let drinkDetector = new DrinkDetector({ confirmFrames: 3, cooldownMs: 20 * 1000 })
 // retain previous wrist positions for simple motion/approach detection
 let prevLeftWrist = null
 let prevRightWrist = null
+let prevDrinkMotionSamples = { left: null, right: null }
+let drinkGestureState = {
+  phase: 'idle',
+  startedAt: 0,
+  lastSeenAt: 0,
+  heldFrames: 0,
+  approachFrames: 0,
+  atMouthFrames: 0,
+  hadCupEvidence: false
+}
 let focusStateDetector = null
 let primaryFace = null
 let primaryLockEnabled = false
@@ -2101,7 +2117,7 @@ async function registerCupSample() {
       let candidate = currentObjectDetections && currentObjectDetections.length > 0 ? currentObjectDetections.find(d => isWaterObject(d) && d.score > 0.4) : null
       if (!candidate && currentFaceLandmarks) {
         const faceBox = getFaceBoundingBox(currentFaceLandmarks)
-        candidate = currentObjectDetections.find(d => d.score > 0.25 && isFallbackDrinkCandidate(d) && isNearHandOrFace(d, null, null, faceBox, currentFaceLandmarks))
+        candidate = currentObjectDetections.find(d => d.score > 0.25 && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, null, null, faceBox, currentFaceLandmarks))
         if (candidate) {
           _log.info && _log.info('[REGISTER] 使用手边/脸部附近对象作为杯具候选样本')
         }
@@ -2229,6 +2245,132 @@ function getApproachDelta(faceBox) {
   return faceBox.height * (settings.drinkApproachRatio || DEFAULTS.drinkApproachRatio)
 }
 
+function resetDrinkGestureState() {
+  drinkGestureState = {
+    phase: 'idle',
+    startedAt: 0,
+    lastSeenAt: 0,
+    heldFrames: 0,
+    approachFrames: 0,
+    atMouthFrames: 0,
+    hadCupEvidence: false
+  }
+}
+
+function getExpandedPointBox(point, size, width, height) {
+  const half = size / 2
+  const x = Math.max(0, Math.min(width - 1, point.x - half))
+  const y = Math.max(0, Math.min(height - 1, point.y - half))
+  const right = Math.max(x + 1, Math.min(width, point.x + half))
+  const bottom = Math.max(y + 1, Math.min(height, point.y + half))
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+function isSkinLikePixel(r, g, b) {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  return r > 70 && g > 35 && b > 20 && max - min > 15 && r > g && r > b
+}
+
+function sampleMotionBox(box, previousSample) {
+  try {
+    if (!box || box.width < 8 || box.height < 8 || !video || video.readyState < 2) return null
+    const sampleWidth = 24
+    const sampleHeight = 24
+    const c = document.createElement('canvas')
+    c.width = sampleWidth
+    c.height = sampleHeight
+    const cx = c.getContext('2d', { willReadFrequently: true })
+    cx.drawImage(video, box.x, box.y, box.width, box.height, 0, 0, sampleWidth, sampleHeight)
+    const data = cx.getImageData(0, 0, sampleWidth, sampleHeight).data
+    let changed = 0
+    let nonSkin = 0
+    const total = sampleWidth * sampleHeight
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]
+      const g = data[i + 1]
+      const b = data[i + 2]
+      if (!isSkinLikePixel(r, g, b)) nonSkin += 1
+      if (previousSample?.data) {
+        const d = Math.abs(r - previousSample.data[i]) + Math.abs(g - previousSample.data[i + 1]) + Math.abs(b - previousSample.data[i + 2])
+        if (d / 3 > (settings.drinkMotionDiffThreshold || DEFAULTS.drinkMotionDiffThreshold)) changed += 1
+      }
+    }
+    return {
+      data: new Uint8ClampedArray(data),
+      changedRatio: previousSample?.data ? changed / total : 0,
+      nonSkinRatio: nonSkin / total
+    }
+  } catch (err) {
+    _log.debug && _log.debug('[DRINK] Motion sample failed', err)
+    return null
+  }
+}
+
+function getHandMotionCandidate(side, wrist, faceBox) {
+  if (!wrist || !faceBox) return null
+  const roiSize = Math.max(48, faceBox.height * (settings.drinkHandRoiRatio || DEFAULTS.drinkHandRoiRatio))
+  const box = getExpandedPointBox(wrist, roiSize, overlay.width, overlay.height)
+  const previous = prevDrinkMotionSamples[side]
+  const sample = sampleMotionBox(box, previous)
+  prevDrinkMotionSamples[side] = sample
+  if (!sample || !previous) return null
+
+  const changedEnough = sample.changedRatio >= (settings.drinkMotionMinChangedRatio || DEFAULTS.drinkMotionMinChangedRatio)
+  const hasNonSkinObject = sample.nonSkinRatio >= (settings.drinkMotionMinNonSkinRatio || DEFAULTS.drinkMotionMinNonSkinRatio)
+  if (!changedEnough || !hasNonSkinObject) return null
+
+  return {
+    class: 'hand-motion-drink-candidate',
+    label: 'hand-motion-drink-candidate',
+    score: Math.min(0.99, sample.changedRatio + sample.nonSkinRatio),
+    bbox: [box.x, box.y, box.width, box.height],
+    synthetic: true,
+    changedRatio: sample.changedRatio,
+    nonSkinRatio: sample.nonSkinRatio
+  }
+}
+
+function updateDrinkGestureState({ cupEvidence, candidateApproaching, candidateAtMouth }) {
+  const now = Date.now()
+  const timeout = settings.drinkGestureTimeoutMs || DEFAULTS.drinkGestureTimeoutMs
+  if (drinkGestureState.phase !== 'idle' && now - drinkGestureState.lastSeenAt > timeout) {
+    resetDrinkGestureState()
+  }
+
+  if (cupEvidence) {
+    if (drinkGestureState.phase === 'idle') {
+      drinkGestureState.phase = 'held'
+      drinkGestureState.startedAt = now
+      drinkGestureState.heldFrames = 0
+      drinkGestureState.approachFrames = 0
+      drinkGestureState.atMouthFrames = 0
+    }
+    drinkGestureState.hadCupEvidence = true
+    drinkGestureState.heldFrames += 1
+    drinkGestureState.lastSeenAt = now
+  }
+
+  if (drinkGestureState.phase !== 'idle' && candidateApproaching) {
+    drinkGestureState.phase = 'approaching'
+    drinkGestureState.approachFrames += 1
+    drinkGestureState.lastSeenAt = now
+  }
+
+  if (drinkGestureState.phase !== 'idle' && candidateAtMouth) {
+    drinkGestureState.phase = 'at_mouth'
+    drinkGestureState.atMouthFrames += 1
+    drinkGestureState.lastSeenAt = now
+  } else if (drinkGestureState.phase === 'at_mouth') {
+    drinkGestureState.atMouthFrames = Math.max(0, drinkGestureState.atMouthFrames - 1)
+  }
+
+  return drinkGestureState.hadCupEvidence &&
+    drinkGestureState.phase === 'at_mouth' &&
+    drinkGestureState.atMouthFrames >= (settings.drinkAtMouthFrames || DEFAULTS.drinkAtMouthFrames) &&
+    (drinkGestureState.approachFrames > 0 || drinkGestureState.heldFrames >= 2)
+}
+
 function detectDrinking (pose, faceLandmarks, detections) {
   const keypoints = pose?.keypoints || []
   const noseRaw = keypoints.find(k => k.name === 'nose' || k.part === 'nose') || { x: 0, y: 0 }
@@ -2242,29 +2384,36 @@ function detectDrinking (pose, faceLandmarks, detections) {
   const mouthCenter = getMouthCenter(faceLandmarks)
   const drinkTarget = mouthCenter || nose
   const thresholdPx = getDrinkDistanceThreshold(faceBox)
+  const leftUsable = isUsableWristKeypoint(leftWristRaw, leftWrist)
+  const rightUsable = isUsableWristKeypoint(rightWristRaw, rightWrist)
 
-  const sampleMatchedDetection = detections?.find(d => isCupDetectionMatch(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
-  const waterDetection = detections?.find(d => d.score > (settings.objectScoreThreshold || DEFAULTS.objectScoreThreshold) && isWaterObject(d))
-  const fallbackDetection = detections?.find(d => d.score > (settings.objectFallbackScoreThreshold || DEFAULTS.objectFallbackScoreThreshold) && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
-  const candidateObject = sampleMatchedDetection || waterDetection || fallbackDetection
+  const leftMotionCandidate = leftUsable ? getHandMotionCandidate('left', leftWrist, faceBox) : null
+  const rightMotionCandidate = rightUsable ? getHandMotionCandidate('right', rightWrist, faceBox) : null
+  if (!leftUsable) prevDrinkMotionSamples.left = null
+  if (!rightUsable) prevDrinkMotionSamples.right = null
+  const motionCandidates = [leftMotionCandidate, rightMotionCandidate].filter(Boolean)
+
+  const allCandidates = [...(detections || []), ...motionCandidates]
+  const sampleMatchedDetection = allCandidates.find(d => !d.synthetic && isCupDetectionMatch(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
+  const waterDetection = allCandidates.find(d => !d.synthetic && d.score > (settings.objectScoreThreshold || DEFAULTS.objectScoreThreshold) && isWaterObject(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
+  const fallbackDetection = allCandidates.find(d => d.score > (settings.objectFallbackScoreThreshold || DEFAULTS.objectFallbackScoreThreshold) && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
+  const candidateObject = sampleMatchedDetection || waterDetection || fallbackDetection || null
   const candidateUsedFallback = !!fallbackDetection && !sampleMatchedDetection && !waterDetection
   const candidateUsedSampleMatch = !!sampleMatchedDetection
   if (candidateUsedSampleMatch) {
     _log.debug && _log.debug('[DRINK] Saved cup sample matched', sampleMatchedDetection)
   }
   if (candidateUsedFallback) {
-    _log.debug && _log.debug('[DRINK] Using nearby fallback object as drink candidate', fallbackDetection)
+    _log.debug && _log.debug('[DRINK] Using fallback drink candidate', fallbackDetection)
   }
 
   const objectNearFace = candidateObject && faceBox && isObjectNearFace(candidateObject, faceBox, faceLandmarks)
-  const cupMatched = candidateUsedSampleMatch || (candidateObject && isCupDetectionMatch(candidateObject))
+  const cupMatched = candidateUsedSampleMatch || (candidateObject && !candidateObject.synthetic && isCupDetectionMatch(candidateObject))
   const headTilted = isHeadTiltedDown(faceLandmarks)
   const mouthOpen = isMouthOpen(faceLandmarks)
   const approachDelta = getApproachDelta(faceBox)
   const prevLeftD = prevLeftWrist ? distance(drinkTarget, prevLeftWrist) : null
   const prevRightD = prevRightWrist ? distance(drinkTarget, prevRightWrist) : null
-  const leftUsable = isUsableWristKeypoint(leftWristRaw, leftWrist)
-  const rightUsable = isUsableWristKeypoint(rightWristRaw, rightWrist)
   const leftDistance = leftUsable ? distance(drinkTarget, leftWrist) : Infinity
   const rightDistance = rightUsable ? distance(drinkTarget, rightWrist) : Infinity
   const nearestWristDistance = Math.min(leftDistance, rightDistance)
@@ -2276,10 +2425,14 @@ function detectDrinking (pose, faceLandmarks, detections) {
     objectNearHand = (leftUsable && isObjectNearPoint(candidateObject, leftWrist, faceBox)) || (rightUsable && isObjectNearPoint(candidateObject, rightWrist, faceBox))
   }
 
+  const cupEvidence = !!candidateObject && (cupMatched || objectNearHand || objectNearFace || candidateObject.synthetic)
+  const candidateApproaching = cupEvidence && wristApproaching
+  const candidateAtMouth = cupEvidence && (objectNearFace || wristNearMouth)
+
   let drinkScore = 0
   const drinkEvidence = []
   if (wristNearMouth) {
-    drinkScore += 2
+    drinkScore += 0.75
     drinkEvidence.push('wrist-near-mouth')
   }
   if (wristApproaching) {
@@ -2294,35 +2447,44 @@ function detectDrinking (pose, faceLandmarks, detections) {
     drinkScore += 2
     drinkEvidence.push('object-near-face')
   }
+  if (candidateObject?.synthetic) {
+    drinkScore += 1
+    drinkEvidence.push('hand-motion-object')
+  }
   if (cupMatched) {
     drinkScore += 1
     drinkEvidence.push('cup-match')
   }
-  if (mouthOpen && (wristNearMouth || objectNearFace)) {
+  if (mouthOpen && (objectNearFace || (cupEvidence && wristNearMouth))) {
     drinkScore += 1
     drinkEvidence.push('mouth-open')
   }
-  if (headTilted && (wristNearMouth || objectNearFace || objectNearHand)) {
+  if (headTilted && cupEvidence && (wristNearMouth || objectNearFace || objectNearHand)) {
     drinkScore += 0.5
     drinkEvidence.push('head-tilt')
   }
 
-  const scoreThreshold = settings.drinkScoreThreshold || DEFAULTS.drinkScoreThreshold
-  const drank = drinkScore >= scoreThreshold
-  if (drank) {
-    _log.debug && _log.debug('[DRINK] Drink evidence score', {
+  const gestureConfirmed = updateDrinkGestureState({ cupEvidence, candidateApproaching, candidateAtMouth })
+  const scoreThreshold = Math.max(settings.drinkScoreThreshold || 0, DEFAULTS.drinkScoreThreshold)
+  const drank = gestureConfirmed && drinkScore >= scoreThreshold
+  if (drinkEvidence.length > 0) {
+    _log.debug && _log.debug('[DRINK] Drink evidence', {
       score: drinkScore,
       threshold: scoreThreshold,
+      gestureConfirmed,
+      state: drinkGestureState.phase,
       evidence: drinkEvidence,
       nearestWristDistance,
       distanceThreshold: thresholdPx,
       label: candidateObject?.class || candidateObject?.label,
-      objectScore: candidateObject?.score
+      objectScore: candidateObject?.score,
+      synthetic: !!candidateObject?.synthetic
     })
   }
 
   const confirmed = drinkDetector.update(drank)
   if (confirmed) {
+    resetDrinkGestureState()
     if (isPresent) {
       lastDrinkTime = Date.now()
       _log.info && _log.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
