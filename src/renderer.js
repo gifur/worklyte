@@ -1406,6 +1406,7 @@ let drinkTrainingActive = false
 let drinkTrainingSamples = []
 let drinkTrainingTimers = []
 let lastDrinkTemplateMatch = null
+let drinkPendingTemplateMode = 'append'
 let drinkTemplateDetector = new PersonalizedDrinkTemplateDetector({ confirmFrames: 2, confirmWindowSize: 4, cooldownMs: 20 * 1000 })
 let focusStateDetector = null
 let primaryFace = null
@@ -2485,15 +2486,35 @@ function updateDrinkGestureState({ cupEvidence, candidateApproaching, candidateA
 
 function updateDrinkTemplateStatusUI() {
   const count = drinkActionTemplates.length
-  const text = count > 0 ? `已学习喝水动作模板：${count} 个` : '未学习喝水动作模板'
+  const latest = count > 0
+    ? drinkActionTemplates.reduce((best, item) => {
+        const time = Date.parse(item.createdAt || 0)
+        return Number.isFinite(time) && time > best ? time : best
+      }, 0)
+    : 0
+  const latestText = latest ? `，最近 ${new Date(latest).toLocaleString()}` : ''
+  const text = count > 0 ? `已学习喝水动作模板：${count} 个${latestText}` : '未学习喝水动作模板'
   if (drinkTemplateStatusEl) drinkTemplateStatusEl.textContent = text
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = count === 0 || drinkTrainingActive
+}
+
+function normalizeDrinkActionTemplate(template, index = 0) {
+  if (!template || !Array.isArray(template.sequence) || template.sequence.length === 0) return null
+  return {
+    id: template.id || Date.now() + index,
+    label: template.label || `模板 ${index + 1}`,
+    createdAt: template.createdAt || new Date().toISOString(),
+    frameCount: template.frameCount || template.sequence.length,
+    sequence: template.sequence
+  }
 }
 
 async function loadDrinkActionTemplates() {
   try {
     const stored = await getStoreItem('worklyte.drinkActionTemplates')
-    drinkActionTemplates = Array.isArray(stored) ? stored.filter(item => Array.isArray(item.sequence) && item.sequence.length > 0) : []
+    drinkActionTemplates = Array.isArray(stored)
+      ? stored.map(normalizeDrinkActionTemplate).filter(Boolean)
+      : []
     updateDrinkTemplateStatusUI()
     _log.info && _log.info('[DRINK-ML] Loaded drink action templates', drinkActionTemplates.length)
   } catch (err) {
@@ -2514,6 +2535,7 @@ async function clearDrinkActionTemplates() {
   if (!confirmed) return
   drinkActionTemplates = []
   lastDrinkTemplateMatch = null
+  drinkPendingTemplateMode = 'append'
   drinkTemplateDetector.resetRuntime()
   await saveDrinkActionTemplates()
   showStatusMessage('已清空喝水动作模板')
@@ -2548,11 +2570,18 @@ async function finishDrinkActionTraining(reason = 'manual') {
     drinkTrainingSamples = []
     return
   }
+  if (drinkPendingTemplateMode === 'replace') {
+    drinkActionTemplates = []
+  }
+  const nextIndex = drinkActionTemplates.length + 1
   drinkActionTemplates.push({
     id: Date.now(),
+    label: `模板 ${nextIndex}`,
     createdAt: new Date().toISOString(),
+    frameCount: sequence.length,
     sequence
   })
+  drinkPendingTemplateMode = 'append'
   drinkActionTemplates = drinkActionTemplates.slice(-5)
   await saveDrinkActionTemplates()
   showStatusMessage(`喝水动作学习完成：${sequence.length} 帧，当前 ${drinkActionTemplates.length} 个模板`)
@@ -2595,6 +2624,23 @@ async function trainDrinkActionTemplate() {
     showStatusMessage('请先开启摄像头，再学习喝水动作')
     setTimeout(hideStatusMessage, 2000)
     return
+  }
+
+  if (drinkActionTemplates.length > 0) {
+    const result = await showModalDialog({
+      title: '管理喝水动作模板',
+      message: `当前已有 ${drinkActionTemplates.length} 个喝水动作模板。可以追加一个新模板，也可以覆盖旧模板重新学习。`,
+      buttons: [
+        { label: '取消', class: 'secondary' },
+        { label: '追加学习', class: 'primary' },
+        { label: '覆盖重学', class: 'danger' }
+      ],
+      showCheckbox: false
+    })
+    if (result.response === 0) return
+    drinkPendingTemplateMode = result.response === 2 ? 'replace' : 'append'
+  } else {
+    drinkPendingTemplateMode = 'append'
   }
 
   const prepareMs = settings.drinkTrainingPrepareMs || DEFAULTS.drinkTrainingPrepareMs
