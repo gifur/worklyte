@@ -20,7 +20,7 @@ export async function loadDailyStats() {
       lastDate: savedDate || null
     }
   } catch (err) {
-    logger.warn && logger.warn('stats.loadDailyStats failed', err)
+    logger.warn('stats.loadDailyStats failed', err)
     return { work: null, overtime: null, lastDate: null }
   }
 }
@@ -31,7 +31,7 @@ export async function saveDailyStats(date, stats) {
     await setStoreItem(key, stats)
     return true
   } catch (err) {
-    logger.warn && logger.warn('stats.saveDailyStats failed', err)
+    logger.warn('stats.saveDailyStats failed', err)
     return false
   }
 }
@@ -48,7 +48,7 @@ export async function loadDailyStatsForDate(date) {
       overtime: 0
     }
   } catch (err) {
-    logger.warn && logger.warn('stats.loadDailyStatsForDate failed', err)
+    logger.warn('stats.loadDailyStatsForDate failed', err)
     return {
       blinkReminders: 0,
       sitReminders: 0,
@@ -98,7 +98,8 @@ export async function resetAllStats() {
     await setStoreItem('worklyte.lastDate', new Date().toDateString())
     return true
   } catch (err) {
-    logger.error && logger.error('stats.resetAllStats failed', err)
+    logger.error('stats.resetAllStats failed', err)
     return false
   }
 }
+

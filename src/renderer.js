@@ -10,10 +10,9 @@ import * as faceLock from './lib/face-lock.js'
 import { PersonalizedDrinkTemplateDetector, dtwDistance, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
 import { createDiagnosticsUI, getErrorMessage } from './lib/diagnostics-ui.js'
 import { createModelManager } from './lib/model-manager.js'
+import logger, { logHotPath } from './lib/logger.js'
+import { DEFAULT_SETTINGS } from './lib/default-settings.js'
 
-// Logger shim: use exposed electron logger when available, fallback to console
-const _log = (typeof window !== 'undefined' && window.logger) ? window.logger : console
-const DEBUG_HOT_PATH = false
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
 const video = document.getElementById('video')
@@ -195,31 +194,31 @@ function initializeConfirmDialog() {
 
 async function notifyReminder(title, message, type = null, actions = []) {
   const externalActions = actions.map(action => action.label)
-  _log.info && _log.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
+  logger.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
   if (window.electronAPI?.showNotification) {
     try {
       const result = await window.electronAPI.showNotification(title, message, { actions: externalActions })
-      _log.info && _log.info('[NOTIFY] External notification result:', result)
+      logger.info('[NOTIFY] External notification result:', result)
       if (result?.success && result?.action) {
-        _log.info && _log.info('[NOTIFY] External notification result:', result)
-        _log.info && _log.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
+        logger.info('[NOTIFY] External notification result:', result)
+        logger.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
         const matchedAction = actions.find(a => a.label === result.action)
         if (matchedAction?.callback) {
-          _log.info && _log.info('[NOTIFY] Executing action callback for:', result.action)
+          logger.info('[NOTIFY] Executing action callback for:', result.action)
           try {
             matchedAction.callback()
-            _log.info && _log.info('[NOTIFY] Action callback executed successfully')
+            logger.info('[NOTIFY] Action callback executed successfully')
           } catch (error) {
-            _log.error && _log.error('[NOTIFY] Action callback failed:', error)
+            logger.error('[NOTIFY] Action callback failed:', error)
           }
         } else {
-          _log.warn && _log.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
+          logger.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
         }
       } else {
-        _log.info && _log.info('[NOTIFY] No action taken by user or notification failed')
+        logger.info('[NOTIFY] No action taken by user or notification failed')
       }
     } catch (err) {
-      _log.warn && _log.warn('[NOTIFY] External notification failed:', err)
+      logger.warn('[NOTIFY] External notification failed:', err)
     }
   }
 
@@ -232,9 +231,9 @@ async function notifyReminder(title, message, type = null, actions = []) {
       else if (type === 'sit') stats.sitReminders++
       else if (type === 'drink') stats.drinkReminders++
       await saveDailyStats(today, stats)
-      _log.info && _log.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
+      logger.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
     } catch (err) {
-      _log.warn && _log.warn('Failed to record reminder stats', err)
+      logger.warn('Failed to record reminder stats', err)
     }
   }
 }
@@ -242,7 +241,7 @@ async function notifyReminder(title, message, type = null, actions = []) {
 function resetBlinkTimer() {
   const before = lastBlinkTime
   lastBlinkTime = Date.now()
-  _log.info && _log.info(`[BLINK] Reset blink timer: before=${new Date(before).toISOString()}, after=${new Date(lastBlinkTime).toISOString()}`)
+  logger.info(`[BLINK] Reset blink timer: before=${new Date(before).toISOString()}, after=${new Date(lastBlinkTime).toISOString()}`)
   blinkFrameCount = 0
   eyeClosedFrameCount = 0
   eyeOpenFrameCount = 0
@@ -262,7 +261,6 @@ function sendFloatingData() {
     overtime: dailyOvertime,
     mode: currentMode
   }
-  //_log.debug && _log.debug('sending floating overlay data', payload)
   window.electronAPI.updateFloatingData(payload)
 } 
 
@@ -286,7 +284,7 @@ async function showPage(pageId) {
     }).then(result => result.response === 1)
     
     if (!shouldProceed) {
-      _log.info && _log.info('Page switch cancelled due to unsaved settings changes')
+      logger.info('Page switch cancelled due to unsaved settings changes')
       return
     }
   }
@@ -307,7 +305,7 @@ async function showPage(pageId) {
     nav.classList.toggle('active', page === pageId)
   })
   if (pageId === 'settingsPage') updateDiagnosticsDetailsUI()
-  _log.info && _log.info(`页面切换到：${pageId}`)
+  logger.info(`页面切换到：${pageId}`)
 }
 
 function setStatusText(element, text) {
@@ -319,7 +317,7 @@ function setStatusText(element, text) {
 function checkDelayEnd() {
   if (!delayEndTime) return
   if (Date.now() >= delayEndTime) {
-  _log.info && _log.info('delay ended, restoring detect mode')
+  logger.info('delay ended, restoring detect mode')
     delayEndTime = null
     clearInterval(delayTimer)
     delayTimer = null
@@ -331,7 +329,7 @@ function checkDelayEnd() {
 function setMode(mode, reason = '') {
   if (mode === currentMode) {
     if (mode === 'detect' && !detectionActive) {
-      _log.info && _log.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
+      logger.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
       resetBlinkTimer()
       startDetectionLoop()
     }
@@ -342,7 +340,7 @@ function setMode(mode, reason = '') {
   }
   currentMode = mode
   updateModeUI()
-  _log.info && _log.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
+  logger.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
   if (window.electronAPI?.notifyModeUpdate) {
     window.electronAPI.notifyModeUpdate(currentMode)
   }
@@ -355,7 +353,7 @@ function setMode(mode, reason = '') {
     setStatusText(statusFocus, '勿扰模式 已暂停')
   } else {
     stopDetectionLoop() // Ensure clean state
-    _log.info && _log.info('switching to detect mode; resetting blink timer')
+    logger.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
     setStatusText(statusBlink, '正在检测...')
     setStatusText(statusSit, '正在检测...')
@@ -380,7 +378,7 @@ function applyDelay(minutesOrMidnight) {
     delayMs = minutes * 60000
     label = `${minutes} 分钟`
   }
-  _log.info && _log.info(`delay mode enabled for ${label}`)
+  logger.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
   if (delayTimer) {
     clearInterval(delayTimer)
@@ -390,62 +388,7 @@ function applyDelay(minutesOrMidnight) {
   notifyReminder('Worklyte', `已延后检测 ${label}`)
 }
 
-const DEFAULTS = {
-  blinkTimeoutSec: 30,
-  sitTimeoutMin: 30,
-  sitFaceHeightRatioThreshold: 0.25,
-  focusPixelThreshold: 30,
-  yawThresholdDeg: 15,
-  focusConfirmFrames: 3,
-  drinkTimeoutMin: 10,
-  workTimeMorningStart: '09:00',
-  workTimeMorningEnd: '12:00',
-  workTimeAfternoonStart: '14:00',
-  workTimeAfternoonEnd: '17:30',
-  detectionIntervalMs: 100,
-  poseDetectionFrameStride: 2,
-  objectDetectionFrameStride: 3,
-  earThreshold: 0.21,
-  primaryMatchThreshold: 0.6,
-  earConsecutiveFrames: 2,
-  drinkDistanceThresholdPx: 60,
-  drinkDistanceRatio: 0.75,
-  drinkScoreThreshold: 3,
-  wristScoreThreshold: 0.35,
-  drinkApproachRatio: 0.03,
-  drinkGestureTimeoutMs: 2500,
-  drinkAtMouthFrames: 2,
-  drinkMotionDiffThreshold: 18,
-  drinkMotionMinChangedRatio: 0.08,
-  drinkMotionMinNonSkinRatio: 0.18,
-  drinkHandRoiRatio: 1.25,
-  drinkMouthOcclusionNonSkinRatio: 0.38,
-  drinkMouthOcclusionRoiWidthRatio: 0.72,
-  drinkMouthOcclusionRoiHeightRatio: 0.34,
-  drinkTemplateWindowFrames: 30,
-  drinkTemplateMinFrames: 8,
-  drinkTemplateThreshold: 0.36,
-  drinkNegativeTemplateThreshold: 0.42,
-  drinkTemplateSimilarityThreshold: 0.18,
-  drinkTrainingPrepareMs: 3000,
-  drinkTrainingDurationMs: 10000,
-  objectScoreThreshold: 0.6,
-  objectFallbackScoreThreshold: 0.2,
-  objectFaceProximityRatio: 0.35,
-  objectToHandDistanceRatio: 0.35,
-  objectOverlapThreshold: 0.4,
-  mouthProximityRatio: 0.14,
-  showFloatingBall: true,
-  showFloatingBallOnMain: false,
-  mode: 'detect',
-  autoStartOnBoot: false,
-  startMinimized: false,
-  closeAction: 'ask',
-  dontAskCloseAction: false,
-  eyeBasedBlinkDetection: false,
-  presenceStateStabilization: false,
-  enable3dEarWeighting: false
-}
+const DEFAULTS = DEFAULT_SETTINGS
 
 let settings = {}
 let currentMode = 'detect'
@@ -496,7 +439,7 @@ function setDiagnosticStatus(key, status, message = '') {
 
 const modelManager = createModelManager({
   win: window,
-  log: _log,
+  log: logger,
   setDiagnosticStatus,
   timeoutMs: MODEL_LOAD_TIMEOUT_MS,
   onFaceResults,
@@ -590,7 +533,7 @@ async function loadSettings () {
       // No electronAPI available; keep defaults
     }
   } catch (err) {
-    _log.warn && _log.warn('Failed to load settings from main store', err)
+    logger.warn('Failed to load settings from main store', err)
   }
   return merged
 }
@@ -604,9 +547,9 @@ async function saveSettings () {
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
-    _log.info && _log.info('Settings saved successfully')
+    logger.info('Settings saved successfully')
   } catch (err) {
-    _log.warn && _log.warn('settings save failed, fallback to localStorage', err)
+    logger.warn('settings save failed, fallback to localStorage', err)
   }
 }
 
@@ -617,7 +560,7 @@ async function loadDailyStats() {
     if (r.overtime != null) dailyOvertime = r.overtime
     if (r.lastDate) lastDate = r.lastDate
   } catch (err) {
-    _log.warn && _log.warn('Failed to load daily stats', err)
+    logger.warn('Failed to load daily stats', err)
   }
 }
 
@@ -626,7 +569,7 @@ async function saveDailyStats(date, statsObj) {
   try {
     await stats.saveDailyStats(date, statsObj)
   } catch (err) {
-    _log.warn && _log.warn('Failed to save daily stats', err)
+    logger.warn('Failed to save daily stats', err)
   }
 }
 
@@ -727,7 +670,7 @@ function updateStatsDisplay(stats) {
 function initStatsChart() {
   if (!statsChartCanvas) return
   if (!window.Chart) {
-    _log.warn && _log.warn('Chart.js is not loaded, chart will not be displayed')
+    logger.warn('Chart.js is not loaded, chart will not be displayed')
     return
   }
   const ctx = statsChartCanvas.getContext('2d')
@@ -850,7 +793,7 @@ async function updateStatsChart(startDate, endDate) {
   statsChart.data.datasets[3].data = workTimeData
   statsChart.data.datasets[4].data = overtimeData
   statsChart.update()
-  _log.info && _log.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
+  logger.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
 }
 
 
@@ -861,10 +804,10 @@ function loadPackageInfo() {
       if (aboutAuthorEl) aboutAuthorEl.textContent = info.author || '未知'
       if (aboutVersionEl) aboutVersionEl.textContent = info.version || '1.0.0'
       if (appVersionEl) appVersionEl.textContent = info.version || '1.0.0'
-      _log.info && _log.info('Loaded package info:', info)
+      logger.info('Loaded package info:', info)
     }
   }).catch(err => {
-    _log.warn && _log.warn('Failed to load package info', err)
+    logger.warn('Failed to load package info', err)
   })
 }
 
@@ -878,7 +821,7 @@ async function refreshStats() {
     selectedDates.push(new Date())
   }
 
-  _log.info && _log.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
+  logger.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
   const period = periodSelect ? periodSelect.value : 'day'
   let startDate, endDate
 
@@ -909,12 +852,12 @@ async function refreshStats() {
   updateStatsDisplay(stats)
   await renderStatsDetails(startDate, endDate, period)
   await updateStatsChart(startDate, endDate)
-  _log.info && _log.info(`Refreshed stats for period ${period}:`, stats)
+  logger.info(`Refreshed stats for period ${period}:`, stats)
 }
 
 async function renderStatsDetails(startDate, endDate, period) {
   if (!detailsGrid) {
-    _log.warn && _log.warn('detailsGrid element not found, cannot render details')
+    logger.warn('detailsGrid element not found, cannot render details')
     return
   }
 
@@ -970,7 +913,7 @@ async function renderStatsDetails(startDate, endDate, period) {
   }
 
   detailsGrid.innerHTML = cells.join('')
-  _log.info && _log.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
+  logger.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
 }
 
 async function resetAllStats() {
@@ -982,12 +925,12 @@ async function resetAllStats() {
       dailyWorkTime = 0
       dailyOvertime = 0
       await refreshStats()
-      _log.info && _log.info('All statistics data has been reset')
+      logger.info('All statistics data has been reset')
     } else {
-      _log.error && _log.error('stats.resetAllStats returned false')
+      logger.error('stats.resetAllStats returned false')
     }
   } catch (err) {
-    _log.error && _log.error('Failed to reset stats', err)
+    logger.error('Failed to reset stats', err)
   }
 }
 
@@ -1013,7 +956,7 @@ function initStatsPage() {
       }
     })
   } else {
-    _log.warn && _log.warn('Flatpickr not loaded, date picker will not be available')
+    logger.warn('Flatpickr not loaded, date picker will not be available')
   }
 
   // Event listeners
@@ -1059,7 +1002,7 @@ function applySettingsFromForm () {
   settings.enable3dEarWeighting = settingsForm.elements['enable3dEarWeighting'].checked
   settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
   settings.startMinimized = settingsForm.elements['startMinimized'].checked
-  settings.closeAction = settingsForm.elements['closeAction']?.value || 'ask'
+  settings.closeAction = settingsForm.elements['closeAction']?.value || DEFAULTS.closeAction
   settings.dontAskCloseAction = settings.closeAction !== 'ask'
 }
 
@@ -1089,7 +1032,7 @@ function populateSettingsForm () {
   settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
   settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
   if (settingsForm.elements['closeAction']) {
-    const selected = settings.closeAction || 'ask'
+    const selected = settings.closeAction || DEFAULTS.closeAction
     Array.from(settingsForm.elements['closeAction']).forEach(radio => {
       if (radio.value === selected) radio.checked = true
     })
@@ -1117,7 +1060,7 @@ async function loadPrimaryFaceFromStore() {
     primaryFace = pf
     updatePrimaryStatusUI()
   } catch (err) {
-    _log.warn && _log.warn('Failed to load primary face from store', err)
+    logger.warn('Failed to load primary face from store', err)
     primaryFace = null
     updatePrimaryStatusUI()
   }
@@ -1127,7 +1070,7 @@ async function loadPrimaryFaceFromStore() {
 if (settingsForm) {
   settingsForm.addEventListener('change', () => {
     hasUnsavedSettingsChanges = true
-    _log.info && _log.info('Settings form changed, unsaved changes detected')
+    logger.info('Settings form changed, unsaved changes detected')
   })
 }
 
@@ -1169,7 +1112,7 @@ async function autoStartCamera () {
   try {
     cams = await listCameras()
   } catch (err) {
-    console.warn('listCameras failed', err)
+    logger.warn('listCameras failed', err)
   }
 
   try {
@@ -1185,7 +1128,7 @@ async function autoStartCamera () {
         opened = true
         return true
       } catch (err) {
-        console.warn(`Failed to open camera ${cams[i].label}`, err)
+        logger.warn(`Failed to open camera ${cams[i].label}`, err)
       }
     }
 
@@ -1204,10 +1147,10 @@ async function ensureVideoPlaying () {
     video.setAttribute('autoplay', '')
     try {
       await video.play()
-      console.info('video playback restored')
+      logger.info('video playback restored')
       return true
     } catch (err) {
-      console.warn('ensureVideoPlaying: video.play failed', err)
+      logger.warn('ensureVideoPlaying: video.play failed', err)
       return false
     }
   }
@@ -1245,7 +1188,7 @@ async function startCamera () {
     }
   } catch (err) {
     setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
-    console.error('Failed to open camera', err)
+    logger.error('Failed to open camera', err)
   }
 }
 
@@ -1308,7 +1251,7 @@ function attachEvents () {
     try {
       if (focusStateDetector && settings.focusConfirmFrames) focusStateDetector.setConfirmFrames(settings.focusConfirmFrames)
     } catch (err) {
-      _log.warn && _log.warn('Failed to update focusStateDetector confirmFrames', err)
+      logger.warn('Failed to update focusStateDetector confirmFrames', err)
     }
     showStatusMessage('设置已保存')
     setTimeout(hideStatusMessage, 1800)
@@ -1319,19 +1262,19 @@ function attachEvents () {
     restoreDefaultsBtn.addEventListener('click', async () => {
       const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
       if (confirmed) {
-        console.log('User confirmed restoring settings to defaults')
+        logger.info('User confirmed restoring settings to defaults')
         const newSettings = await window.electronAPI.resetSettings()
-        console.log('Reset settings returned:', newSettings)
+        logger.info('Reset settings returned:', newSettings)
         settings = newSettings
-        console.log('Settings object updated to:', settings)
+        logger.info('Settings object updated to:', settings)
         populateSettingsForm()
         updateAutoStartStatus()
         updateModeUI()
         showStatusMessage('已还原到默认设置')
         setTimeout(hideStatusMessage, 1800)
-        console.log('Settings restored to defaults, UI updated')
+        logger.info('Settings restored to defaults, UI updated')
       } else {
-        console.log('User cancelled restoring settings to defaults')
+        logger.info('User cancelled restoring settings to defaults')
       }
     })
   }
@@ -1380,7 +1323,7 @@ function attachEvents () {
       showStatusMessage('使用用户已注册')
       setTimeout(hideStatusMessage, 1800)
     } catch (err) {
-      _log.warn && _log.warn('Failed to register primary face', err)
+      logger.warn('Failed to register primary face', err)
       showStatusMessage('注册失败，请重试')
       setTimeout(hideStatusMessage, 1800)
     }
@@ -1402,7 +1345,7 @@ function attachEvents () {
         setTimeout(hideStatusMessage, 1500)
       }
     } catch (err) {
-      _log.warn && _log.warn('Failed to clear primary face', err)
+      logger.warn('Failed to clear primary face', err)
       showStatusMessage('停用失败')
       setTimeout(hideStatusMessage, 1500)
     }
@@ -1467,7 +1410,7 @@ let focusStateDetector = null
 let primaryFace = null
 let primaryLockEnabled = false
 let primaryMatch = false
-const PRIMARY_DEFAULT_THRESHOLD = 0.6
+const PRIMARY_DEFAULT_THRESHOLD = DEFAULTS.primaryMatchThreshold
 let primaryMatchThreshold = PRIMARY_DEFAULT_THRESHOLD
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
@@ -1519,10 +1462,10 @@ async function onFaceResults(results) {
       if (!cand) cand = faceLock.createDescriptorFromLandmarks(landmarks, overlay)
       const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
       primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
-      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
+      logHotPath('debug', '[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
       hasFace = primaryMatch
     } catch (err) {
-      _log.warn && _log.warn('Face-lock compare failed', err)
+      logger.warn('Face-lock compare failed', err)
       hasFace = false
     }
   }
@@ -1532,7 +1475,7 @@ async function onFaceResults(results) {
   if (settings.presenceStateStabilization) {
     const stabilized = presenceStabilizer.update(hasFace, isPresent, now)
     if (stabilized.committed) {
-      console.log(`[PRESENCE] Committing stabilized state change to: ${stabilized.nextPresence ? '有人' : '无人'}`)
+      logger.info(`[PRESENCE] Committing stabilized state change to: ${stabilized.nextPresence ? '有人' : '无人'}`)
       updatePresence(stabilized.nextPresence)
       if (!stabilized.nextPresence && now - lastFaceSeenTime > 1000) {
         setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
@@ -1564,7 +1507,7 @@ async function onFaceResults(results) {
   lastFaceSeenTime = Date.now()
 
   if (toggleOverlay?.checked) {
-    //console.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
+    //logger.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
 
     // Draw face mesh
     ctx.strokeStyle = 'rgba(0,255,0,0.8)'
@@ -1633,13 +1576,13 @@ async function onFaceResults(results) {
           eyeClosedFrameCount = 0
           if (duration >= 40 && duration < 1400) {
             lastBlinkTime = Date.now()
-            if (DEBUG_HOT_PATH) console.debug(`[BLINK] Blink detected after ${duration}ms`)
+            logHotPath('debug', `[BLINK] Blink detected after ${duration}ms`)
           }
         }
       }
     } else {
       // Eyes not detected, pause blink detection
-      if (DEBUG_HOT_PATH) console.debug('[BLINK] Eyes not detected, pausing blink detection')
+      logHotPath('debug', '[BLINK] Eyes not detected, pausing blink detection')
       // Reset blink state when eyes are not detected
       isEyesClosed = false
       eyeClosedFrameCount = 0
@@ -1680,7 +1623,7 @@ async function onFaceResults(results) {
   const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
   const thresholdPx = overlay.height * ratioThreshold
   const isSitting = faceBox.height > thresholdPx
-  if (DEBUG_HOT_PATH) console.debug('face sitting detection', {
+  logHotPath('debug', 'face sitting detection', {
     faceHeight: faceBox.height,
     overlayHeight: overlay.height,
     ratioThreshold,
@@ -1699,10 +1642,10 @@ async function onFaceResults(results) {
 function startDetectionLoop () {
   if (!modelsLoaded || !faceMesh) {
     setDiagnosticStatus('faceMesh', 'unavailable', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型不可用')
-    console.warn('FaceMesh unavailable; starting degraded detection loop')
+    logger.warn('FaceMesh unavailable; starting degraded detection loop')
   }
   if (detectionActive) {
-    console.info('detection loop already active, skipping start')
+    logger.info('detection loop already active, skipping start')
     return
   }
   if (detectionTimerId) {
@@ -1710,30 +1653,28 @@ function startDetectionLoop () {
     detectionTimerId = null
   }
   detectionActive = true
-  console.info('startDetectionLoop triggered')
+  logger.info('startDetectionLoop triggered')
 
   const detectionCallback = async () => {
     if (!detectionActive) return
 
     if (document.visibilityState === 'hidden') {
-      if (DEBUG_HOT_PATH) {
-        console.debug('document hidden, continuing background detection')
-        console.debug('hidden-state detection keepalive tick')
-      }
+      logHotPath('debug', 'document hidden, continuing background detection')
+      logHotPath('debug', 'hidden-state detection keepalive tick')
     }
 
     try {
       if (video.paused && currentMode === 'detect') {
         const resumed = await ensureVideoPlaying()
         if (resumed) {
-          console.info('video playback resumed during detection')
+          logger.info('video playback resumed during detection')
         } else {
-          console.warn('video playback could not be restored during detection')
+          logger.warn('video playback could not be restored during detection')
         }
       }
 
       if (video.readyState < 2) {
-        if (DEBUG_HOT_PATH) console.debug('video not ready, retrying detection tick')
+        logHotPath('debug', 'video not ready, retrying detection tick')
         return
       }
 
@@ -1753,7 +1694,7 @@ function startDetectionLoop () {
           await faceMesh.send({ image: video })
         } catch (err) {
           setDiagnosticStatus('faceMesh', 'unavailable', `人脸检测运行失败：${getErrorMessage(err)}`)
-          console.warn('faceMesh.send error', err)
+          logger.warn('faceMesh.send error', err)
           currentFaceLandmarks = null
         }
       } else {
@@ -1769,7 +1710,7 @@ function startDetectionLoop () {
           currentObjectDetections = detections
           renderObjectDetections(detections)
         } catch (err) {
-          console.warn('object detection error', err)
+          logger.warn('object detection error', err)
           currentObjectDetections = []
         }
       } else {
@@ -1785,7 +1726,7 @@ function startDetectionLoop () {
           poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
           lastPoseResults = poses && poses.length > 0 ? poses[0] : null
         } catch (err) {
-          console.warn('pose detect error', err)
+          logger.warn('pose detect error', err)
         }
       } else if (lastPoseResults) {
         poses = [lastPoseResults]
@@ -1797,7 +1738,7 @@ function startDetectionLoop () {
           await holistic.send({ image: video })
           holisticResultsForFrame = currentHolisticResults
         } catch (err) {
-          console.warn('holistic.send error', err)
+          logger.warn('holistic.send error', err)
           currentHolisticResults = null
         }
       } else if (!needsHolistic) {
@@ -1813,13 +1754,13 @@ function startDetectionLoop () {
         detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
         if (pose) {
           const poseSittingResult = detectSittingByPose(pose)
-          if (DEBUG_HOT_PATH) console.debug('[DETECT] Pose sitting result:', poseSittingResult)
+          logHotPath('debug', '[DETECT] Pose sitting result:', poseSittingResult)
           detectFocusByPose(pose)
         }
       }
       updateDrinkStatus()
     } catch (err) {
-      console.error('unexpected detection error', err)
+      logger.error('unexpected detection error', err)
     } finally {
       if (detectionActive) {
         detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
@@ -1840,7 +1781,7 @@ function stopDetectionLoop () {
   lastPoseResults = null
   currentObjectDetections = []
   currentHolisticResults = null
-  console.info('detection loop stopped')
+  logger.info('detection loop stopped')
 }
 
 function updatePresence (present) {
@@ -1861,7 +1802,7 @@ function updatePresence (present) {
     // present -> absent
     presenceDuration += duration
     lastAbsenceTime = now
-    console.info('[PRESENCE] Transition: present -> absent, resetting blink and sitting timers')
+    logger.info('[PRESENCE] Transition: present -> absent, resetting blink and sitting timers')
     resetBlinkTimer()
     clearSittingTimer()
     updateBlinkStatus()
@@ -1870,20 +1811,20 @@ function updatePresence (present) {
     try {
       updateFocus(false)
     } catch (err) {
-      _log.warn && _log.warn('Failed to clear focus state on absence', err)
+      logger.warn('Failed to clear focus state on absence', err)
     }
   } else {
     // absent -> present
     absenceDuration += duration
     lastPresenceTime = now
-    console.info('[PRESENCE] Transition: absent -> present, resetting blink timer and drink timer')
+    logger.info('[PRESENCE] Transition: absent -> present, resetting blink timer and drink timer')
     resetBlinkTimer()
     // Reset drink timer so reminders don't fire for absence period
     lastDrinkTime = Date.now()
-    _log.info && _log.info('[PRESENCE] Presence regained — reset lastDrinkTime')
+    logger.info('[PRESENCE] Presence regained — reset lastDrinkTime')
     // Reset sitting timer so we don't carry over absence period
     resetSittingTimer()
-    _log.info && _log.info('[PRESENCE] Presence regained — reset sitting timer')
+    logger.info('[PRESENCE] Presence regained — reset sitting timer')
   }
 
   // Persist a simple presence marker for external inspection when absent
@@ -1906,14 +1847,14 @@ function updatePresence (present) {
 
 function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
-  if (DEBUG_HOT_PATH) console.debug(`[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
+  logHotPath('debug', `[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
     statusBlink.textContent = '刚刚有眨眼'
   } else {
     statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
   }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
-    console.log(`[BLINK] Triggering blink reminder`)
+    logger.info(`[BLINK] Triggering blink reminder`)
     notifyReminder('Worklyte', '请记得眨眼哦', 'blink')
     lastBlinkTime = Date.now()
   }
@@ -1924,28 +1865,28 @@ function clearSittingTimer() {
   sittingStart = null
   sitReminderActive = false
   lastSitReminderAt = null
-  if (DEBUG_HOT_PATH) console.debug('[SITTING] Cleared sitting timer due to absence')
+  logHotPath('debug', '[SITTING] Cleared sitting timer due to absence')
 }
 
 function resetSittingTimer() {
   sittingStart = Date.now()
   sitReminderActive = false
   lastSitReminderAt = null
-  if (DEBUG_HOT_PATH) console.debug('[RESET] Sitting timer reset')
+  logHotPath('debug', '[RESET] Sitting timer reset')
 }
 
 function updateSitting (isSitting) {
   const now = Date.now()
   const threshold = settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin
 
-  //console.log(`[SITTING] updateSitting called: isSitting=${isSitting}, sittingStart=${sittingStart ? new Date(sittingStart).toISOString() : 'null'}, sitReminderActive=${sitReminderActive}, threshold=${threshold}`)
+  //logger.info(`[SITTING] updateSitting called: isSitting=${isSitting}, sittingStart=${sittingStart ? new Date(sittingStart).toISOString() : 'null'}, sitReminderActive=${sitReminderActive}, threshold=${threshold}`)
 
   if (isSitting) {
     if (!sittingStart) {
       sittingStart = now
       sitReminderActive = false
       lastSitReminderAt = null
-      if (DEBUG_HOT_PATH) console.debug(`[SITTING] Started sitting at ${new Date(sittingStart).toISOString()}`)
+      logHotPath('debug', `[SITTING] Started sitting at ${new Date(sittingStart).toISOString()}`)
     }
 
     const elapsedMin = (now - sittingStart) / 1000 / 60
@@ -1955,28 +1896,28 @@ function updateSitting (isSitting) {
       if (!sitReminderActive && elapsedMin >= threshold) {
         sitReminderActive = true
         lastSitReminderAt = now
-        console.log(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
+        logger.info(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
         notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
           {
             label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              if (DEBUG_HOT_PATH) console.debug('[SITTING] Resetting sitting timer')
+              logHotPath('debug', '[SITTING] Resetting sitting timer')
               //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
         ])
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
-        console.log(`[SITTING] Triggering repeated sit reminder`)
+        logger.info(`[SITTING] Triggering repeated sit reminder`)
         notifyReminder('Worklyte', '还坐着呀，请起身活动下', 'sit', [
           {
             label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
-              if (DEBUG_HOT_PATH) console.debug('[SITTING] Resetting sitting timer')
+              logHotPath('debug', '[SITTING] Resetting sitting timer')
               //notifyReminder('Worklyte', '已重置久坐计时')
             }
           }
@@ -1984,7 +1925,7 @@ function updateSitting (isSitting) {
       }
     }
   } else {
-    if (DEBUG_HOT_PATH) console.debug('[SITTING] Not sitting, resetting timers')
+    logHotPath('debug', '[SITTING] Not sitting, resetting timers')
     sittingStart = null
     sitReminderActive = false
     lastSitReminderAt = null
@@ -1998,7 +1939,7 @@ function updateFocus (isFocused) {
   statusFocus.textContent = isFocused ? '注视中' : '未注视'
   if (!isFocused && currentMode === 'detect') {
     // 在检测模式下，未注视也可以继续跟踪状态
-    if (DEBUG_HOT_PATH) console.debug('focus lost, continuing detection')
+    logHotPath('debug', 'focus lost, continuing detection')
   }
   sendFloatingData()
 }
@@ -2066,7 +2007,7 @@ function isObjectNearPoint(detection, point, faceBox) {
   const dy = center.y - point.y
   const dist = Math.sqrt(dx * dx + dy * dy)
   // threshold relative to face size (adaptive)
-  const threshold = (faceBox.height || overlay.height) * (settings.objectToHandDistanceRatio || 0.35)
+  const threshold = (faceBox.height || overlay.height) * (settings.objectToHandDistanceRatio || DEFAULTS.objectToHandDistanceRatio)
   return dist <= threshold
 }
 
@@ -2094,7 +2035,7 @@ function isObjectNearFace(detection, faceBox, faceLandmarks) {
   const overlapArea = overlapX * overlapY
   const objArea = objBox.width * objBox.height
   if (objArea <= 0) return false
-  const overlapThreshold = (settings.objectOverlapThreshold || 0.4)
+  const overlapThreshold = (settings.objectOverlapThreshold || DEFAULTS.objectOverlapThreshold)
   if (overlapArea / objArea > overlapThreshold) return true
 
   const center = getBoxCenter(objBox)
@@ -2226,7 +2167,7 @@ function sampleMotionBox(box, previousSample) {
       nonSkinRatio: nonSkin / total
     }
   } catch (err) {
-    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Motion sample failed', err)
+    logHotPath('debug', '[DRINK] Motion sample failed', err)
     return null
   }
 }
@@ -2255,7 +2196,7 @@ function sampleBoxAppearance(box) {
     }
     return { nonSkinRatio: nonSkin / total }
   } catch (err) {
-    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Appearance sample failed', err)
+    logHotPath('debug', '[DRINK] Appearance sample failed', err)
     return null
   }
 }
@@ -2463,11 +2404,11 @@ async function loadDrinkActionTemplates() {
       ? stored.map(normalizeDrinkActionTemplate).filter(Boolean)
       : []
     updateDrinkTemplateStatusUI()
-    _log.info && _log.info('[DRINK-ML] Loaded drink action templates', drinkActionTemplates.length)
+    logger.info('[DRINK-ML] Loaded drink action templates', drinkActionTemplates.length)
   } catch (err) {
     drinkActionTemplates = []
     updateDrinkTemplateStatusUI()
-    _log.warn && _log.warn('[DRINK-ML] Failed to load drink action templates', err)
+    logger.warn('[DRINK-ML] Failed to load drink action templates', err)
   }
 }
 
@@ -2516,7 +2457,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
   if (sequence.length < minFrames) {
     showStatusMessage(`学习失败：${getDrinkTrainingFailureAdvice(sequence.length, minFrames, drinkPendingTemplateKind)}`, 'error')
     setTimeout(hideStatusMessage, 3000)
-    _log.warn && _log.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
+    logger.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
     drinkTrainingSamples = []
     return
   }
@@ -2526,7 +2467,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
     if (!quality.ok) {
       showStatusMessage(`学习失败：${quality.advice}`, 'error')
       setTimeout(hideStatusMessage, 6000)
-      _log.warn && _log.warn('[DRINK-ML] Training failed: low-quality positive sample', { frames: sequence.length, reason, advice: quality.advice })
+      logger.warn('[DRINK-ML] Training failed: low-quality positive sample', { frames: sequence.length, reason, advice: quality.advice })
       drinkTrainingSamples = []
       return
     }
@@ -2561,7 +2502,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
     : `喝水动作学习完成：${sequence.length} 帧，当前 ${savedGroups.positiveCount} 个喝水模板。${successAdvice}`
   showStatusMessage(successText, isNegativeTemplate ? 'negative' : 'positive')
   setTimeout(hideStatusMessage, successAdvice ? 5000 : 2500)
-  _log.info && _log.info('[DRINK-ML] Saved drink action template', {
+  logger.info('[DRINK-ML] Saved drink action template', {
     frames: sequence.length,
     positiveCount: savedGroups.positiveCount,
     negativeCount: savedGroups.negativeCount,
@@ -2688,8 +2629,8 @@ function detectPersonalizedDrinking(holisticResults) {
 
   const result = drinkTemplateDetector.update(holisticResults)
   lastDrinkTemplateMatch = result.match
-  if (DEBUG_HOT_PATH && result.match) {
-    _log.debug && _log.debug('[DRINK-ML] Template match', {
+  if (result.match) {
+    logHotPath('debug', '[DRINK-ML] Template match', {
       matched: result.match.matched,
       blockedByNegative: result.match.blockedByNegative,
       score: result.match.score,
@@ -2708,7 +2649,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     if (lastDrinkTemplateMatch?.blockedByNegative) {
       resetDrinkGestureState()
       drinkDetector.reset()
-      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK-ML] Negative template matched; skipping fallback drink rules for this frame')
+      logHotPath('debug', '[DRINK-ML] Negative template matched; skipping fallback drink rules for this frame')
       return
     }
     if (personalizedConfirmed) {
@@ -2716,7 +2657,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
       drinkDetector.reset()
       if (isPresent) {
         lastDrinkTime = Date.now()
-        _log.info && _log.info('[DRINK-ML] Personalized drink action confirmed')
+        logger.info('[DRINK-ML] Personalized drink action confirmed')
       }
       return
     }
@@ -2765,8 +2706,8 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const fallbackDetection = allCandidates.find(d => d.score > (settings.objectFallbackScoreThreshold || DEFAULTS.objectFallbackScoreThreshold) && isPotentialDrinkCandidate(d) && isNearHandOrFace(d, leftWrist, rightWrist, faceBox, faceLandmarks))
   const candidateObject = waterDetection || fallbackDetection || null
   const candidateUsedFallback = !!fallbackDetection && !waterDetection
-  if (DEBUG_HOT_PATH && candidateUsedFallback) {
-    _log.debug && _log.debug('[DRINK] Using fallback drink candidate', fallbackDetection)
+  if (candidateUsedFallback) {
+    logHotPath('debug', '[DRINK] Using fallback drink candidate', fallbackDetection)
   }
 
   const objectNearFace = candidateObject && faceBox && isObjectNearFace(candidateObject, faceBox, faceLandmarks)
@@ -2840,8 +2781,8 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     resetDrinkGestureState()
   }
   const drank = fallbackAllowed && gestureConfirmed && drinkScore >= scoreThreshold
-  if (DEBUG_HOT_PATH && drinkEvidence.length > 0) {
-    _log.debug && _log.debug('[DRINK] Drink evidence', {
+  if (drinkEvidence.length > 0) {
+    logHotPath('debug', '[DRINK] Drink evidence', {
       score: drinkScore,
       threshold: scoreThreshold,
       fallbackAllowed,
@@ -2863,9 +2804,9 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     resetDrinkGestureState()
     if (isPresent) {
       lastDrinkTime = Date.now()
-      _log.info && _log.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
+      logger.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
     } else {
-      if (DEBUG_HOT_PATH) _log.debug && _log.debug('[DRINK] Drink action confirmed while absent - ignoring')
+      logHotPath('debug', '[DRINK] Drink action confirmed while absent - ignoring')
     }
   }
 
@@ -2874,7 +2815,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
-    _log.info && _log.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
+    logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
     notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
   }
@@ -2884,7 +2825,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
 function detectSittingByPose (pose) {
   // Do not perform sitting detection when no user is present
   if (!isPresent) {
-    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Skipping sitting detection because no user is present')
+    logHotPath('debug', '[POSE] Skipping sitting detection because no user is present')
     // Ensure timers are cleared while absent
     clearSittingTimer()
     return null
@@ -2892,11 +2833,11 @@ function detectSittingByPose (pose) {
 
   const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, { torsoRatioThreshold: settings.sitFaceHeightRatioThreshold || DEFAULTS.sitFaceHeightRatioThreshold })
   if (res == null || res.isSitting === null) {
-    if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Not enough keypoints for sitting detection (delegated)')
+    logHotPath('debug', '[POSE] Not enough keypoints for sitting detection (delegated)')
     return null
   }
   lastPoseSitting = res.isSitting
-  if (DEBUG_HOT_PATH) _log.debug && _log.debug('[POSE] Sitting detection (delegated)', res)
+  logHotPath('debug', '[POSE] Sitting detection (delegated)', res)
   updateSitting(res.isSitting)
   return res.isSitting
 }
@@ -2908,12 +2849,12 @@ function detectFocusByPose (pose) {
     try {
       focusStateDetector?.reset()
     } catch (err) {
-      _log.warn && _log.warn('Failed to reset focusStateDetector when not present', err)
+      logger.warn('Failed to reset focusStateDetector when not present', err)
     }
     updateFocus(false)
     return
   }
-  const res = evaluateFocusFromPose(pose, toPixelPoint, { thresholdPx: settings.focusPixelThreshold || 30 })
+  const res = evaluateFocusFromPose(pose, toPixelPoint, { thresholdPx: settings.focusPixelThreshold || DEFAULTS.focusPixelThreshold })
   if (!res || res.isFacing === null) {
     const confirmed = focusStateDetector?.update(null)
     if (confirmed === true) updateFocus(true)
@@ -2932,7 +2873,7 @@ function detectFocusByPose (pose) {
     try {
       focusStateDetector?.forceState(true)
     } catch (err) {
-      _log.warn && _log.warn('Failed to force focus state true', err)
+      logger.warn('Failed to force focus state true', err)
     }
     updateFocus(true)
     return
@@ -2942,7 +2883,7 @@ function detectFocusByPose (pose) {
     try {
       focusStateDetector?.forceState(false)
     } catch (err) {
-      _log.warn && _log.warn('Failed to force focus state false', err)
+      logger.warn('Failed to force focus state false', err)
     }
     updateFocus(false)
     return
@@ -3105,7 +3046,7 @@ function isWorkTime() {
   const inWorkRange = ranges.some(([start, end]) => time >= start && time < end)
 
   const result = inWorkRange
-  if (DEBUG_HOT_PATH) console.debug('Work time evaluation', { date: now.toDateString(), time, ranges, result })
+  logHotPath('debug', 'Work time evaluation', { date: now.toDateString(), time, ranges, result })
   return result
 }
 
@@ -3150,12 +3091,12 @@ async function setup () {
   try {
     focusStateDetector = new FocusStateDetector({ confirmFrames: settings.focusConfirmFrames || DEFAULTS.focusConfirmFrames })
   } catch (err) {
-    _log.warn && _log.warn('Failed to instantiate focusStateDetector', err)
+    logger.warn('Failed to instantiate focusStateDetector', err)
     focusStateDetector = null
   }
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
-  currentMode = settings.mode || 'detect'
+  currentMode = settings.mode || DEFAULTS.mode
   await initI18n('zh-CN')
   await loadPackageInfo()
   await loadModels()
@@ -3168,10 +3109,10 @@ async function setup () {
       const modelServerUrl = await window.electronAPI.getModelServerUrl()
       const faceApiModelsUrl = `${modelServerUrl}/assets/models/face-api`
       const ok = await faceLock.initFaceApi(faceApiModelsUrl)
-      _log.info && _log.info('[FACE-LOCK] faceapi init:', ok, 'modelsUrl:', faceApiModelsUrl)
+      logger.info('[FACE-LOCK] faceapi init:', ok, 'modelsUrl:', faceApiModelsUrl)
     }
   } catch (err) {
-    _log.warn && _log.warn('faceapi init attempt failed', err)
+    logger.warn('faceapi init attempt failed', err)
   }
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
@@ -3181,13 +3122,13 @@ async function setup () {
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {
     window.electronAPI.onCheckUnsaved(() => {
-      console.log('Received check-unsaved request, sending result:', hasUnsavedSettingsChanges)
+      logger.info('Received check-unsaved request, sending result:', hasUnsavedSettingsChanges)
       window.electronAPI.sendUnsavedResult(hasUnsavedSettingsChanges)
     })
   }
   if (window.electronAPI?.onShowUnsavedDialog) {
     window.electronAPI.onShowUnsavedDialog(async () => {
-      console.log('Received show-unsaved-dialog request')
+      logger.info('Received show-unsaved-dialog request')
       const result = await showModalDialog({
         title: '未保存的设置',
         message: '您有未保存的设置更改。关闭程序将丢失这些更改。',
@@ -3211,27 +3152,27 @@ async function setup () {
   }
   if (window.electronAPI?.onShowCloseDialog) {
     window.electronAPI.onShowCloseDialog(async () => {
-      console.log('Received close-dialog request from main process')
+      logger.info('Received close-dialog request from main process')
       const result = await openCloseDialog()
-      console.log('User selected close dialog option:', result)
+      logger.info('User selected close dialog option:', result)
       window.electronAPI.sendCloseDialogResult(result)
     })
   }
   if (window.electronAPI?.onPostponeDetection) {
     window.electronAPI.onPostponeDetection((option) => {
-      console.info('Received postpone detection request from main process:', option)
+      logger.info('Received postpone detection request from main process:', option)
       applyDelay(option)
     })
   }
   if (window.electronAPI?.onEnterDndMode) {
     window.electronAPI.onEnterDndMode(() => {
-      console.info('Received enter DND mode request from main process')
+      logger.info('Received enter DND mode request from main process')
       setMode('dnd', 'system')
     })
   }
   if (window.electronAPI?.onRestoreDetection) {
     window.electronAPI.onRestoreDetection(() => {
-      console.info('Received restore detection request from main process')
+      logger.info('Received restore detection request from main process')
       setMode('detect', 'restore')
     })
   }
@@ -3245,17 +3186,17 @@ async function setup () {
   await autoStartCamera()
 
   document.addEventListener('visibilitychange', () => {
-    console.info('document visibility changed: ', document.visibilityState)
+    logger.info('document visibility changed: ', document.visibilityState)
     if (document.visibilityState === 'visible' && currentMode === 'detect' && !detectionActive) {
-      console.info('restoring detection after visibility change')
+      logger.info('restoring detection after visibility change')
       startDetectionLoop()
     }
   })
 
   window.addEventListener('focus', () => {
-    console.info('window focused')
+    logger.info('window focused')
     if (currentMode === 'detect' && !detectionActive) {
-      console.info('restoring detection after focus')
+      logger.info('restoring detection after focus')
       startDetectionLoop()
     }
   })
@@ -3263,9 +3204,9 @@ async function setup () {
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
       notifyReminder('Worklyte', '程序已启动')
-      console.log('App started in minimized mode, showing notification')
+      logger.info('App started in minimized mode, showing notification')
     } else {
-      console.log('App started normally, no startup notification')
+      logger.info('App started normally, no startup notification')
     }
     //await window.electronAPI.minimizeToTray()
   }
@@ -3277,7 +3218,7 @@ async function updateWorkTime() {
 
   // Check if it's a new day
   if (currentDate !== lastDate) {
-    console.log(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
+    logger.info(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
     dailyWorkTime = 0
     dailyOvertime = 0
     lastDate = currentDate
@@ -3296,10 +3237,10 @@ async function updateWorkTime() {
   if (isPresent) {
     if (isWorkTime()) {
       dailyWorkTime += elapsedMin
-      if (DEBUG_HOT_PATH) console.debug(`Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
+      logHotPath('debug', `Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
     } else {
       dailyOvertime += elapsedMin
-      if (DEBUG_HOT_PATH) console.debug(`Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
+      logHotPath('debug', `Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
     }
     // Persist updated values (non-blocking)
       // Use throttled writes to avoid high-frequency persistence
@@ -3312,9 +3253,9 @@ async function updateWorkTime() {
     loadDailyStatsForDate(today).then(stats => {
       stats.workTime = dailyWorkTime
       stats.overtime = dailyOvertime
-      saveDailyStats(today, stats).catch(err => console.warn('Failed to save daily stats', err))
+      saveDailyStats(today, stats).catch(err => logger.warn('Failed to save daily stats', err))
     }).catch(err => {
-      console.warn('Failed to load daily stats for saving', err)
+      logger.warn('Failed to load daily stats for saving', err)
     })
 
     updateWorkTimeDisplay()
@@ -3324,17 +3265,21 @@ async function updateWorkTime() {
 
 // Global test function for debugging
 window.testSitReminder = function() {
-  console.log('[TEST] Manually triggering sit reminder...')
+  logger.info('[TEST] Manually triggering sit reminder...')
   // Simulate sitting for more than threshold
   const thresholdMs = (settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin) * 60 * 1000
   sittingStart = Date.now() - thresholdMs - 1000 // 1 second over threshold
   sitReminderActive = false
-  console.log(`[TEST] Set sittingStart to ${new Date(sittingStart).toISOString()}, threshold: ${settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin} min`)
+  logger.info(`[TEST] Set sittingStart to ${new Date(sittingStart).toISOString()}, threshold: ${settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin} min`)
 
   // Trigger updateSitting with isSitting = true
   updateSitting(true)
-  console.log('[TEST] Called updateSitting(true)')
+  logger.info('[TEST] Called updateSitting(true)')
 }
 
 initStatsPage()
 setup()
+
+
+
+

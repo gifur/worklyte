@@ -7,7 +7,7 @@ export async function getStoreItem(key) {
       return await window.electronAPI.getStoreItem(key)
     }
   } catch (err) {
-    logger.warn && logger.warn('store.getStoreItem failed', err)
+    logger.warn('store.getStoreItem failed', err)
   }
   return null
 }
@@ -18,7 +18,7 @@ export async function setStoreItem(key, value) {
       return await window.electronAPI.setStoreItem(key, value)
     }
   } catch (err) {
-    logger.warn && logger.warn('store.setStoreItem failed', err)
+    logger.warn('store.setStoreItem failed', err)
   }
   return false
 }
@@ -29,7 +29,7 @@ export async function deleteStoreItem(key) {
       return await window.electronAPI.deleteStoreItem(key)
     }
   } catch (err) {
-    logger.warn && logger.warn('store.deleteStoreItem failed', err)
+    logger.warn('store.deleteStoreItem failed', err)
   }
   return false
 }
@@ -40,7 +40,7 @@ export async function listStoreKeys() {
       return await window.electronAPI.listStoreKeys()
     }
   } catch (err) {
-    logger.warn && logger.warn('store.listStoreKeys failed', err)
+    logger.warn('store.listStoreKeys failed', err)
   }
   return []
 }
@@ -51,7 +51,7 @@ export async function getSettings() {
       return await window.electronAPI.getSettings()
     }
   } catch (err) {
-    logger.warn && logger.warn('store.getSettings failed', err)
+    logger.warn('store.getSettings failed', err)
   }
   return null
 }
@@ -62,7 +62,7 @@ export async function setSettings(settings) {
       return await window.electronAPI.setSettings(settings)
     }
   } catch (err) {
-    logger.warn && logger.warn('store.setSettings failed', err)
+    logger.warn('store.setSettings failed', err)
   }
   return false
 }
@@ -118,3 +118,4 @@ export async function flushStoreWrites() {
     }
   }
 }
+

@@ -16,7 +16,7 @@ class DndManager extends EventEmitter {
 
     this._unsupDEErrorShown = false
     this._errorLogged = {}
-    console.log('DndManager initialized with monitorDnd:', this.monitorDnd)
+    log.info('DndManager initialized with monitorDnd:', this.monitorDnd)
     if (this.monitorDnd) {
       this.start()
     }

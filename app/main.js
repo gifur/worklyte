@@ -8,13 +8,13 @@ import AutoLaunch from 'auto-launch'
 import express from 'express'
 import DndManager from './dndManager.js'
 import log from 'electron-log'
+import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
 log.transports.console.level = process.env.NODE_ENV === 'development' ? 'debug' : false
 
-// Shadow module-local console to route to electron-log so existing console.* calls are captured
-const console = log
+const logger = log
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,7 +29,7 @@ let modelServerPort = 3141
 let modelServerInstance = null
 
 async function startLocalModelServer () {
-  console.info('[MAIN] Starting local model server on port', modelServerPort)
+  logger.info('[MAIN] Starting local model server on port', modelServerPort)
   const staticPath = path.join(__dirname, '../assets')
   modelServer.use('/assets', express.static(staticPath))
 
@@ -39,25 +39,25 @@ async function startLocalModelServer () {
     server.once('listening', () => {
       modelServerInstance = server
       modelServerPort = server.address().port
-      console.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
-      console.info('[MAIN] Serving static assets from', staticPath)
+      logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
+      logger.info('[MAIN] Serving static assets from', staticPath)
       resolve()
     })
 
     server.once('error', (err) => {
       if (err.code === 'EADDRINUSE') {
-        console.warn('[MAIN] Port 3141 already in use, falling back to an available port')
+        logger.warn('[MAIN] Port 3141 already in use, falling back to an available port')
         const fallback = modelServer.listen(0, '127.0.0.1')
         fallback.once('listening', () => {
           modelServerInstance = fallback
           modelServerPort = fallback.address().port
-          console.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
-          console.info('[MAIN] Serving static assets from', staticPath)
+          logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
+          logger.info('[MAIN] Serving static assets from', staticPath)
           resolve()
         })
         fallback.once('error', reject)
       } else {
-        console.error('[MAIN] Failed to start local model server', err)
+        logger.error('[MAIN] Failed to start local model server', err)
         reject(err)
       }
     })
@@ -86,7 +86,6 @@ function registerCspForSession(session, port) {
 }
 
 function updateCSP(port) {
-  console
   const windows = BrowserWindow.getAllWindows();
   windows.forEach(win => {
     registerCspForSession(win.webContents.session, port);
@@ -101,37 +100,15 @@ function getModelServerUrl () {
 }
 
 function stopLocalModelServer () {
-  console.info('[MAIN] Stopping local model server')
+  logger.info('[MAIN] Stopping local model server')
   if (modelServerInstance) {
     modelServerInstance.close(() => {
-      console.info('[MAIN] Local model server stopped')
+      logger.info('[MAIN] Local model server stopped')
     })
   }
 }
 
-const configDefaults = {
-  blinkTimeoutSec: 30,
-  sitTimeoutMin: 30,
-  drinkTimeoutMin: 10,
-  detectionIntervalMs: 100,
-  earThreshold: 0.21,
-  earConsecutiveFrames: 2,
-  drinkDistanceThresholdPx: 60,
-  showFloatingBall: true,
-  showFloatingBallOnMain: false,
-  floatingOpacity: 0.9,
-  floatingBackgroundColor: '#111827',
-  floatingWindowX: null,
-  floatingWindowY: null,
-  mode: 'detect',
-  monitorDnd: true,
-  autoStartOnBoot: false,
-  startMinimized: false,
-  closeAction: 'ask', // 'ask', 'quit' or 'minimize'
-  dontAskCloseAction: false
-}
-
-const store = new Store({ defaults: configDefaults })
+const store = new Store({ defaults: { ...DEFAULT_SETTINGS } })
 let mainWindow = null
 let tray = null
 let floatWindow = null
@@ -182,7 +159,7 @@ function readLockFile() {
     const pid = Number(content)
     return Number.isFinite(pid) && pid > 0 ? pid : null
   } catch (error) {
-    console.warn('Failed to read instance lock file', error)
+    logger.warn('Failed to read instance lock file', error)
     return null
   }
 }
@@ -203,13 +180,13 @@ function killProcess(pid) {
     process.kill(pid, 'SIGKILL')
     return true
   } catch (error) {
-    console.warn('SIGKILL failed for pid', pid, error)
+    logger.warn('SIGKILL failed for pid', pid, error)
     if (process.platform === 'win32') {
       try {
         execFileSync('taskkill', ['/PID', String(pid), '/F', '/T'], { stdio: 'ignore' })
         return true
       } catch (error2) {
-        console.error('taskkill failed for pid', pid, error2)
+        logger.error('taskkill failed for pid', pid, error2)
       }
     }
     return false
@@ -220,9 +197,9 @@ function writeLockFile() {
   try {
     const lockPath = getLockFilePath()
     fs.writeFileSync(lockPath, String(process.pid), { encoding: 'utf-8' })
-    console.info('Wrote single-instance lock file for pid', process.pid)
+    logger.info('Wrote single-instance lock file for pid', process.pid)
   } catch (error) {
-    console.error('Failed to write single-instance lock file', error)
+    logger.error('Failed to write single-instance lock file', error)
   }
 }
 
@@ -233,17 +210,17 @@ function removeLockFile() {
     const pid = readLockFile()
     if (pid === process.pid) {
       fs.unlinkSync(lockPath)
-      console.info('Removed single-instance lock file for pid', process.pid)
+      logger.info('Removed single-instance lock file for pid', process.pid)
     }
   } catch (error) {
-    console.warn('Failed to remove single-instance lock file', error)
+    logger.warn('Failed to remove single-instance lock file', error)
   }
 }
 
 async function ensureSingleInstance() {
   const existingPid = readLockFile()
   if (existingPid && existingPid !== process.pid && isProcessRunning(existingPid)) {
-    console.warn('Detected existing Worklyte instance:', existingPid)
+    logger.warn('Detected existing Worklyte instance:', existingPid)
     const response = dialog.showMessageBoxSync({
       type: 'question',
       buttons: ['确定', '取消'],
@@ -254,17 +231,17 @@ async function ensureSingleInstance() {
       message: '检测到已有 Worklyte 程序正在运行。\n\n是否要关闭先前程序并继续启动？'
     })
 
-    console.info('Single-instance confirmation result:', response)
+    logger.info('Single-instance confirmation result:', response)
     if (response === 1) {
-      console.info('User chose to cancel launching current instance')
+      logger.info('User chose to cancel launching current instance')
       app.exit(0)
       return false
     }
 
-    console.info('User confirmed to terminate previous instance', existingPid)
+    logger.info('User confirmed to terminate previous instance', existingPid)
     const killed = killProcess(existingPid)
     if (!killed) {
-      console.warn('Failed to terminate previous instance:', existingPid)
+      logger.warn('Failed to terminate previous instance:', existingPid)
     }
 
     const endTime = Date.now() + 3000
@@ -273,9 +250,9 @@ async function ensureSingleInstance() {
     }
 
     if (isProcessRunning(existingPid)) {
-      console.warn('Previous instance still running after kill attempt:', existingPid)
+      logger.warn('Previous instance still running after kill attempt:', existingPid)
     } else {
-      console.info('Previous instance stopped:', existingPid)
+      logger.info('Previous instance stopped:', existingPid)
     }
   }
 
@@ -299,7 +276,7 @@ function getSavedFloatingPosition() {
     const x = Math.min(Math.max(savedX, minX), maxX)
     const y = Math.min(Math.max(savedY, minY), maxY)
     if (x !== savedX || y !== savedY) {
-      console.info('Saved floating position adjusted to fit display bounds:', { savedX, savedY, x, y, display: display.id })
+      logger.info('Saved floating position adjusted to fit display bounds:', { savedX, savedY, x, y, display: display.id })
     }
     return { x, y }
   }
@@ -311,7 +288,7 @@ function saveFloatingWindowPosition() {
   const { x, y } = floatWindow.getBounds()
   store.set('floatingWindowX', x)
   store.set('floatingWindowY', y)
-  console.info('Saved floating window position:', { x, y })
+  logger.info('Saved floating window position:', { x, y })
 }
 
 // Auto-launch setup
@@ -356,9 +333,9 @@ function createWindow() {
                   // Timeout after 1 second
                   setTimeout(() => resolve(false), 1000)
                 })
-                console.log('Checked unsaved settings:', hasUnsaved)
+                logger.info('Checked unsaved settings:', hasUnsaved)
               } catch (err) {
-                console.warn('Failed to check unsaved settings:', err)
+                logger.warn('Failed to check unsaved settings:', err)
               }
             }
             if (hasUnsaved) {
@@ -369,7 +346,7 @@ function createWindow() {
                   resolve(result)
                 })
               })
-              console.log('User chose for unsaved settings:', saveChoice)
+              logger.info('User chose for unsaved settings:', saveChoice)
               if (saveChoice === 'save') {
                 // Wait for save to complete
                 await new Promise(resolve => {
@@ -381,33 +358,33 @@ function createWindow() {
               }
               // If 'discard' or timeout, proceed
             }
-            const closeAction = store.get('closeAction') || 'ask'
+            const closeAction = store.get('closeAction') || DEFAULT_SETTINGS.closeAction
             const dontAsk = store.get('dontAskCloseAction') || false
 
             if (dontAsk && closeAction === 'minimize') {
                 mainWindow.hide()
                 updateFloatingWindowVisibility(store.get('showFloatingBall'))
-                console.log('User chose to minimize to tray on close')
+                logger.info('User chose to minimize to tray on close')
             } else if (dontAsk && closeAction === 'quit') {
                 appIsQuiting = true
                 app.quit()
-                console.log('User chose to quit on close')
+                logger.info('User chose to quit on close')
             } else {
                 // First time or not remembered, show custom close dialog in renderer
-                console.log('Sending close dialog request to renderer')
+                logger.info('Sending close dialog request to renderer')
                 mainWindow.webContents.send('show-close-dialog')
                 const choice = await new Promise(resolve => {
                   ipcMain.once('close-dialog-result', (_event, result) => {
                     resolve(result)
                   })
                 })
-                console.log('Close dialog result received:', choice)
+                logger.info('Close dialog result received:', choice)
 
                 if (choice.response === 0) { // 关闭程序
                     if (choice.checkboxChecked) {
                         store.set('closeAction', 'quit')
                         store.set('dontAskCloseAction', true)
-                        console.log('User chose to quit and remember')
+                        logger.info('User chose to quit and remember')
                     }
                     appIsQuiting = true
                     app.quit()
@@ -415,13 +392,13 @@ function createWindow() {
                     if (choice.checkboxChecked) {
                         store.set('closeAction', 'minimize')
                         store.set('dontAskCloseAction', true)
-                        console.log('User chose to minimize and remember')
+                        logger.info('User chose to minimize and remember')
                     }
                     mainWindow.hide()
                     updateFloatingWindowVisibility(store.get('showFloatingBall'))
                 } else {
                     // 取消，不做任何事
-                    console.log('User cancelled close action')
+                    logger.info('User cancelled close action')
                 }
             }
         }
@@ -435,7 +412,7 @@ function createWindow() {
 function createFloatingWindow() {
   if (floatWindow) return
   const { x, y } = getSavedFloatingPosition()
-  console.info('Restoring floating window position:', { x, y })
+  logger.info('Restoring floating window position:', { x, y })
 
   floatWindow = new BrowserWindow({
     x,
@@ -473,7 +450,7 @@ function repositionFloatingWindow() {
 }
 
 function updateFloatingWindowVisibility(show) {
-  console.info(`floating visibility set to ${show}`)
+  logger.info(`floating visibility set to ${show}`)
   if (!show) {
     if (floatWindow) {
       floatWindow.hide()
@@ -497,18 +474,18 @@ function toggleFloatingWindowVisibility() {
   const current = !!store.get('showFloatingBall')
   const next = !current
   store.set('showFloatingBall', next)
-  console.info(`tray toggle floating ball: ${current} -> ${next}`)
+  logger.info(`tray toggle floating ball: ${current} -> ${next}`)
   updateFloatingWindowVisibility(next)
   rebuildTrayMenu()
 }
 
 function postponeDetection(option) {
   if (!mainWindow || mainWindow.isDestroyed()) {
-    console.warn('Cannot postpone detection: main window not available')
+    logger.warn('Cannot postpone detection: main window not available')
     return
   }
   mainWindow.webContents.send('postpone-detection', option)
-  console.info('tray postpone detection selected:', option)
+  logger.info('tray postpone detection selected:', option)
 }
 
 function isRestoreDetectionEnabled() {
@@ -517,11 +494,11 @@ function isRestoreDetectionEnabled() {
 
 function restoreDetection() {
   if (!mainWindow || mainWindow.isDestroyed()) {
-    console.warn('Cannot restore detection: main window not available')
+    logger.warn('Cannot restore detection: main window not available')
     return
   }
   mainWindow.webContents.send('restore-detection')
-  console.info('tray restore detection requested')
+  logger.info('tray restore detection requested')
 }
 
 function buildTrayMenu() {
@@ -594,14 +571,14 @@ app.whenReady().then(async () => {
 
     dndManager = new DndManager(store)
     dndManager.on('dndStarted', () => {
-      console.info('[MAIN] DND started - hiding floating window and entering DND mode')
+      logger.info('[MAIN] DND started - hiding floating window and entering DND mode')
       updateFloatingWindowVisibility(false)
       if (mainWindow && mainWindow.webContents) {
         mainWindow.webContents.send('enter-dnd-mode')
       }
     })
     dndManager.on('dndFinished', () => {
-      console.info('[MAIN] DND finished - restoring floating window visibility and restoring detect mode')
+      logger.info('[MAIN] DND finished - restoring floating window visibility and restoring detect mode')
       const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
       updateFloatingWindowVisibility(showFloat)
       if (mainWindow && mainWindow.webContents) {
@@ -614,13 +591,13 @@ app.whenReady().then(async () => {
     try {
         if (autoStartEnabled) {
             await autoLauncher.enable()
-            console.log('Auto-launch enabled')
+            logger.info('Auto-launch enabled')
         } else {
             await autoLauncher.disable()
-            console.log('Auto-launch disabled')
+            logger.info('Auto-launch disabled')
         }
     } catch (error) {
-        console.warn('Auto-launch setup failed (this is normal on some systems):', error.message)
+        logger.warn('Auto-launch setup failed (this is normal on some systems):', error.message)
     }
 
     screen.on('display-metrics-changed', () => {
@@ -659,13 +636,13 @@ ipcMain.handle('set-settings', async (_event, settings) => {
     try {
         if (settings.autoStartOnBoot) {
           await autoLauncher.enable()
-          console.log('Auto-launch enabled via settings')
+          logger.info('Auto-launch enabled via settings')
         } else {
           await autoLauncher.disable()
-          console.log('Auto-launch disabled via settings')
+          logger.info('Auto-launch disabled via settings')
         }
     } catch (error) {
-        console.warn('Auto-launch update failed (this is normal on some systems):', error.message)
+        logger.warn('Auto-launch update failed (this is normal on some systems):', error.message)
     }
   }
   return store.store
@@ -701,16 +678,16 @@ ipcMain.handle('show-main-window', () => {
 })
 
 ipcMain.on('mode-updated', (_event, mode) => {
-  currentRendererMode = mode || 'detect'
+  currentRendererMode = mode || DEFAULT_SETTINGS.mode
   rebuildTrayMenu()
-  console.info('renderer mode updated:', currentRendererMode)
+  logger.info('renderer mode updated:', currentRendererMode)
 })
 
 ipcMain.handle('close-floating-window', () => {
   if (floatWindow) {
     store.set('showFloatingBall', false)
     floatWindow.hide()
-    console.info('Floating window closed via right-click menu, showFloatingBall set false')
+    logger.info('Floating window closed via right-click menu, showFloatingBall set false')
   }
 })
 
@@ -723,7 +700,7 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 // IPC for notifications from renderer
 ipcMain.handle('show-notification', async (_event, { title, body, options = {} }) => {
   return new Promise(resolve => {
-    console.log('[MAIN] Creating notification:', { title, body, actions: options.actions })
+    logger.info('[MAIN] Creating notification:', { title, body, actions: options.actions })
     const notification = new Notification({
       title,
       body,
@@ -731,40 +708,40 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
       actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
     })
 
-    console.info('[MAIN] show-notification request', { title, body, actions: options.actions })
+    logger.info('[MAIN] show-notification request', { title, body, actions: options.actions })
 
     // Set timeout for notification interaction
     const timeoutId = setTimeout(() => {
-      console.info('[MAIN] notification timeout - no user interaction')
+      logger.info('[MAIN] notification timeout - no user interaction')
       resolve({ success: true, action: 'timeout' })
     }, 15000) // 15 seconds timeout
 
     notification.on('click', () => {
       clearTimeout(timeoutId)
-      console.info('[MAIN] notification clicked')
+      logger.info('[MAIN] notification clicked')
       resolve({ success: true, action: 'click' })
     })
 
     notification.on('close', () => {
       clearTimeout(timeoutId)
-      console.info('[MAIN] notification closed')
+      logger.info('[MAIN] notification closed')
       resolve({ success: true, action: 'close' })
     })
 
     notification.on('action', (event, index) => {
       clearTimeout(timeoutId)
       const actionLabel = options.actions ? options.actions[index] : undefined
-      console.info('[MAIN] notification action clicked', { index, actionLabel, availableActions: options.actions })
+      logger.info('[MAIN] notification action clicked', { index, actionLabel, availableActions: options.actions })
       if (actionLabel !== undefined) {
         resolve({ success: true, action: actionLabel })
       } else {
-        console.error('[MAIN] Invalid action index:', index, 'available actions:', options.actions)
+        logger.error('[MAIN] Invalid action index:', index, 'available actions:', options.actions)
         resolve({ success: false, action: null })
       }
     })
 
     notification.show()
-    console.log('[MAIN] Notification shown')
+    logger.info('[MAIN] Notification shown')
   })
 });
 
@@ -773,7 +750,7 @@ ipcMain.handle('store-get', (_event, key) => {
   try {
     return store.get(key)
   } catch (err) {
-    console.warn('[MAIN] store-get failed for', key, err)
+    logger.warn('[MAIN] store-get failed for', key, err)
     return null
   }
 })
@@ -783,7 +760,7 @@ ipcMain.handle('store-set', (_event, key, value) => {
     store.set(key, value)
     return true
   } catch (err) {
-    console.error('[MAIN] store-set failed for', key, err)
+    logger.error('[MAIN] store-set failed for', key, err)
     return false
   }
 })
@@ -793,7 +770,7 @@ ipcMain.handle('store-delete', (_event, key) => {
     store.delete(key)
     return true
   } catch (err) {
-    console.error('[MAIN] store-delete failed for', key, err)
+    logger.error('[MAIN] store-delete failed for', key, err)
     return false
   }
 })
@@ -802,7 +779,8 @@ ipcMain.handle('store-keys', () => {
   try {
     return Object.keys(store.store || {})
   } catch (err) {
-    console.error('[MAIN] store-keys failed', err)
+    logger.error('[MAIN] store-keys failed', err)
     return []
   }
 })
+

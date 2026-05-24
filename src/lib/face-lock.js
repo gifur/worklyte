@@ -2,6 +2,8 @@
 // Creates a normalized descriptor from selected landmarks and provides
 // simple persistence helpers using window.electronAPI store methods.
 
+import logger from './logger.js'
+
 function pickLandmarkIndices() {
   // choose stable landmarks: nose tip(1), left eye center (33,133), right eye center (362,263),
   // left ear-ish (127), right ear-ish (356), chin (152)
@@ -54,7 +56,7 @@ export async function initFaceApi(modelBaseUrl) {
     _useFaceApi = true
     return true
   } catch (err) {
-    console.warn('[face-lock] faceapi init failed', err)
+    logger.warn('[face-lock] faceapi init failed', err)
     _useFaceApi = false
     return false
   }
@@ -73,7 +75,7 @@ export async function createDescriptorFromMedia(mediaElement) {
     // descriptor is Float32Array
     return Array.from(detection.descriptor)
   } catch (err) {
-    console.warn('[face-lock] createDescriptorFromMedia failed', err)
+    logger.warn('[face-lock] createDescriptorFromMedia failed', err)
     return null
   }
 }
