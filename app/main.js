@@ -1,8 +1,7 @@
 import path from 'path'
 import fs from 'fs'
-import { execFileSync } from 'child_process'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } from 'electron'
 import { fileURLToPath } from 'url'
 import AutoLaunch from 'auto-launch'
 import express from 'express'
@@ -116,6 +115,18 @@ let dndManager = null
 let appIsQuiting = false
 let currentRendererMode = 'detect'
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
+
+if (!hasSingleInstanceLock) {
+  logger.info('Another Worklyte instance is already running; quitting this instance')
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    logger.info('Second Worklyte instance requested; focusing existing window')
+    showMainWindow()
+  })
+}
+
 const FLOAT_WIDTH = 300
 const FLOAT_HEIGHT = 140
 
@@ -143,125 +154,6 @@ function getDefaultFloatingPosition(display) {
     x: display.bounds.x + display.workArea.width - FLOAT_WIDTH - 12,
     y: display.bounds.y + Math.floor(display.workArea.height / 10)
   }
-}
-
-const LOCK_FILE_NAME = 'worklyte-instance.lock'
-
-function getLockFilePath() {
-  return path.join(app.getPath('userData'), LOCK_FILE_NAME)
-}
-
-function readLockFile() {
-  const lockPath = getLockFilePath()
-  if (!fs.existsSync(lockPath)) return null
-  try {
-    const content = fs.readFileSync(lockPath, 'utf-8').trim()
-    const pid = Number(content)
-    return Number.isFinite(pid) && pid > 0 ? pid : null
-  } catch (error) {
-    logger.warn('Failed to read instance lock file', error)
-    return null
-  }
-}
-
-function isProcessRunning(pid) {
-  if (!pid || typeof pid !== 'number' || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    if (error.code === 'EPERM') return true
-    return false
-  }
-}
-
-function killProcess(pid) {
-  try {
-    process.kill(pid, 'SIGKILL')
-    return true
-  } catch (error) {
-    logger.warn('SIGKILL failed for pid', pid, error)
-    if (process.platform === 'win32') {
-      try {
-        execFileSync('taskkill', ['/PID', String(pid), '/F', '/T'], { stdio: 'ignore' })
-        return true
-      } catch (error2) {
-        logger.error('taskkill failed for pid', pid, error2)
-      }
-    }
-    return false
-  }
-}
-
-function writeLockFile() {
-  try {
-    const lockPath = getLockFilePath()
-    fs.writeFileSync(lockPath, String(process.pid), { encoding: 'utf-8' })
-    logger.info('Wrote single-instance lock file for pid', process.pid)
-  } catch (error) {
-    logger.error('Failed to write single-instance lock file', error)
-  }
-}
-
-function removeLockFile() {
-  try {
-    const lockPath = getLockFilePath()
-    if (!fs.existsSync(lockPath)) return
-    const pid = readLockFile()
-    if (pid === process.pid) {
-      fs.unlinkSync(lockPath)
-      logger.info('Removed single-instance lock file for pid', process.pid)
-    }
-  } catch (error) {
-    logger.warn('Failed to remove single-instance lock file', error)
-  }
-}
-
-async function ensureSingleInstance() {
-  const existingPid = readLockFile()
-  if (existingPid && existingPid !== process.pid && isProcessRunning(existingPid)) {
-    logger.warn('Detected existing Worklyte instance:', existingPid)
-    const response = dialog.showMessageBoxSync({
-      type: 'question',
-      buttons: ['确定', '取消'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-      title: '执行确认',
-      message: '检测到已有 Worklyte 程序正在运行。\n\n是否要关闭先前程序并继续启动？'
-    })
-
-    logger.info('Single-instance confirmation result:', response)
-    if (response === 1) {
-      logger.info('User chose to cancel launching current instance')
-      app.exit(0)
-      return false
-    }
-
-    logger.info('User confirmed to terminate previous instance', existingPid)
-    const killed = killProcess(existingPid)
-    if (!killed) {
-      logger.warn('Failed to terminate previous instance:', existingPid)
-    }
-
-    const endTime = Date.now() + 3000
-    while (Date.now() < endTime && isProcessRunning(existingPid)) {
-      await new Promise(resolve => setTimeout(resolve, 100))
-    }
-
-    if (isProcessRunning(existingPid)) {
-      logger.warn('Previous instance still running after kill attempt:', existingPid)
-    } else {
-      logger.info('Previous instance stopped:', existingPid)
-    }
-  }
-
-  writeLockFile()
-  return true
-}
-
-function cleanupInstanceLock() {
-  removeLockFile()
 }
 
 function getSavedFloatingPosition() {
@@ -555,14 +447,11 @@ function createTray() {
 }
 
 app.whenReady().then(async () => {
+    if (!hasSingleInstanceLock) return
+
     Menu.setApplicationMenu(null)
 
     await startLocalModelServer()
-    
-    const canContinue = await ensureSingleInstance()
-    if (!canContinue) {
-      return
-    }
 
     createWindow();
     createTray();
@@ -614,7 +503,6 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
-  cleanupInstanceLock()
   stopLocalModelServer()
 })
 

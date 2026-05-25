@@ -13,6 +13,7 @@ import { createModelManager } from './lib/model-manager.js'
 import logger, { logHotPath } from './lib/logger.js'
 import { DEFAULT_SETTINGS } from './lib/default-settings.js'
 import { formatDuration } from './lib/time-format.js'
+import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
 import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog.js'
 
@@ -86,6 +87,7 @@ const confirmActions = document.getElementById('confirmActions')
 
 const statusMessages = createStatusMessageController(statusMessage)
 const showStatusMessage = statusMessages.show
+const showTimedStatusMessage = statusMessages.showTimed
 const hideStatusMessage = statusMessages.hide
 const confirmDialog = createConfirmDialog({
   modal: confirmModal,
@@ -1143,8 +1145,7 @@ function attachEvents () {
     } catch (err) {
       logger.warn('Failed to update focusStateDetector confirmFrames', err)
     }
-    showStatusMessage('设置已保存')
-    setTimeout(hideStatusMessage, 1800)
+    showTimedStatusMessage('设置已保存')
   })
 
   const restoreDefaultsBtn = document.getElementById('restoreDefaults')
@@ -1160,8 +1161,7 @@ function attachEvents () {
         populateSettingsForm()
         updateAutoStartStatus()
         updateModeUI()
-        showStatusMessage('已还原到默认设置')
-        setTimeout(hideStatusMessage, 1800)
+        showTimedStatusMessage('已还原到默认设置')
         logger.info('Settings restored to defaults, UI updated')
       } else {
         logger.info('User cancelled restoring settings to defaults')
@@ -1176,8 +1176,7 @@ function attachEvents () {
 
   if (toggleOverlay) {
     toggleOverlay.addEventListener('change', () => {
-      showStatusMessage(toggleOverlay.checked ? '已显示捕获轮廓' : '已隐藏捕获轮廓')
-      setTimeout(hideStatusMessage, 1400)
+      showTimedStatusMessage(toggleOverlay.checked ? '已显示捕获轮廓' : '已隐藏捕获轮廓', 'positive', 1400)
     })
   }
 
@@ -1201,8 +1200,7 @@ function attachEvents () {
     if (!confirmed) return
 
     if (!currentFaceLandmarks) {
-      showStatusMessage('未检测到面部，请先开启摄像头并正对摄像头')
-      setTimeout(hideStatusMessage, 1800)
+      showTimedStatusMessage('未检测到面部，请先开启摄像头并正对摄像头')
       return
     }
     try {
@@ -1210,12 +1208,10 @@ function attachEvents () {
       await faceLock.savePrimaryFace(desc)
       primaryFace = await faceLock.getPrimaryFace()
       updatePrimaryStatusUI()
-      showStatusMessage('使用用户已注册')
-      setTimeout(hideStatusMessage, 1800)
+      showTimedStatusMessage('使用用户已注册')
     } catch (err) {
       logger.warn('Failed to register primary face', err)
-      showStatusMessage('注册失败，请重试')
-      setTimeout(hideStatusMessage, 1800)
+      showTimedStatusMessage('注册失败，请重试')
     }
   }
 
@@ -1228,16 +1224,13 @@ function attachEvents () {
         primaryFace = null
         primaryMatch = false
         updatePrimaryStatusUI()
-        showStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
-        setTimeout(hideStatusMessage, 1800)
+        showTimedStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
       } else {
-        showStatusMessage('停用失败')
-        setTimeout(hideStatusMessage, 1500)
+        showTimedStatusMessage('停用失败', 'positive', 1500)
       }
     } catch (err) {
       logger.warn('Failed to clear primary face', err)
-      showStatusMessage('停用失败')
-      setTimeout(hideStatusMessage, 1500)
+      showTimedStatusMessage('停用失败', 'positive', 1500)
     }
   }
 
@@ -2317,8 +2310,7 @@ async function clearDrinkActionTemplates() {
   drinkPendingTemplateKind = 'positive'
   drinkTemplateDetector.resetRuntime()
   await saveDrinkActionTemplates()
-  showStatusMessage('已清空喝水动作模板')
-  setTimeout(hideStatusMessage, 1800)
+  showTimedStatusMessage('已清空喝水动作模板')
 }
 
 function clearDrinkTrainingTimers() {
@@ -2345,8 +2337,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
   const sequence = trimDrinkFeatureSequence(drinkTrainingSamples, settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames)
   const isNegativeTemplate = drinkPendingTemplateKind === 'negative'
   if (sequence.length < minFrames) {
-    showStatusMessage(`学习失败：${getDrinkTrainingFailureAdvice(sequence.length, minFrames, drinkPendingTemplateKind)}`, 'error')
-    setTimeout(hideStatusMessage, 3000)
+    showTimedStatusMessage(`学习失败：${getDrinkTrainingFailureAdvice(sequence.length, minFrames, drinkPendingTemplateKind)}`, 'error', 3000)
     logger.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
     drinkTrainingSamples = []
     return
@@ -2355,8 +2346,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
   if (!isNegativeTemplate) {
     const quality = evaluatePositiveDrinkTemplateQuality(drinkTrainingSamples)
     if (!quality.ok) {
-      showStatusMessage(`学习失败：${quality.advice}`, 'error')
-      setTimeout(hideStatusMessage, 6000)
+      showTimedStatusMessage(`学习失败：${quality.advice}`, 'error', 6000)
       logger.warn('[DRINK-ML] Training failed: low-quality positive sample', { frames: sequence.length, reason, advice: quality.advice })
       drinkTrainingSamples = []
       return
@@ -2390,8 +2380,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
   const successText = isNegativeTemplate
     ? `防误判样本录入完成：${sequence.length} 帧，当前 ${savedGroups.negativeCount} 个防误判样本。${successAdvice}`
     : `喝水动作学习完成：${sequence.length} 帧，当前 ${savedGroups.positiveCount} 个喝水模板。${successAdvice}`
-  showStatusMessage(successText, isNegativeTemplate ? 'negative' : 'positive')
-  setTimeout(hideStatusMessage, successAdvice ? 5000 : 2500)
+  showTimedStatusMessage(successText, isNegativeTemplate ? 'negative' : 'positive', successAdvice ? 5000 : 2500)
   logger.info('[DRINK-ML] Saved drink action template', {
     frames: sequence.length,
     positiveCount: savedGroups.positiveCount,
@@ -2441,13 +2430,11 @@ async function trainDrinkActionTemplate() {
   showStatusMessage('正在加载喝水动作学习模型...')
   const holisticModel = await ensureHolisticModelLoaded()
   if (!holisticModel) {
-    showStatusMessage('喝水动作学习模型不可用：请确认本地 Holistic 模型文件已下载完整', 'error')
-    setTimeout(hideStatusMessage, 3000)
+    showTimedStatusMessage('喝水动作学习模型不可用：请确认本地 Holistic 模型文件已下载完整', 'error', 3000)
     return
   }
   if (!detectionActive || video.readyState < 2) {
-    showStatusMessage('请先开启摄像头，再学习喝水动作')
-    setTimeout(hideStatusMessage, 2000)
+    showTimedStatusMessage('请先开启摄像头，再学习喝水动作', 'positive', 2000)
     return
   }
 
@@ -2904,42 +2891,11 @@ function getDynamicEarThreshold () {
 
 
 
-function parseTimeToMinutes(timeString) {
-  if (!timeString || typeof timeString !== 'string') return null
-  const parts = timeString.split(':').map(v => Number(v))
-  if (parts.length !== 2 || parts.some(n => Number.isNaN(n))) return null
-  return parts[0] * 60 + parts[1]
-}
-
-function getWorkTimeRanges() {
-  const morningStart = parseTimeToMinutes(settings.workTimeMorningStart ?? DEFAULTS.workTimeMorningStart)
-  const morningEnd = parseTimeToMinutes(settings.workTimeMorningEnd ?? DEFAULTS.workTimeMorningEnd)
-  const afternoonStart = parseTimeToMinutes(settings.workTimeAfternoonStart ?? DEFAULTS.workTimeAfternoonStart)
-  const afternoonEnd = parseTimeToMinutes(settings.workTimeAfternoonEnd ?? DEFAULTS.workTimeAfternoonEnd)
-  const ranges = []
-  if (morningStart !== null && morningEnd !== null && morningStart < morningEnd) {
-    ranges.push([morningStart, morningEnd])
-  }
-  if (afternoonStart !== null && afternoonEnd !== null && afternoonStart < afternoonEnd) {
-    ranges.push([afternoonStart, afternoonEnd])
-  }
-  if (ranges.length === 0) {
-    ranges.push([540, 720], [840, 1050])
-  }
-  return ranges
-}
-
-
-
 function isWorkTime() {
   const now = new Date()
-  const hour = now.getHours()
-  const minute = now.getMinutes()
-  const time = hour * 60 + minute
-  const ranges = getWorkTimeRanges()
-  const inWorkRange = ranges.some(([start, end]) => time >= start && time < end)
-
-  const result = inWorkRange
+  const ranges = getWorkTimeRanges(settings, DEFAULTS)
+  const result = isWithinWorkTime(now, ranges)
+  const time = now.getHours() * 60 + now.getMinutes()
   logHotPath('debug', 'Work time evaluation', { date: now.toDateString(), time, ranges, result })
   return result
 }
