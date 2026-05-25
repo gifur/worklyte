@@ -12,6 +12,9 @@ import { createDiagnosticsUI, getErrorMessage } from './lib/diagnostics-ui.js'
 import { createModelManager } from './lib/model-manager.js'
 import logger, { logHotPath } from './lib/logger.js'
 import { DEFAULT_SETTINGS } from './lib/default-settings.js'
+import { formatDuration } from './lib/time-format.js'
+import { createStatusMessageController } from './ui/status-message.js'
+import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -81,7 +84,23 @@ const confirmCheckbox = document.getElementById('confirmCheckbox')
 const confirmCheckboxText = document.getElementById('confirmCheckboxText')
 const confirmActions = document.getElementById('confirmActions')
 
-let confirmResolve = null
+const statusMessages = createStatusMessageController(statusMessage)
+const showStatusMessage = statusMessages.show
+const hideStatusMessage = statusMessages.hide
+const confirmDialog = createConfirmDialog({
+  modal: confirmModal,
+  titleEl: confirmTitleEl,
+  messageEl: confirmMessageEl,
+  checkboxLabelEl: confirmCheckboxLabel,
+  checkboxEl: confirmCheckbox,
+  checkboxTextEl: confirmCheckboxText,
+  actionsEl: confirmActions,
+  win: window
+})
+const showModalDialog = confirmDialog.show
+const openConfirmDialog = confirmDialog.openConfirm
+const openCloseDialog = confirmDialog.openClose
+const initializeConfirmDialog = confirmDialog.initialize
 let statsChart = null
 let hasUnsavedSettingsChanges = false
 
@@ -98,98 +117,6 @@ function updateAutoStartStatus() {
     statusEl.className = 'status-indicator'
     statusEl.title = '开机自启动已禁用'
   }
-}
-
-function showStatusMessage(message, type = 'positive') {
-  statusMessage.textContent = message
-  statusMessage.classList.remove('positive', 'negative', 'error')
-  statusMessage.classList.add(type)
-  statusMessage.setAttribute('aria-hidden', 'false')
-}
-
-function hideStatusMessage() {
-  statusMessage.setAttribute('aria-hidden', 'true')
-  statusMessage.classList.remove('positive', 'negative', 'error')
-}
-
-function showModalDialog({ title = '请确认', message = '', buttons = [], showCheckbox = false, checkboxLabel = '', checkboxChecked = false }) {
-  if (!confirmModal || !confirmMessageEl || !confirmTitleEl || !confirmActions) return Promise.resolve({ response: 2, checkboxChecked: false })
-
-  confirmTitleEl.textContent = title
-  confirmMessageEl.textContent = message
-  confirmActions.innerHTML = ''
-  confirmModal.classList.remove('hidden')
-  confirmModal.setAttribute('aria-hidden', 'false')
-
-  if (showCheckbox) {
-    confirmCheckboxLabel.classList.remove('hidden')
-    confirmCheckboxText.textContent = checkboxLabel || '记住我的选择'
-    confirmCheckbox.checked = checkboxChecked
-  } else {
-    confirmCheckboxLabel.classList.add('hidden')
-    confirmCheckbox.checked = false
-  }
-
-  return new Promise(resolve => {
-    confirmResolve = resolve
-    buttons.forEach((button, index) => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = button.class || 'secondary'
-      btn.textContent = button.label
-      btn.addEventListener('click', () => {
-        closeDialog({ response: index, checkboxChecked: confirmCheckbox.checked })
-      })
-      confirmActions.appendChild(btn)
-    })
-  })
-}
-
-function closeDialog(result) {
-  if (!confirmModal) return
-  confirmModal.classList.add('hidden')
-  confirmModal.setAttribute('aria-hidden', 'true')
-  if (confirmResolve) {
-    confirmResolve(result)
-    confirmResolve = null
-  }
-}
-
-function openConfirmDialog(message) {
-  return showModalDialog({
-    title: '请确认',
-    message,
-    buttons: [
-      { label: '取消', class: 'secondary' },
-      { label: '确认', class: 'danger' }
-    ],
-    showCheckbox: false
-  }).then(result => result.response === 1)
-}
-
-function openCloseDialog() {
-  return showModalDialog({
-    title: '关闭 Worklyte',
-    message: '选择关闭行为',
-    buttons: [
-      { label: '关闭程序', class: 'danger' },
-      { label: '最小化到托盘', class: 'primary' },
-      { label: '取消', class: 'secondary' }
-    ],
-    showCheckbox: true,
-    checkboxLabel: '记住我的选择，下次不再询问',
-    checkboxChecked: false
-  })
-}
-
-function initializeConfirmDialog() {
-  if (!confirmModal) return
-  confirmModal.querySelector('.confirm-backdrop')?.addEventListener('click', () => closeDialog({ response: 2, checkboxChecked: false }))
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !confirmModal.classList.contains('hidden')) {
-      closeDialog({ response: 2, checkboxChecked: false })
-    }
-  })
 }
 
 async function notifyReminder(title, message, type = null, actions = []) {
@@ -620,43 +547,6 @@ function getYearRange(date) {
   const end = new Date(d.getFullYear(), 11, 31)
   end.setHours(23, 59, 59, 999)
   return { start, end }
-}
-
-function formatDuration(value, unit) {
-  if (value == null || value === '' || Number.isNaN(Number(value))) return '—'
-  const seconds = unit === 'm'
-    ? Number(value) * 60
-    : unit === 'h'
-      ? Number(value) * 3600
-      : Number(value)
-  const totalSeconds = Math.max(0, Math.round(seconds))
-
-  if (totalSeconds < 60) {
-    return formatSeconds(totalSeconds)
-  }
-
-  const days = Math.floor(totalSeconds / 86400)
-  const hours = Math.floor((totalSeconds % 86400) / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const secondsRemainder = totalSeconds % 60
-
-  const parts = []
-  if (days) parts.push(`${days}天`)
-  if (days || hours) {
-    if (hours) parts.push(`${hours}时`)
-  }
-  if (days || hours || minutes) {
-    if (minutes) parts.push(`${minutes}分`)
-  }
-  if (secondsRemainder || parts.length === 0) {
-    if (secondsRemainder) parts.push(formatSeconds(secondsRemainder))
-  }
-
-  return parts.join('')
-}
-
-function formatSeconds(secondsValue) {
-  return `${Math.round(secondsValue)}秒`
 }
 
 function updateStatsDisplay(stats) {
@@ -2561,6 +2451,7 @@ async function trainDrinkActionTemplate() {
     return
   }
 
+  hideStatusMessage()
   const groups = getDrinkTemplateGroups()
   const result = await showModalDialog({
     title: '管理喝水动作模板',
@@ -2573,7 +2464,10 @@ async function trainDrinkActionTemplate() {
     ],
     showCheckbox: false
   })
-  if (result.response === 0) return
+  if (result.response === DIALOG_CANCEL_RESPONSE || result.response === 0) {
+    hideStatusMessage()
+    return
+  }
   if (result.response === 2) {
     drinkPendingTemplateMode = 'append'
     drinkPendingTemplateKind = 'negative'
