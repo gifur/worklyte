@@ -3,17 +3,16 @@ import fs from 'fs'
 import Store from 'electron-store'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
 import AutoLaunch from 'auto-launch'
-import express from 'express'
 import DndManager from './dndManager.js'
 import log from 'electron-log'
 import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
+import { registerCspForSession } from './csp.js'
+import { createModelServer, getPortOwnerHint, MODEL_SERVER_PORT } from './modelServer.js'
+import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAccessPolicy.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
-const execFileAsync = promisify(execFile)
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
@@ -29,116 +28,20 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
 }
 
-const MODEL_SERVER_PORT = 3141
-const modelServer = express()
-let modelServerInstance = null
-const STORE_KEY_ALLOWLIST = new Set([
-  'worklyte.dailyWorkTime',
-  'worklyte.dailyOvertime',
-  'worklyte.lastDate',
-  'worklyte.lastAbsent',
-  'worklyte.presence',
-  'worklyte.primaryFace',
-  'worklyte.drinkActionTemplates'
-])
-const STORE_KEY_PREFIX_ALLOWLIST = [
-  /^worklyte\.stats\.\d{4}-\d{2}-\d{2}$/
-]
-
-function isAllowedStoreKey(key) {
-  return typeof key === 'string' && (
-    STORE_KEY_ALLOWLIST.has(key) ||
-    STORE_KEY_PREFIX_ALLOWLIST.some(pattern => pattern.test(key))
-  )
-}
-
-function getAllowedStoreKeys() {
-  return Object.keys(store.store || {}).filter(isAllowedStoreKey)
-}
-
-async function getPortOwnerHint(port) {
-  if (process.platform !== 'win32') return ''
-  try {
-    const { stdout } = await execFileAsync('netstat', ['-ano', '-p', 'TCP'], { windowsHide: true })
-    const escapedPort = String(port).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const pattern = new RegExp(`^\\s*TCP\\s+\\S+:${escapedPort}\\s+\\S+\\s+\\S+\\s+(\\d+)\\s*$`, 'im')
-    const pid = stdout.match(pattern)?.[1]
-    if (!pid) return ''
-
-    try {
-      const task = await execFileAsync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true })
-      const firstLine = task.stdout.split(/\r?\n/).find(line => line.trim() && !line.includes('INFO:'))
-      const processName = firstLine ? firstLine.match(/^"([^"]+)"/)?.[1] : ''
-      return processName ? ` Occupying process: ${processName} (PID ${pid}).` : ` Occupying PID: ${pid}.`
-    } catch (err) {
-      return ` Occupying PID: ${pid}.`
-    }
-  } catch (err) {
-    logger.warn('[MAIN] Failed to inspect model server port owner', err)
-    return ''
-  }
-}
-
-async function startLocalModelServer () {
-  logger.info('[MAIN] Starting local model server on fixed port', MODEL_SERVER_PORT)
-  const staticPath = path.join(__dirname, '../assets')
-  modelServer.use('/assets', express.static(staticPath))
-
-  return new Promise((resolve, reject) => {
-    const server = modelServer.listen(MODEL_SERVER_PORT, '127.0.0.1')
-
-    server.once('listening', () => {
-      modelServerInstance = server
-      logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${MODEL_SERVER_PORT}`)
-      logger.info('[MAIN] Serving static assets from', staticPath)
-      resolve()
-    })
-
-    server.once('error', (err) => {
-      const message = err.code === 'EADDRINUSE'
-        ? `[MAIN] Fixed model server port ${MODEL_SERVER_PORT} is already in use`
-        : '[MAIN] Failed to start local model server'
-      logger.error(message, err)
-      reject(err)
-    })
-  })
-}
-
-// 动态更新 CSP
-function registerCspForSession(session) {
-  const cspDirectives = [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    `connect-src 'self' http://127.0.0.1:${MODEL_SERVER_PORT}`,
-    "font-src 'self'"
-  ].join('; ');
-
-  session.webRequest.onHeadersReceived({ urls: ['*://*/*'] }, (details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [cspDirectives]
-      }
-    });
-  });
-}
+const store = new Store({ defaults: { ...DEFAULT_SETTINGS } })
+const modelServer = createModelServer({
+  assetsPath: path.join(__dirname, '../assets'),
+  logger
+})
 
 function getModelServerUrl () {
-  return `http://127.0.0.1:${MODEL_SERVER_PORT}`
+  return modelServer.getUrl()
 }
 
 function stopLocalModelServer () {
-  logger.info('[MAIN] Stopping local model server')
-  if (modelServerInstance) {
-    modelServerInstance.close(() => {
-      logger.info('[MAIN] Local model server stopped')
-    })
-  }
+  modelServer.stop()
 }
 
-const store = new Store({ defaults: { ...DEFAULT_SETTINGS } })
 let mainWindow = null
 let tray = null
 let floatWindow = null
@@ -238,7 +141,9 @@ function createWindow() {
         }
     });
 
-    registerCspForSession(mainWindow.webContents.session)
+    registerCspForSession(mainWindow.webContents.session, {
+      modelServerPort: MODEL_SERVER_PORT
+    })
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
     mainWindow.on('close', async (event) => {
@@ -483,7 +388,7 @@ app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
 
     try {
-      await startLocalModelServer()
+      await modelServer.start()
     } catch (err) {
       const ownerHint = err?.code === 'EADDRINUSE' ? await getPortOwnerHint(MODEL_SERVER_PORT) : ''
       const message = err?.code === 'EADDRINUSE'
@@ -676,52 +581,52 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
 });
 
 // Scoped store access handlers for renderer-owned runtime data.
-ipcMain.handle('store-get', (_event, key) => {
+ipcMain.handle('runtime-store-get', (_event, key) => {
   try {
-    if (!isAllowedStoreKey(key)) {
-      logger.warn('[MAIN] blocked store-get for disallowed key', key)
+    if (!isAllowedRuntimeStoreKey(key)) {
+      logger.warn('[MAIN] blocked runtime-store-get for disallowed key', key)
       return null
     }
     return store.get(key)
   } catch (err) {
-    logger.warn('[MAIN] store-get failed for', key, err)
+    logger.warn('[MAIN] runtime-store-get failed for', key, err)
     return null
   }
 })
 
-ipcMain.handle('store-set', (_event, key, value) => {
+ipcMain.handle('runtime-store-set', (_event, key, value) => {
   try {
-    if (!isAllowedStoreKey(key)) {
-      logger.warn('[MAIN] blocked store-set for disallowed key', key)
+    if (!isAllowedRuntimeStoreKey(key)) {
+      logger.warn('[MAIN] blocked runtime-store-set for disallowed key', key)
       return false
     }
     store.set(key, value)
     return true
   } catch (err) {
-    logger.error('[MAIN] store-set failed for', key, err)
+    logger.error('[MAIN] runtime-store-set failed for', key, err)
     return false
   }
 })
 
-ipcMain.handle('store-delete', (_event, key) => {
+ipcMain.handle('runtime-store-delete', (_event, key) => {
   try {
-    if (!isAllowedStoreKey(key)) {
-      logger.warn('[MAIN] blocked store-delete for disallowed key', key)
+    if (!isAllowedRuntimeStoreKey(key)) {
+      logger.warn('[MAIN] blocked runtime-store-delete for disallowed key', key)
       return false
     }
     store.delete(key)
     return true
   } catch (err) {
-    logger.error('[MAIN] store-delete failed for', key, err)
+    logger.error('[MAIN] runtime-store-delete failed for', key, err)
     return false
   }
 })
 
-ipcMain.handle('store-keys', () => {
+ipcMain.handle('runtime-store-keys', () => {
   try {
-    return getAllowedStoreKeys()
+    return getAllowedRuntimeStoreKeys(store.store || {})
   } catch (err) {
-    logger.error('[MAIN] store-keys failed', err)
+    logger.error('[MAIN] runtime-store-keys failed', err)
     return []
   }
 })

@@ -31,28 +31,28 @@ describe('face-lock utilities', () => {
     beforeEach(() => {
       global.window = global.window || {}
       global.window.electronAPI = {
-        setStoreItem: vi.fn(async (k, v) => v),
-        getStoreItem: vi.fn(async (k) => ({ descriptor: [1, 2, 3], meta: { createdAt: 'now' } })),
-        deleteStoreItem: vi.fn(async (k) => true)
+        setRuntimeStoreItem: vi.fn(async (k, v) => v),
+        getRuntimeStoreItem: vi.fn(async (k) => ({ descriptor: [1, 2, 3], meta: { createdAt: 'now' } })),
+        deleteRuntimeStoreItem: vi.fn(async (k) => true)
       }
     })
 
-    it('savePrimaryFace calls setStoreItem and returns payload', async () => {
+    it('savePrimaryFace calls setRuntimeStoreItem and returns payload', async () => {
       const payload = await savePrimaryFace([0.1, 0.2], { name: 'unit' })
-      expect(global.window.electronAPI.setStoreItem).toHaveBeenCalledWith('worklyte.primaryFace', expect.objectContaining({ descriptor: [0.1, 0.2] }))
+      expect(global.window.electronAPI.setRuntimeStoreItem).toHaveBeenCalledWith('worklyte.primaryFace', expect.objectContaining({ descriptor: [0.1, 0.2] }))
       expect(payload).toHaveProperty('descriptor')
       expect(payload.meta).toHaveProperty('createdAt')
     })
 
-    it('getPrimaryFace returns stored value via getStoreItem', async () => {
+    it('getPrimaryFace returns stored value via getRuntimeStoreItem', async () => {
       const r = await getPrimaryFace()
-      expect(global.window.electronAPI.getStoreItem).toHaveBeenCalledWith('worklyte.primaryFace')
+      expect(global.window.electronAPI.getRuntimeStoreItem).toHaveBeenCalledWith('worklyte.primaryFace')
       expect(r).toHaveProperty('descriptor')
     })
 
-    it('clearPrimaryFace calls deleteStoreItem and returns true on success', async () => {
+    it('clearPrimaryFace calls deleteRuntimeStoreItem and returns true on success', async () => {
       const r = await clearPrimaryFace()
-      expect(global.window.electronAPI.deleteStoreItem).toHaveBeenCalledWith('worklyte.primaryFace')
+      expect(global.window.electronAPI.deleteRuntimeStoreItem).toHaveBeenCalledWith('worklyte.primaryFace')
       expect(r).toBe(true)
     })
   })

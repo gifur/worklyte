@@ -1,6 +1,6 @@
 // Lightweight face locking using MediaPipe FaceMesh landmarks
 // Creates a normalized descriptor from selected landmarks and provides
-// simple persistence helpers using window.electronAPI store methods.
+// simple persistence helpers using scoped runtime persistence methods.
 
 import logger from './logger.js'
 
@@ -91,16 +91,16 @@ export function compareDescriptors(d1, d2) {
 }
 
 export async function savePrimaryFace(descriptor, meta = {}) {
-  if (!window.electronAPI?.setStoreItem) throw new Error('store API not available')
+  if (!window.electronAPI?.setRuntimeStoreItem) throw new Error('runtime store API not available')
   const payload = { descriptor, meta: { ...meta, createdAt: new Date().toISOString() } }
-  await window.electronAPI.setStoreItem('worklyte.primaryFace', payload)
+  await window.electronAPI.setRuntimeStoreItem('worklyte.primaryFace', payload)
   return payload
 }
 
 export async function getPrimaryFace() {
-  if (!window.electronAPI?.getStoreItem) return null
+  if (!window.electronAPI?.getRuntimeStoreItem) return null
   try {
-    const r = await window.electronAPI.getStoreItem('worklyte.primaryFace')
+    const r = await window.electronAPI.getRuntimeStoreItem('worklyte.primaryFace')
     return r || null
   } catch (err) {
     return null
@@ -108,9 +108,9 @@ export async function getPrimaryFace() {
 }
 
 export async function clearPrimaryFace() {
-  if (!window.electronAPI?.deleteStoreItem) return false
+  if (!window.electronAPI?.deleteRuntimeStoreItem) return false
   try {
-    await window.electronAPI.deleteStoreItem('worklyte.primaryFace')
+    await window.electronAPI.deleteRuntimeStoreItem('worklyte.primaryFace')
     return true
   } catch (err) {
     return false

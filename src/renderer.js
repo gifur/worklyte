@@ -5,7 +5,7 @@ import { evaluateSittingFromPose } from './lib/sitting-detector.js'
 import { evaluateFocusFromPose } from './lib/focus-detector.js'
 import FocusStateDetector from './lib/focus-state-detector.js'
 import { createPresenceStabilizer } from './lib/presence-stabilizer.js'
-import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem } from './lib/store.js'
+import { setStoreItemThrottled, flushStoreWrites, setStoreItem, getStoreItem, deleteStoreItem } from './lib/store.js'
 import * as faceLock from './lib/face-lock.js'
 import { PersonalizedDrinkTemplateDetector, dtwDistance, trimDrinkFeatureSequence } from './lib/drink-template-detector.js'
 import { createDiagnosticsUI, getErrorMessage } from './lib/diagnostics-ui.js'
@@ -25,6 +25,7 @@ import { createReminderService } from './lib/reminder-service.js'
 import { createDailyStatsCache } from './lib/daily-stats-cache.js'
 import { createRateLimitedLogger } from './lib/rate-limited-logger.js'
 import { attachRendererIpcHandlers } from './lib/renderer-ipc.js'
+import { createWorktimeTracker } from './lib/worktime-tracker.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -118,6 +119,7 @@ const dailyStatsCache = createDailyStatsCache({
   statsApi: stats,
   flushIntervalMs: DEFAULT_SETTINGS.statsFlushIntervalMs
 })
+const worktimeTracker = createWorktimeTracker()
 let workStatsPersistTimer = null
 let workStatsPersistInFlight = false
 let lastFloatingDataSentAt = 0
@@ -154,6 +156,7 @@ function clearOverlay() {
 }
 
 function buildFloatingDataPayload() {
+  const worktime = worktimeTracker.getSnapshot()
   const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
   const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
   const drinkMinutes = currentMode === 'detect' ? (Date.now() - lastDrinkTime) / 60000 : 0
@@ -161,8 +164,8 @@ function buildFloatingDataPayload() {
     blinkSeconds,
     sittingMinutes,
     drinkMinutes,
-    workTime: dailyWorkTime,
-    overtime: dailyOvertime,
+    workTime: worktime.dailyWorkTime,
+    overtime: worktime.dailyOvertime,
     mode: currentMode
   }
 }
@@ -451,9 +454,11 @@ async function saveSettings () {
 async function loadDailyStats() {
   try {
     const r = await dailyStatsCache.loadDailyStats()
-    if (r.work != null) dailyWorkTime = r.work
-    if (r.overtime != null) dailyOvertime = r.overtime
-    if (r.lastDate) lastDate = r.lastDate
+    worktimeTracker.hydrate({
+      work: r.work,
+      overtime: r.overtime,
+      date: r.lastDate
+    })
   } catch (err) {
     logger.warn('Failed to load daily stats', err)
   }
@@ -480,10 +485,11 @@ async function persistWorkStats(date = formatLocalDate(new Date())) {
   if (workStatsPersistInFlight) return
   workStatsPersistInFlight = true
   try {
+    const worktime = worktimeTracker.getSnapshot()
     await dailyStatsCache.updateDailyStats(date, current => ({
       ...current,
-      workTime: dailyWorkTime,
-      overtime: dailyOvertime
+      workTime: worktime.dailyWorkTime,
+      overtime: worktime.dailyOvertime
     }))
   } catch (err) {
     logger.warn('Failed to persist work stats', err)
@@ -779,14 +785,7 @@ let lastAbsenceTime = null
 
 const presenceStabilizer = createPresenceStabilizer()
 
-// Work time tracking
-let dailyWorkTime = 0 // in minutes
-let dailyOvertime = 0 // in minutes
-let lastWorkCheckTime = Date.now()
-
 // store-throttle is implemented in src/lib/store.js
-
-let lastDate = new Date().toDateString() // Track date for daily reset
 
 const settingsPageController = createSettingsPage({
   form: settingsForm,
@@ -822,8 +821,7 @@ const statsPageController = createStatsPage({
   statsApi: dailyStatsCache,
   openConfirmDialog,
   resetDailyTotals: () => {
-    dailyWorkTime = 0
-    dailyOvertime = 0
+    worktimeTracker.resetTotals()
   }
 })
 const initStatsPage = statsPageController.initStatsPage
@@ -1314,15 +1312,13 @@ function updatePresence (present) {
 
   // Persist a simple presence marker for external inspection when absent
   if (!present) {
-    if (window.electronAPI?.getStoreItem) {
-      window.electronAPI.getStoreItem('worklyte.presence').then(last => {
-        if (!last) {
-          window.electronAPI.setStoreItem('worklyte.presence', { leftAt: now }).catch(() => {})
-        }
-      }).catch(() => {})
-    }
+    getStoreItem('worklyte.presence').then(last => {
+      if (!last) {
+        setStoreItem('worklyte.presence', { leftAt: now }).catch(() => {})
+      }
+    }).catch(() => {})
   } else {
-    if (window.electronAPI?.deleteStoreItem) window.electronAPI.deleteStoreItem('worklyte.presence').catch(() => {})
+    deleteStoreItem('worklyte.presence').catch(() => {})
   }
 
   isPresent = !!present
@@ -2516,7 +2512,8 @@ function isWorkTime() {
 }
 
 function updateWorkTimeDisplay() {
-  statusWorkTime.textContent = `正常：${formatDuration(dailyWorkTime, 'm')}\n加班：${formatDuration(dailyOvertime, 'm')}`
+  const worktime = worktimeTracker.getSnapshot()
+  statusWorkTime.textContent = `正常：${formatDuration(worktime.dailyWorkTime, 'm')}\n加班：${formatDuration(worktime.dailyOvertime, 'm')}`
   statusWorkTime.style.whiteSpace = "pre-wrap"
 }
 
@@ -2651,39 +2648,37 @@ async function setup () {
 async function updateWorkTime() {
   const now = Date.now()
   const currentDate = new Date().toDateString()
+  let worktime = worktimeTracker.getSnapshot()
 
   // Check if it's a new day
-  if (currentDate !== lastDate) {
-    logger.info(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
-    await flushPerformanceWrites(formatLocalDate(new Date(lastDate)))
-    dailyWorkTime = 0
-    dailyOvertime = 0
-    lastDate = currentDate
+  if (currentDate !== worktime.lastDate) {
+    logger.info(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${worktime.dailyWorkTime.toFixed(2)}m, overtime: ${worktime.dailyOvertime.toFixed(2)}m`)
+    await flushPerformanceWrites(formatLocalDate(new Date(worktime.lastDate)))
+    worktimeTracker.resetTotals(currentDate)
+    worktime = worktimeTracker.getSnapshot()
     // Save reset values to store (non-blocking)
-    if (window.electronAPI?.setStoreItem) {
-      window.electronAPI.setStoreItem('worklyte.dailyWorkTime', '0').catch(() => {})
-      window.electronAPI.setStoreItem('worklyte.dailyOvertime', '0').catch(() => {})
-      window.electronAPI.setStoreItem('worklyte.lastDate', lastDate).catch(() => {})
-    }
+    setStoreItem('worklyte.dailyWorkTime', '0').catch(() => {})
+    setStoreItem('worklyte.dailyOvertime', '0').catch(() => {})
+    setStoreItem('worklyte.lastDate', worktime.lastDate).catch(() => {})
   }
 
-  const elapsedMs = now - lastWorkCheckTime
-  const elapsedMin = elapsedMs / 60000
-  lastWorkCheckTime = now
+  const elapsedMin = worktimeTracker.consumeElapsedMinutes(now)
 
   if (isPresent) {
     if (isWorkTime()) {
-      dailyWorkTime += elapsedMin
-      logHotPath('debug', `Work time updated: +${elapsedMin.toFixed(3)}m, total: ${dailyWorkTime.toFixed(2)}m`)
+      worktimeTracker.addWork(elapsedMin)
+      worktime = worktimeTracker.getSnapshot()
+      logHotPath('debug', `Work time updated: +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyWorkTime.toFixed(2)}m`)
     } else {
-      dailyOvertime += elapsedMin
-      logHotPath('debug', `Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${dailyOvertime.toFixed(2)}m`)
+      worktimeTracker.addOvertime(elapsedMin)
+      worktime = worktimeTracker.getSnapshot()
+      logHotPath('debug', `Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyOvertime.toFixed(2)}m`)
     }
     // Persist updated values (non-blocking)
       // Use throttled writes to avoid high-frequency persistence
-      setStoreItemThrottled('worklyte.dailyWorkTime', dailyWorkTime.toString(), 30 * 1000)
-      setStoreItemThrottled('worklyte.dailyOvertime', dailyOvertime.toString(), 30 * 1000)
-      setStoreItemThrottled('worklyte.lastDate', lastDate, 30 * 1000)
+      setStoreItemThrottled('worklyte.dailyWorkTime', worktime.dailyWorkTime.toString(), 30 * 1000)
+      setStoreItemThrottled('worklyte.dailyOvertime', worktime.dailyOvertime.toString(), 30 * 1000)
+      setStoreItemThrottled('worklyte.lastDate', worktime.lastDate, 30 * 1000)
 
     scheduleWorkStatsPersist()
 

@@ -55,18 +55,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getModelServerUrl: async () => {
     return ipcRenderer.invoke('get-model-server-url')
   },
-  // Electron-store access helpers
-  getStoreItem: async (key) => {
-    return ipcRenderer.invoke('store-get', key)
+  // Scoped runtime persistence helpers.
+  getRuntimeStoreItem: async (key) => {
+    return ipcRenderer.invoke('runtime-store-get', key)
   },
-  setStoreItem: async (key, value) => {
-    return ipcRenderer.invoke('store-set', key, value)
+  setRuntimeStoreItem: async (key, value) => {
+    return ipcRenderer.invoke('runtime-store-set', key, value)
   },
-  deleteStoreItem: async (key) => {
-    return ipcRenderer.invoke('store-delete', key)
+  deleteRuntimeStoreItem: async (key) => {
+    return ipcRenderer.invoke('runtime-store-delete', key)
   },
-  listStoreKeys: async () => {
-    return ipcRenderer.invoke('store-keys')
+  listRuntimeStoreKeys: async () => {
+    return ipcRenderer.invoke('runtime-store-keys')
   },
   updateFloatingData: async (data) => {
     return ipcRenderer.invoke('update-floating-data', data)

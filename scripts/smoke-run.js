@@ -2,6 +2,7 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import electronPath from 'electron'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -27,12 +28,32 @@ async function waitForModelServer(url, timeoutMs) {
   throw new Error(`model server health check failed for ${url}: ${lastError?.message || 'timed out'}`)
 }
 
+async function isModelServerReachable(url) {
+  try {
+    const response = await fetch(url)
+    return response.ok
+  } catch (err) {
+    return false
+  }
+}
+
 function stopChild(child) {
   try {
-    child.kill()
+    child.kill('SIGKILL')
   } catch (err) {
     console.warn('Failed to kill child', err)
   }
+}
+
+async function stopWorkspaceElectronProcesses() {
+  if (process.platform !== 'win32') return
+  const escapedElectronPath = electronPath.replace(/'/g, "''")
+  const command = `Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${escapedElectronPath}' } | Stop-Process -Force`
+  await new Promise(resolve => {
+    const stopper = spawn('powershell', ['-NoProfile', '-Command', command], { windowsHide: true, stdio: 'ignore' })
+    stopper.once('exit', resolve)
+    stopper.once('error', resolve)
+  })
 }
 
 async function run() {
@@ -40,8 +61,13 @@ async function run() {
   if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true })
   const logfile = path.join(logsDir, `main-process-${timestamp()}.log`)
   const out = fs.createWriteStream(logfile)
+  const modelHealthUrl = 'http://127.0.0.1:3141/assets/models/movenet/model.json'
 
   console.log('Starting smoke-run, logs ->', logfile)
+
+  if (await isModelServerReachable(modelHealthUrl)) {
+    throw new Error(`model server is already reachable before startup; close the existing Worklyte instance using port 3141 first`)
+  }
 
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
@@ -54,7 +80,6 @@ async function run() {
 
   const RUN_MS = 8000
   const startedAt = Date.now()
-  const modelHealthUrl = 'http://127.0.0.1:3141/assets/models/movenet/model.json'
   let earlyExit = null
   const exitPromise = new Promise(resolve => {
     child.once('exit', (code, signal) => {
@@ -70,12 +95,15 @@ async function run() {
       exitPromise.then(() => false)
     ])
   } catch (err) {
+    await stopWorkspaceElectronProcesses()
     stopChild(child)
     await new Promise(resolve => out.end(resolve))
     throw new Error(`${err.message}; see ${logfile}`)
   }
 
   if (!healthy) {
+    await stopWorkspaceElectronProcesses()
+    stopChild(child)
     await new Promise(resolve => out.end(resolve))
     const reason = earlyExit
       ? `code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
@@ -84,20 +112,20 @@ async function run() {
   }
   console.log('Model server health check passed:', modelHealthUrl)
 
-  const remainingMs = Math.max(0, RUN_MS - (Date.now() - startedAt))
-  const completedRun = await Promise.race([
-    new Promise(resolve => setTimeout(() => resolve(true), remainingMs)),
-    exitPromise.then(() => false)
-  ])
-
-  if (!completedRun) {
-    await new Promise(resolve => out.end(resolve))
-    const reason = earlyExit
-      ? `code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
-      : 'unknown exit reason'
-    throw new Error(`Electron exited after health check but before smoke window elapsed (${reason}); see ${logfile}`)
+  while (Date.now() - startedAt < RUN_MS) {
+    if (!await isModelServerReachable(modelHealthUrl)) {
+      await stopWorkspaceElectronProcesses()
+      stopChild(child)
+      await new Promise(resolve => out.end(resolve))
+      const reason = earlyExit
+        ? `wrapper exit: code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
+        : 'model server stopped responding'
+      throw new Error(`Electron model server stopped before smoke window elapsed (${reason}); see ${logfile}`)
+    }
+    await new Promise(resolve => setTimeout(resolve, 250))
   }
 
+  await stopWorkspaceElectronProcesses()
   stopChild(child)
 
   await new Promise(resolve => out.end(resolve))

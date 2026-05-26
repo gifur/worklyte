@@ -1,10 +1,10 @@
-// Lightweight wrapper around window.electronAPI store methods
+// Lightweight wrapper around scoped runtime persistence methods.
 import logger from './logger.js'
 
 export async function getStoreItem(key) {
   try {
-    if (window.electronAPI && window.electronAPI.getStoreItem) {
-      return await window.electronAPI.getStoreItem(key)
+    if (window.electronAPI && window.electronAPI.getRuntimeStoreItem) {
+      return await window.electronAPI.getRuntimeStoreItem(key)
     }
   } catch (err) {
     logger.warn('store.getStoreItem failed', err)
@@ -14,8 +14,8 @@ export async function getStoreItem(key) {
 
 export async function setStoreItem(key, value) {
   try {
-    if (window.electronAPI && window.electronAPI.setStoreItem) {
-      return await window.electronAPI.setStoreItem(key, value)
+    if (window.electronAPI && window.electronAPI.setRuntimeStoreItem) {
+      return await window.electronAPI.setRuntimeStoreItem(key, value)
     }
   } catch (err) {
     logger.warn('store.setStoreItem failed', err)
@@ -25,8 +25,8 @@ export async function setStoreItem(key, value) {
 
 export async function deleteStoreItem(key) {
   try {
-    if (window.electronAPI && window.electronAPI.deleteStoreItem) {
-      return await window.electronAPI.deleteStoreItem(key)
+    if (window.electronAPI && window.electronAPI.deleteRuntimeStoreItem) {
+      return await window.electronAPI.deleteRuntimeStoreItem(key)
     }
   } catch (err) {
     logger.warn('store.deleteStoreItem failed', err)
@@ -36,8 +36,8 @@ export async function deleteStoreItem(key) {
 
 export async function listStoreKeys() {
   try {
-    if (window.electronAPI && window.electronAPI.listStoreKeys) {
-      return await window.electronAPI.listStoreKeys()
+    if (window.electronAPI && window.electronAPI.listRuntimeStoreKeys) {
+      return await window.electronAPI.listRuntimeStoreKeys()
     }
   } catch (err) {
     logger.warn('store.listStoreKeys failed', err)
