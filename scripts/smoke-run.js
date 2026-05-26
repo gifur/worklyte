@@ -19,15 +19,36 @@ async function run() {
 
   console.log('Starting smoke-run, logs ->', logfile)
 
-  // Use `npm run start` to invoke Electron to avoid missing npx in some environments
-  const child = spawn('npm run start', { stdio: ['ignore', 'pipe', 'pipe'], shell: true, windowsHide: true })
+  const env = { ...process.env }
+  delete env.ELECTRON_RUN_AS_NODE
+
+  // Exercise the same Electron wrapper as `npm start`, but keep direct process control.
+  const child = spawn(process.execPath, ['./scripts/start-electron.js'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env })
 
   child.stdout.pipe(out)
   child.stderr.pipe(out)
 
-  // Let the app run for a short while, then terminate
   const RUN_MS = 8000
-  await new Promise(resolve => setTimeout(resolve, RUN_MS))
+  let earlyExit = null
+  const exitPromise = new Promise(resolve => {
+    child.once('exit', (code, signal) => {
+      earlyExit = { code, signal }
+      resolve(earlyExit)
+    })
+  })
+
+  const completedRun = await Promise.race([
+    new Promise(resolve => setTimeout(() => resolve(true), RUN_MS)),
+    exitPromise.then(() => false)
+  ])
+
+  if (!completedRun) {
+    await new Promise(resolve => out.end(resolve))
+    const reason = earlyExit
+      ? `code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
+      : 'unknown exit reason'
+    throw new Error(`Electron exited before smoke window elapsed (${reason}); see ${logfile}`)
+  }
 
   try {
     child.kill()
@@ -35,9 +56,8 @@ async function run() {
     console.warn('Failed to kill child', err)
   }
 
-  out.end(() => {
-    console.log('Smoke-run finished, log saved to', logfile)
-  })
+  await new Promise(resolve => out.end(resolve))
+  console.log('Smoke-run finished, log saved to', logfile)
 }
 
 run().catch(err => {

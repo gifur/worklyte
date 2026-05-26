@@ -6,10 +6,10 @@
   "type": "module",
   "main": "app/main.js",
   "scripts": {
-    "start": "electron .",
-    "start:no-gpu": "electron . -- --disable-gpu --disable-gpu-compositing",
+    "start": "node ./scripts/start-electron.js",
+    "start:no-gpu": "node ./scripts/start-electron.js -- --disable-gpu --disable-gpu-compositing",
     "install-deps": "npm install",
-    "dev": "cross-env NODE_ENV=development electron . --trace-warnings --trace-deprecation --enable-logging --remote-debugging-port=9222",
+    "dev": "cross-env NODE_ENV=development node ./scripts/start-electron.js --trace-warnings --trace-deprecation --enable-logging --remote-debugging-port=9222",
     "build": "electron-builder --win",
     "test": "vitest run",
     "smoke-run": "node ./scripts/smoke-run.js",

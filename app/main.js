@@ -1,13 +1,16 @@
 import path from 'path'
 import fs from 'fs'
 import Store from 'electron-store'
-import { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } from 'electron'
 import { fileURLToPath } from 'url'
+import { createRequire } from 'module'
 import AutoLaunch from 'auto-launch'
 import express from 'express'
 import DndManager from './dndManager.js'
 import log from 'electron-log'
 import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
+
+const require = createRequire(import.meta.url)
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } = require('electron')
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
