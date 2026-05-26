@@ -40,7 +40,7 @@ class DndManager extends EventEmitter {
       this.__sessionBus.disconnect()
       this.__sessionBus = null
     }
-    log.info('Stretchly: stopping Do Not Disturb monitoring')
+    log.info('stopping Do Not Disturb monitoring')
   }
 
   get _desktopEnviroment () {
@@ -114,7 +114,7 @@ class DndManager extends EventEmitter {
         return await this._getConfigValue('~/.config/lxqt/notifications.conf', 'doNotDisturb')
       default:
         if (!this._unsupDEErrorShown) {
-          log.info(`Stretchly: ${this._desktopEnviroment} not supported for DND detection, yet.`)
+          log.info(`${this._desktopEnviroment} not supported for DND detection, yet.`)
           this._unsupDEErrorShown = true
         }
         return false
@@ -195,7 +195,7 @@ class DndManager extends EventEmitter {
   _logErrorOnce (environment, error) {
     const errorKey = `${environment}-${error.code || error.message.substring(0, 20)}`
     if (!this._errorLogged[errorKey]) {
-      log.error(`Stretchly: DND detection error in ${environment}:`, error)
+      log.error(`DND detection error in ${environment}:`, error)
       this._errorLogged[errorKey] = true
     }
   }
