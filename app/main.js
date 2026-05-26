@@ -50,6 +50,7 @@ let floatWindow = null
 let dndManager = null
 let appIsQuiting = false
 let currentRendererMode = 'detect'
+const activeNotifications = new Map()
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
@@ -548,50 +549,56 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 
 // IPC for notifications from renderer
 ipcMain.handle('show-notification', async (_event, { title, body, options = {} }) => {
-  return new Promise(resolve => {
-    logger.info('[MAIN] Creating notification:', { title, body, actions: options.actions })
+  try {
+    const notificationId = options.notificationId || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const actions = Array.isArray(options.actions) ? options.actions : []
+    logger.info('[MAIN] Creating notification:', { notificationId, title, body, actions })
     const notification = new Notification({
       title,
       body,
       icon: path.join(app.getAppPath(), 'assets/app-icons/icon.ico'),
-      actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
+      actions: actions.map(label => ({ type: 'button', text: label }))
     })
 
-    logger.info('[MAIN] show-notification request', { title, body, actions: options.actions })
+    logger.info('[MAIN] show-notification request', { notificationId, title, body, actions })
 
-    // Set timeout for notification interaction
-    const timeoutId = setTimeout(() => {
-      logger.info('[MAIN] notification timeout - no user interaction')
-      resolve({ success: true, action: 'timeout' })
-    }, 15000) // 15 seconds timeout
+    let cleanupTimer = null
+    const cleanup = () => {
+      if (cleanupTimer) {
+        clearTimeout(cleanupTimer)
+        cleanupTimer = null
+      }
+      activeNotifications.delete(notificationId)
+    }
 
     notification.on('click', () => {
-      clearTimeout(timeoutId)
-      logger.info('[MAIN] notification clicked')
-      resolve({ success: true, action: 'click' })
+      logger.info('[MAIN] notification clicked', { notificationId })
     })
 
     notification.on('close', () => {
-      clearTimeout(timeoutId)
-      logger.info('[MAIN] notification closed')
-      resolve({ success: true, action: 'close' })
+      logger.info('[MAIN] notification closed', { notificationId })
+      cleanup()
     })
 
-    notification.on('action', (event, index) => {
-      clearTimeout(timeoutId)
-      const actionLabel = options.actions ? options.actions[index] : undefined
-      logger.info('[MAIN] notification action clicked', { index, actionLabel, availableActions: options.actions })
+    notification.on('action', (_actionEvent, index) => {
+      const actionLabel = actions[index]
+      logger.info('[MAIN] notification action clicked', { notificationId, index, actionLabel, availableActions: actions })
       if (actionLabel !== undefined) {
-        resolve({ success: true, action: actionLabel })
+        _event.sender.send('notification-action', { notificationId, action: actionLabel })
       } else {
-        logger.error('[MAIN] Invalid action index:', index, 'available actions:', options.actions)
-        resolve({ success: false, action: null })
+        logger.error('[MAIN] Invalid action index:', index, 'available actions:', actions)
       }
     })
 
+    activeNotifications.set(notificationId, notification)
+    cleanupTimer = setTimeout(cleanup, 10 * 60 * 1000)
     notification.show()
-    logger.info('[MAIN] Notification shown')
-  })
+    logger.info('[MAIN] Notification shown', { notificationId })
+    return { success: true, notificationId }
+  } catch (err) {
+    logger.warn('[MAIN] show-notification failed', err)
+    return { success: false, error: err?.message || String(err) }
+  }
 });
 
 registerRuntimeStoreIpc({
