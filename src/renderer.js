@@ -22,6 +22,7 @@ import { createStatsPage } from './ui/stats-page.js'
 import { createCameraController } from './lib/camera-controller.js'
 import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
 import { createReminderService } from './lib/reminder-service.js'
+import { createDailyStatsCache } from './lib/daily-stats-cache.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -110,6 +111,19 @@ const openConfirmDialog = confirmDialog.openConfirm
 const openCloseDialog = confirmDialog.openClose
 const initializeConfirmDialog = confirmDialog.initialize
 let hasUnsavedSettingsChanges = false
+const dailyStatsCache = createDailyStatsCache({
+  statsApi: stats,
+  flushIntervalMs: DEFAULT_SETTINGS.statsFlushIntervalMs
+})
+let lastFloatingDataSentAt = 0
+let floatingDataTimer = null
+
+async function flushPerformanceWrites() {
+  await Promise.allSettled([
+    flushStoreWrites(),
+    dailyStatsCache.flush()
+  ])
+}
 
 function resetBlinkTimer() {
   const before = lastBlinkTime
@@ -121,12 +135,11 @@ function resetBlinkTimer() {
   isEyesClosed = false
 }
 
-function sendFloatingData() {
-  if (!window.electronAPI?.updateFloatingData) return
+function buildFloatingDataPayload() {
   const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
   const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
   const drinkMinutes = currentMode === 'detect' ? (Date.now() - lastDrinkTime) / 60000 : 0
-  const payload = {
+  return {
     blinkSeconds,
     sittingMinutes,
     drinkMinutes,
@@ -134,7 +147,29 @@ function sendFloatingData() {
     overtime: dailyOvertime,
     mode: currentMode
   }
-  window.electronAPI.updateFloatingData(payload)
+}
+
+function sendFloatingData(force = false) {
+  if (!window.electronAPI?.updateFloatingData) return
+  const intervalMs = Math.max(250, Number(settings.floatingUpdateIntervalMs || DEFAULTS.floatingUpdateIntervalMs))
+  const now = Date.now()
+
+  if (!force && now - lastFloatingDataSentAt < intervalMs) {
+    if (!floatingDataTimer) {
+      floatingDataTimer = setTimeout(() => {
+        floatingDataTimer = null
+        sendFloatingData(true)
+      }, intervalMs - (now - lastFloatingDataSentAt))
+    }
+    return
+  }
+
+  if (floatingDataTimer) {
+    clearTimeout(floatingDataTimer)
+    floatingDataTimer = null
+  }
+  lastFloatingDataSentAt = now
+  window.electronAPI.updateFloatingData(buildFloatingDataPayload())
 } 
 
 function updateModeUI() {
@@ -195,7 +230,7 @@ function setMode(mode, reason = '') {
     setStatusText(statusFocus, '正在检测...')
     startDetectionLoop()
   }
-  sendFloatingData()
+  sendFloatingData(true)
 }
 
 function applyDelay(minutesOrMidnight) {
@@ -244,6 +279,9 @@ let currentObjectDetections = []
 let lastPoseResults = null
 let drinkActionTemplates = []
 let detectionFrameIndex = 0
+let lastPoseDetectionAt = 0
+let lastObjectDetectionAt = 0
+let lastHolisticDetectionAt = 0
 let objectDetectorUnavailable = false
 const motionSampleCanvas = document.createElement('canvas')
 const motionSampleCtx = motionSampleCanvas.getContext('2d', { willReadFrequently: true })
@@ -390,7 +428,7 @@ async function saveSettings () {
 
 async function loadDailyStats() {
   try {
-    const r = await stats.loadDailyStats()
+    const r = await dailyStatsCache.loadDailyStats()
     if (r.work != null) dailyWorkTime = r.work
     if (r.overtime != null) dailyOvertime = r.overtime
     if (r.lastDate) lastDate = r.lastDate
@@ -402,14 +440,14 @@ async function loadDailyStats() {
 // Statistics data management
 async function saveDailyStats(date, statsObj) {
   try {
-    await stats.saveDailyStats(date, statsObj)
+    await dailyStatsCache.saveDailyStats(date, statsObj)
   } catch (err) {
     logger.warn('Failed to save daily stats', err)
   }
 }
 
 async function loadDailyStatsForDate(date) {
-  return await stats.loadDailyStatsForDate(date)
+  return await dailyStatsCache.loadDailyStatsForDate(date)
 }
 
 function formatLocalDate(date) {
@@ -419,7 +457,7 @@ function formatLocalDate(date) {
 // Ensure pending store writes are flushed when the renderer unloads
 window.addEventListener('beforeunload', () => {
   try {
-    flushStoreWrites()
+    flushPerformanceWrites()
   } catch (e) {
     // ignore
   }
@@ -724,7 +762,7 @@ const statsPageController = createStatsPage({
     detailsGrid,
     statsChartCanvas
   },
-  statsApi: stats,
+  statsApi: dailyStatsCache,
   openConfirmDialog,
   resetDailyTotals: () => {
     dailyWorkTime = 0
@@ -735,7 +773,7 @@ const initStatsPage = statsPageController.initStatsPage
 
 const reminderService = createReminderService({
   win: window,
-  statsApi: stats
+  statsApi: dailyStatsCache
 })
 const notifyReminder = reminderService.notifyReminder
 
@@ -1030,8 +1068,23 @@ function startDetectionLoop () {
 
       ctx.clearRect(0, 0, overlay.width, overlay.height)
       detectionFrameIndex += 1
+      const tickStartedAt = Date.now()
+      const detectionIntervalMs = Math.max(1, Number(settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs))
       const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride))
       const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride))
+      const poseIntervalMs = Math.max(
+        detectionIntervalMs,
+        poseStride * detectionIntervalMs,
+        Number(settings.poseDetectionIntervalMs || DEFAULTS.poseDetectionIntervalMs || (poseStride * detectionIntervalMs))
+      )
+      const objectIntervalMs = Math.max(
+        detectionIntervalMs,
+        objectStride * detectionIntervalMs,
+        Number(settings.objectDetectionIntervalMs || DEFAULTS.objectDetectionIntervalMs || (objectStride * detectionIntervalMs))
+      )
+      const holisticIntervalMs = drinkTrainingActive
+        ? detectionIntervalMs
+        : Math.max(detectionIntervalMs, Number(settings.holisticDetectionIntervalMs || DEFAULTS.holisticDetectionIntervalMs || detectionIntervalMs))
       const needsHolistic = drinkTrainingActive || drinkActionTemplates.length > 0
       const needsObjectDetector = shouldUseObjectDetector()
 
@@ -1053,13 +1106,18 @@ function startDetectionLoop () {
 
       // object detection
       let detections = []
-      const shouldRunObjectDetection = needsObjectDetector && objectDetector && (detectionFrameIndex % objectStride === 0 || currentObjectDetections.length === 0)
+      const shouldRunObjectDetection = needsObjectDetector && objectDetector && (
+        tickStartedAt - lastObjectDetectionAt >= objectIntervalMs ||
+        currentObjectDetections.length === 0
+      )
       if (shouldRunObjectDetection) {
         try {
           detections = await objectDetector.detect(video)
+          lastObjectDetectionAt = tickStartedAt
           currentObjectDetections = detections
           renderObjectDetections(detections)
         } catch (err) {
+          lastObjectDetectionAt = tickStartedAt
           logger.warn('object detection error', err)
           currentObjectDetections = []
         }
@@ -1072,12 +1130,17 @@ function startDetectionLoop () {
 
       // pose detection (MoveNet)
       let poses = []
-      const shouldRunPoseDetection = poseDetector && (detectionFrameIndex % poseStride === 0 || !lastPoseResults)
+      const shouldRunPoseDetection = poseDetector && (
+        tickStartedAt - lastPoseDetectionAt >= poseIntervalMs ||
+        !lastPoseResults
+      )
       if (shouldRunPoseDetection) {
         try {
           poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+          lastPoseDetectionAt = tickStartedAt
           lastPoseResults = poses && poses.length > 0 ? poses[0] : null
         } catch (err) {
+          lastPoseDetectionAt = tickStartedAt
           logger.warn('pose detect error', err)
         }
       } else if (lastPoseResults) {
@@ -1085,14 +1148,22 @@ function startDetectionLoop () {
       }
 
       let holisticResultsForFrame = null
-      if (holistic && needsHolistic) {
+      const shouldRunHolisticDetection = holistic && needsHolistic && (
+        tickStartedAt - lastHolisticDetectionAt >= holisticIntervalMs ||
+        !currentHolisticResults
+      )
+      if (shouldRunHolisticDetection) {
         try {
           await holistic.send({ image: video })
+          lastHolisticDetectionAt = tickStartedAt
           holisticResultsForFrame = currentHolisticResults
         } catch (err) {
+          lastHolisticDetectionAt = tickStartedAt
           logger.warn('holistic.send error', err)
           currentHolisticResults = null
         }
+      } else if (holistic && needsHolistic) {
+        holisticResultsForFrame = currentHolisticResults
       } else if (!needsHolistic) {
         currentHolisticResults = null
       }
@@ -1130,9 +1201,14 @@ function stopDetectionLoop () {
     detectionTimerId = null
   }
   detectionFrameIndex = 0
+  lastPoseDetectionAt = 0
+  lastObjectDetectionAt = 0
+  lastHolisticDetectionAt = 0
   lastPoseResults = null
   currentObjectDetections = []
   currentHolisticResults = null
+  sendFloatingData(true)
+  void flushPerformanceWrites()
   logger.info('detection loop stopped')
 }
 
@@ -2551,6 +2627,7 @@ async function updateWorkTime() {
   // Check if it's a new day
   if (currentDate !== lastDate) {
     logger.info(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
+    await flushPerformanceWrites()
     dailyWorkTime = 0
     dailyOvertime = 0
     lastDate = currentDate
