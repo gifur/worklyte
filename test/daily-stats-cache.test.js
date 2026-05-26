@@ -41,4 +41,27 @@ describe('daily stats cache', () => {
 
     expect(totals).toMatchObject({ blinkReminders: 2, sitReminders: 1, workTime: 30, overtime: 5 })
   })
+
+  it('reschedules pending flushes when the flush interval changes', async () => {
+    vi.useFakeTimers()
+    const saveDailyStats = vi.fn().mockResolvedValue(true)
+    const cache = createDailyStatsCache({
+      flushIntervalMs: 60 * 1000,
+      statsApi: {
+        formatLocalDate: date => date.toISOString().slice(0, 10),
+        loadDailyStats: vi.fn(),
+        loadDailyStatsForDate: vi.fn().mockResolvedValue({ blinkReminders: 0, sitReminders: 0, drinkReminders: 0, workTime: 0, overtime: 0 }),
+        saveDailyStats,
+        resetAllStats: vi.fn()
+      }
+    })
+
+    await cache.saveDailyStats('2026-05-26', { workTime: 10 })
+    cache.setFlushIntervalMs(1000)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(saveDailyStats).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(saveDailyStats).toHaveBeenCalledWith('2026-05-26', expect.objectContaining({ workTime: 10 }))
+    vi.useRealTimers()
+  })
 })

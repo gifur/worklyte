@@ -178,10 +178,27 @@ export class PersonalizedDrinkTemplateDetector {
   }
 
   configure({ windowFrames, minFrames, threshold, negativeThreshold } = {}) {
-    if (windowFrames) this.windowFrames = windowFrames
-    if (minFrames) this.minFrames = minFrames
-    if (threshold) this.threshold = threshold
-    if (negativeThreshold) this.negativeThreshold = negativeThreshold
+    let changed = false
+    if (windowFrames !== undefined && windowFrames !== this.windowFrames) {
+      this.windowFrames = windowFrames
+      changed = true
+      if (this.window.length > this.windowFrames) {
+        this.window = this.window.slice(-this.windowFrames)
+      }
+    }
+    if (minFrames !== undefined && minFrames !== this.minFrames) {
+      this.minFrames = minFrames
+      changed = true
+    }
+    if (threshold !== undefined && threshold !== this.threshold) {
+      this.threshold = threshold
+      changed = true
+    }
+    if (negativeThreshold !== undefined && negativeThreshold !== this.negativeThreshold) {
+      this.negativeThreshold = negativeThreshold
+      changed = true
+    }
+    return changed
   }
 
   setTemplates(templates = [], negativeTemplates = []) {

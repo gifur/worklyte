@@ -105,4 +105,24 @@ describe('drink template detector', () => {
     expect(result.match.negativeMatched).toBe(true)
     expect(result.match.blockedByNegative).toBe(true)
   })
+
+  it('applies zero thresholds and trims the runtime window when reconfigured', () => {
+    const detector = new PersonalizedDrinkTemplateDetector({
+      windowFrames: 4,
+      threshold: 1,
+      negativeThreshold: 1
+    })
+    detector.window = [[1], [2], [3], [4]]
+
+    const changed = detector.configure({
+      windowFrames: 2,
+      threshold: 0,
+      negativeThreshold: 0
+    })
+
+    expect(changed).toBe(true)
+    expect(detector.threshold).toBe(0)
+    expect(detector.negativeThreshold).toBe(0)
+    expect(detector.window).toEqual([[3], [4]])
+  })
 })

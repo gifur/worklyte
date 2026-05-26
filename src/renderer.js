@@ -287,11 +287,13 @@ function applyDelay(minutesOrMidnight) {
 const DEFAULTS = DEFAULT_SETTINGS
 
 let settings = {}
+let appliedRuntimeSettings = null
 let currentMode = 'detect'
 let delayEndTime = null
 let delayTimer = null
 let detectionActive = false
 let detectionTimerId = null
+let detectionLoopGeneration = 0
 let modelsLoaded = false
 let poseDetector = null
 let poseDetectorUnavailable = false
@@ -435,11 +437,13 @@ async function loadSettings () {
 
 async function saveSettings () {
   try {
+    const previousSettings = appliedRuntimeSettings || DEFAULTS
     settings = normalizeSettings({ ...settings, mode: currentMode }, DEFAULTS)
     if (window.electronAPI && window.electronAPI.setSettings) {
       const savedSettings = await window.electronAPI.setSettings(settings)
       settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
+    applyRuntimeSettings(previousSettings, settings, 'save')
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
@@ -512,6 +516,127 @@ function scheduleWorkStatsPersist(force = false) {
     workStatsPersistTimer = null
     void persistWorkStats()
   }, intervalMs)
+}
+
+function haveSettingsChanged(previousSettings = {}, nextSettings = {}, keys = []) {
+  return keys.some(key => previousSettings?.[key] !== nextSettings?.[key])
+}
+
+function resetBlinkRuntimeState() {
+  blinkFrameCount = 0
+  eyeClosedFrameCount = 0
+  eyeOpenFrameCount = 0
+  isEyesClosed = false
+  blinkStartTime = 0
+}
+
+function resetDetectionCadenceState() {
+  lastPoseDetectionAt = 0
+  lastObjectDetectionAt = 0
+  lastHolisticDetectionAt = 0
+  lastPoseResults = null
+  currentObjectDetections = []
+  currentHolisticResults = null
+}
+
+function restartDetectionLoopIfActive(reason) {
+  if (!detectionActive) return
+  logger.info(`restarting detection loop after runtime settings change${reason ? ` (${reason})` : ''}`)
+  const shouldRestart = currentMode === 'detect'
+  stopDetectionLoop()
+  if (shouldRestart) startDetectionLoop()
+}
+
+function applyRuntimeSettings(previousSettings = {}, nextSettings = settings, reason = 'settings') {
+  const previous = previousSettings || {}
+  const next = nextSettings || settings
+
+  if (focusStateDetector && haveSettingsChanged(previous, next, ['focusConfirmFrames'])) {
+    try {
+      focusStateDetector.setConfirmFrames(next.focusConfirmFrames || DEFAULTS.focusConfirmFrames)
+      focusStateDetector.reset()
+    } catch (err) {
+      logger.warn('Failed to apply focusStateDetector runtime settings', err)
+    }
+  }
+
+  if (haveSettingsChanged(previous, next, ['primaryMatchThreshold'])) {
+    primaryMatchThreshold = next.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
+  }
+
+  if (haveSettingsChanged(previous, next, ['eyeBasedBlinkDetection', 'enable3dEarWeighting', 'earThreshold'])) {
+    resetBlinkRuntimeState()
+  }
+
+  if (haveSettingsChanged(previous, next, ['sitTimeoutMin']) && sittingStart && lastPoseSitting !== null) {
+    const elapsedMin = (Date.now() - sittingStart) / 1000 / 60
+    if (elapsedMin < (next.sitTimeoutMin || DEFAULTS.sitTimeoutMin)) {
+      sitReminderActive = false
+      lastSitReminderAt = null
+    }
+    updateSitting(lastPoseSitting)
+  }
+
+  if (dailyStatsCache?.setFlushIntervalMs) {
+    dailyStatsCache.setFlushIntervalMs(next.statsFlushIntervalMs || DEFAULTS.statsFlushIntervalMs)
+  }
+
+  const drinkRuntimeKeys = [
+    'drinkDistanceThresholdPx',
+    'drinkDistanceRatio',
+    'drinkScoreThreshold',
+    'wristScoreThreshold',
+    'drinkApproachRatio',
+    'drinkGestureTimeoutMs',
+    'drinkAtMouthFrames',
+    'drinkMotionDiffThreshold',
+    'drinkMotionMinChangedRatio',
+    'drinkMotionMinNonSkinRatio',
+    'drinkHandRoiRatio',
+    'drinkMouthOcclusionNonSkinRatio',
+    'drinkMouthOcclusionRoiWidthRatio',
+    'drinkMouthOcclusionRoiHeightRatio',
+    'objectScoreThreshold',
+    'enableObjectDrinkAssist',
+    'objectFallbackScoreThreshold',
+    'objectFaceProximityRatio',
+    'objectToHandDistanceRatio',
+    'objectOverlapThreshold',
+    'mouthProximityRatio'
+  ]
+
+  if (haveSettingsChanged(previous, next, drinkRuntimeKeys)) {
+    drinkDetector.reset()
+    resetDrinkGestureState()
+    prevLeftWrist = null
+    prevRightWrist = null
+    prevDrinkMotionSamples = { left: null, right: null }
+    currentObjectDetections = []
+  }
+
+  const templateConfigChanged = configureDrinkTemplateDetector()
+  if (templateConfigChanged || haveSettingsChanged(previous, next, ['drinkTemplateSimilarityThreshold'])) {
+    drinkTemplateDetector.resetRuntime()
+    lastDrinkTemplateMatch = null
+  }
+
+  const detectionCadenceKeys = [
+    'detectionIntervalMs',
+    'poseDetectionFrameStride',
+    'objectDetectionFrameStride',
+    'poseDetectionIntervalMs',
+    'objectDetectionIntervalMs',
+    'holisticDetectionIntervalMs'
+  ]
+  if (haveSettingsChanged(previous, next, detectionCadenceKeys)) {
+    resetDetectionCadenceState()
+    restartDetectionLoopIfActive(reason)
+  }
+
+  updateDiagnosticsDetailsUI()
+  updateWorkTimeDisplay()
+  sendFloatingData(true)
+  appliedRuntimeSettings = { ...next }
 }
 
 // Ensure pending store writes are flushed when the renderer unloads
@@ -603,12 +728,6 @@ function attachEvents () {
     event.preventDefault()
     applySettingsFromForm()
     await saveSettings()
-    // apply focus confirm frames dynamically
-    try {
-      if (focusStateDetector && settings.focusConfirmFrames) focusStateDetector.setConfirmFrames(settings.focusConfirmFrames)
-    } catch (err) {
-      logger.warn('Failed to update focusStateDetector confirmFrames', err)
-    }
     showTimedStatusMessage('设置已保存')
   })
 
@@ -620,7 +739,9 @@ function attachEvents () {
         logger.info('User confirmed restoring settings to defaults')
         const newSettings = await window.electronAPI.resetSettings()
         logger.info('Reset settings returned:', newSettings)
+        const previousSettings = appliedRuntimeSettings || settings
         settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
+        applyRuntimeSettings(previousSettings, settings, 'reset')
         logger.info('Settings object updated to:', settings)
         populateSettingsForm()
         updateAutoStartStatus()
@@ -1095,10 +1216,11 @@ function startDetectionLoop () {
     detectionTimerId = null
   }
   detectionActive = true
+  const loopGeneration = ++detectionLoopGeneration
   logger.info('startDetectionLoop triggered')
 
   const detectionCallback = async () => {
-    if (!detectionActive) return
+    if (!detectionActive || loopGeneration !== detectionLoopGeneration) return
 
     if (document.visibilityState === 'hidden') {
       logHotPath('debug', 'document hidden, continuing background detection')
@@ -1239,7 +1361,7 @@ function startDetectionLoop () {
     } catch (err) {
       limitedLogger.error('unexpected-detection-error', 10 * 1000, 'unexpected detection error', err)
     } finally {
-      if (detectionActive) {
+      if (detectionActive && loopGeneration === detectionLoopGeneration) {
         detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
       }
     }
@@ -1250,6 +1372,7 @@ function startDetectionLoop () {
 
 function stopDetectionLoop () {
   detectionActive = false
+  detectionLoopGeneration += 1
   if (detectionTimerId) {
     clearTimeout(detectionTimerId)
     detectionTimerId = null
@@ -2098,16 +2221,17 @@ async function trainDrinkActionTemplate() {
 }
 function configureDrinkTemplateDetector() {
   const groups = getDrinkTemplateGroups()
-  drinkTemplateDetector.configure({
-    windowFrames: settings.drinkTemplateWindowFrames || DEFAULTS.drinkTemplateWindowFrames,
-    minFrames: settings.drinkTemplateMinFrames || DEFAULTS.drinkTemplateMinFrames,
-    threshold: settings.drinkTemplateThreshold || DEFAULTS.drinkTemplateThreshold,
-    negativeThreshold: settings.drinkNegativeTemplateThreshold || DEFAULTS.drinkNegativeTemplateThreshold
+  const changed = drinkTemplateDetector.configure({
+    windowFrames: settings.drinkTemplateWindowFrames ?? DEFAULTS.drinkTemplateWindowFrames,
+    minFrames: settings.drinkTemplateMinFrames ?? DEFAULTS.drinkTemplateMinFrames,
+    threshold: settings.drinkTemplateThreshold ?? DEFAULTS.drinkTemplateThreshold,
+    negativeThreshold: settings.drinkNegativeTemplateThreshold ?? DEFAULTS.drinkNegativeTemplateThreshold
   })
   drinkTemplateDetector.setTemplates(
     groups.positive,
     groups.negative
   )
+  return changed
 }
 
 function detectPersonalizedDrinking(holisticResults) {
@@ -2558,6 +2682,7 @@ async function setup () {
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
   currentMode = settings.mode || DEFAULTS.mode
+  applyRuntimeSettings(DEFAULTS, settings, 'initial-load')
   await initI18n('zh-CN')
   await loadPackageInfo()
   await loadModels()

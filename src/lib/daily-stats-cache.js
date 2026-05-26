@@ -21,6 +21,7 @@ export function createDailyStatsCache({
 }) {
   const cache = new Map()
   const dirtyDates = new Set()
+  let currentFlushIntervalMs = Math.max(1000, Number(flushIntervalMs) || 30 * 1000)
   let flushTimer = null
   let flushPromise = null
 
@@ -29,7 +30,18 @@ export function createDailyStatsCache({
     flushTimer = setTimeout(() => {
       flushTimer = null
       flush().catch(err => logger.warn('daily stats cache flush failed', err))
-    }, flushIntervalMs)
+    }, currentFlushIntervalMs)
+  }
+
+  function setFlushIntervalMs(nextIntervalMs) {
+    const normalized = Math.max(1000, Number(nextIntervalMs) || currentFlushIntervalMs)
+    if (normalized === currentFlushIntervalMs) return
+    currentFlushIntervalMs = normalized
+    if (flushTimer) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+      scheduleFlush()
+    }
   }
 
   async function loadDailyStatsForDate(date) {
@@ -122,6 +134,7 @@ export function createDailyStatsCache({
     updateDailyStats,
     getStatsForPeriod,
     resetAllStats,
-    flush
+    flush,
+    setFlushIntervalMs
   }
 }
