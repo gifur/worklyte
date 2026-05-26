@@ -16,6 +16,12 @@ import { formatDuration } from './lib/time-format.js'
 import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
 import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog.js'
+import { createNavigation } from './ui/navigation.js'
+import { createSettingsPage } from './ui/settings-page.js'
+import { createStatsPage } from './ui/stats-page.js'
+import { createCameraController } from './lib/camera-controller.js'
+import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
+import { createReminderService } from './lib/reminder-service.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -103,69 +109,7 @@ const showModalDialog = confirmDialog.show
 const openConfirmDialog = confirmDialog.openConfirm
 const openCloseDialog = confirmDialog.openClose
 const initializeConfirmDialog = confirmDialog.initialize
-let statsChart = null
 let hasUnsavedSettingsChanges = false
-
-function updateAutoStartStatus() {
-  const statusEl = document.getElementById('autoStartStatus')
-  if (!statusEl) return
-
-  // Since we can't easily check the actual registry status from renderer,
-  // we'll just indicate that the setting was applied
-  if (settings.autoStartOnBoot) {
-    statusEl.className = 'status-indicator success'
-    statusEl.title = '开机自启动已启用'
-  } else {
-    statusEl.className = 'status-indicator'
-    statusEl.title = '开机自启动已禁用'
-  }
-}
-
-async function notifyReminder(title, message, type = null, actions = []) {
-  const externalActions = actions.map(action => action.label)
-  logger.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
-  if (window.electronAPI?.showNotification) {
-    try {
-      const result = await window.electronAPI.showNotification(title, message, { actions: externalActions })
-      logger.info('[NOTIFY] External notification result:', result)
-      if (result?.success && result?.action) {
-        logger.info('[NOTIFY] External notification result:', result)
-        logger.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
-        const matchedAction = actions.find(a => a.label === result.action)
-        if (matchedAction?.callback) {
-          logger.info('[NOTIFY] Executing action callback for:', result.action)
-          try {
-            matchedAction.callback()
-            logger.info('[NOTIFY] Action callback executed successfully')
-          } catch (error) {
-            logger.error('[NOTIFY] Action callback failed:', error)
-          }
-        } else {
-          logger.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
-        }
-      } else {
-        logger.info('[NOTIFY] No action taken by user or notification failed')
-      }
-    } catch (err) {
-      logger.warn('[NOTIFY] External notification failed:', err)
-    }
-  }
-
-  // Record statistics
-  if (type) {
-    const today = formatLocalDate(new Date())
-    try {
-      const stats = await loadDailyStatsForDate(today)
-      if (type === 'blink') stats.blinkReminders++
-      else if (type === 'sit') stats.sitReminders++
-      else if (type === 'drink') stats.drinkReminders++
-      await saveDailyStats(today, stats)
-      logger.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${stats[type + 'Reminders']}`)
-    } catch (err) {
-      logger.warn('Failed to record reminder stats', err)
-    }
-  }
-}
 
 function resetBlinkTimer() {
   const before = lastBlinkTime
@@ -197,44 +141,6 @@ function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
   modeStatus.textContent = currentMode === 'dnd' ? '勿扰' : '检测'
   toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
-}
-
-async function showPage(pageId) {
-  // Check for unsaved settings changes when leaving settings page
-  if (settingsPage && settingsPage.classList.contains('active') && hasUnsavedSettingsChanges && pageId !== 'settingsPage') {
-    const shouldProceed = await showModalDialog({
-      title: '未保存的设置',
-      message: '您有未保存的设置更改。切换页面将丢失这些更改。是否继续？',
-      buttons: [
-        { label: '取消', class: 'secondary' },
-        { label: '继续切换', class: 'danger' }
-      ],
-      showCheckbox: false
-    }).then(result => result.response === 1)
-    
-    if (!shouldProceed) {
-      logger.info('Page switch cancelled due to unsaved settings changes')
-      return
-    }
-  }
-
-  const pageList = [mainPage, settingsPage, statsPage, aboutPage]
-  const navMap = {
-    mainPage: navMain,
-    settingsPage: navSettings,
-    statsPage: navStats,
-    aboutPage: navAbout
-  }
-  pageList.forEach(page => {
-    if (!page) return
-    page.classList.toggle('active', page.id === pageId)
-  })
-  Object.entries(navMap).forEach(([page, nav]) => {
-    if (!nav) return
-    nav.classList.toggle('active', page === pageId)
-  })
-  if (pageId === 'settingsPage') updateDiagnosticsDetailsUI()
-  logger.info(`页面切换到：${pageId}`)
 }
 
 function setStatusText(element, text) {
@@ -510,140 +416,6 @@ function formatLocalDate(date) {
   return stats.formatLocalDate(date)
 }
 
-async function getStatsForPeriod(startDate, endDate) {
-  return await stats.getStatsForPeriod(startDate, endDate)
-}
-
-function getWeekRange(date) {
-  const d = new Date(date)
-  const day = d.getDay()
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1) // Adjust for Sunday
-  const start = new Date(d.setDate(diff))
-  start.setHours(0, 0, 0, 0)
-  const end = new Date(start)
-  end.setDate(start.getDate() + 6)
-  end.setHours(23, 59, 59, 999)
-  return { start, end }
-}
-
-function getMonthRange(date) {
-  const d = new Date(date)
-  const start = new Date(d.getFullYear(), d.getMonth(), 1)
-  const end = new Date(d.getFullYear(), d.getMonth() + 1, 0)
-  end.setHours(23, 59, 59, 999)
-  return { start, end }
-}
-
-function getQuarterRange(date) {
-  const d = new Date(date)
-  const quarter = Math.floor(d.getMonth() / 3)
-  const start = new Date(d.getFullYear(), quarter * 3, 1)
-  const end = new Date(d.getFullYear(), (quarter + 1) * 3, 0)
-  end.setHours(23, 59, 59, 999)
-  return { start, end }
-}
-
-function getYearRange(date) {
-  const d = new Date(date)
-  const start = new Date(d.getFullYear(), 0, 1)
-  const end = new Date(d.getFullYear(), 11, 31)
-  end.setHours(23, 59, 59, 999)
-  return { start, end }
-}
-
-function updateStatsDisplay(stats) {
-  if (blinkRemindersCountEl) blinkRemindersCountEl.textContent = stats.blinkReminders
-  if (sitRemindersCountEl) sitRemindersCountEl.textContent = stats.sitReminders
-  if (drinkRemindersCountEl) drinkRemindersCountEl.textContent = stats.drinkReminders
-  if (totalWorkTimeEl) totalWorkTimeEl.textContent = formatDuration(stats.workTime, 'm')
-  if (totalOvertimeEl) totalOvertimeEl.textContent = formatDuration(stats.overtime, 'm')
-}
-
-function initStatsChart() {
-  if (!statsChartCanvas) return
-  if (!window.Chart) {
-    logger.warn('Chart.js is not loaded, chart will not be displayed')
-    return
-  }
-  const ctx = statsChartCanvas.getContext('2d')
-  statsChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: [],
-      datasets: [
-        {
-          label: '眨眼提醒',
-          borderColor: '#2563eb',
-          backgroundColor: 'rgba(37,99,235,0.2)',
-          tension: 0.2,
-          borderWidth: 2,
-          data: []
-        },
-        {
-          label: '久坐提醒',
-          borderColor: '#10b981',
-          backgroundColor: 'rgba(16,185,129,0.2)',
-          tension: 0.2,
-          borderWidth: 2,
-          data: []
-        },
-        {
-          label: '喝水提醒',
-          borderColor: '#f59e0b',
-          backgroundColor: 'rgba(245,158,11,0.2)',
-          tension: 0.2,
-          borderWidth: 2,
-          data: []
-        },
-        {
-          label: '工作时长',
-          borderColor: '#8b5cf6',
-          backgroundColor: 'rgba(139,92,246,0.2)',
-          tension: 0.2,
-          borderWidth: 2,
-          data: []
-        },
-        {
-          label: '加班时长',
-          borderColor: '#ef4444',
-          backgroundColor: 'rgba(239,68,68,0.2)',
-          tension: 0.2,
-          borderWidth: 2,
-          data: []
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: 'top'
-        },
-        tooltip: {
-          mode: 'index',
-          intersect: false
-        }
-      },
-      scales: {
-        x: {
-          title: {
-            display: true,
-            text: '日期'
-          }
-        },
-        y: {
-          title: {
-            display: true,
-            text: '数值'
-          },
-          beginAtZero: true
-        }
-      }
-    }
-  })
-}
-
 // Ensure pending store writes are flushed when the renderer unloads
 window.addEventListener('beforeunload', () => {
   try {
@@ -652,42 +424,6 @@ window.addEventListener('beforeunload', () => {
     // ignore
   }
 })
-
-async function updateStatsChart(startDate, endDate) {
-  if (!statsChart) return
-  const labels = []
-  const blinkRemindersData = []
-  const sitRemindersData = []
-  const drinkRemindersData = []
-  const workTimeData = []
-  const overtimeData = []
-
-  const current = new Date(startDate)
-  const end = new Date(endDate)
-
-  while (current <= end) {
-    const dateStr = formatLocalDate(current)
-    labels.push(dateStr)
-    // load stats asynchronously from store
-    const stats = await loadDailyStatsForDate(dateStr)
-    blinkRemindersData.push(stats.blinkReminders || 0)
-    sitRemindersData.push(stats.sitReminders || 0)
-    drinkRemindersData.push(stats.drinkReminders || 0)
-    workTimeData.push(stats.workTime || 0)
-    overtimeData.push(stats.overtime || 0)
-    current.setDate(current.getDate() + 1)
-  }
-
-  statsChart.data.labels = labels
-  statsChart.data.datasets[0].data = blinkRemindersData
-  statsChart.data.datasets[1].data = sitRemindersData
-  statsChart.data.datasets[2].data = drinkRemindersData
-  statsChart.data.datasets[3].data = workTimeData
-  statsChart.data.datasets[4].data = overtimeData
-  statsChart.update()
-  logger.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
-}
-
 
 function loadPackageInfo() {
   if (!window.electronAPI?.getPackageInfo) return
@@ -701,238 +437,6 @@ function loadPackageInfo() {
   }).catch(err => {
     logger.warn('Failed to load package info', err)
   })
-}
-
-async function refreshStats() {
-  let selectedDates = []
-  if (dateRangeInput && dateRangeInput._flatpickr && dateRangeInput._flatpickr.selectedDates) {
-    selectedDates = dateRangeInput._flatpickr.selectedDates
-  }
-  if (selectedDates.length === 0) {
-    // Default to today
-    selectedDates.push(new Date())
-  }
-
-  logger.info('Selected date object for stats range:', selectedDates[0], 'local string:', formatLocalDate(selectedDates[0]))
-  const period = periodSelect ? periodSelect.value : 'day'
-  let startDate, endDate
-
-  if (period === 'day') {
-    startDate = new Date(selectedDates[0])
-    startDate.setHours(0, 0, 0, 0)
-    endDate = new Date(selectedDates[0])
-    endDate.setHours(23, 59, 59, 999)
-  } else if (period === 'week') {
-    const range = getWeekRange(selectedDates[0])
-    startDate = range.start
-    endDate = range.end
-  } else if (period === 'month') {
-    const range = getMonthRange(selectedDates[0])
-    startDate = range.start
-    endDate = range.end
-  } else if (period === 'quarter') {
-    const range = getQuarterRange(selectedDates[0])
-    startDate = range.start
-    endDate = range.end
-  } else if (period === 'year') {
-    const range = getYearRange(selectedDates[0])
-    startDate = range.start
-    endDate = range.end
-  }
-
-  const stats = await getStatsForPeriod(startDate, endDate)
-  updateStatsDisplay(stats)
-  await renderStatsDetails(startDate, endDate, period)
-  await updateStatsChart(startDate, endDate)
-  logger.info(`Refreshed stats for period ${period}:`, stats)
-}
-
-async function renderStatsDetails(startDate, endDate, period) {
-  if (!detailsGrid) {
-    logger.warn('detailsGrid element not found, cannot render details')
-    return
-  }
-
-  const cells = []
-  const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-  cells.push(...weekdays.map(day => `<div class="detail-weekday">${day}</div>`))
-
-  const current = new Date(startDate)
-  const end = new Date(endDate)
-  const isMonthView = period === 'month'
-
-  if (isMonthView) {
-    const firstDay = new Date(startDate)
-    const offset = (firstDay.getDay() + 6) % 7
-    for (let i = 0; i < offset; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
-    }
-  } else {
-    const offset = (new Date(startDate).getDay() + 6) % 7
-    for (let i = 0; i < offset; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
-    }
-  }
-
-  let renderedDays = 0
-  while (current <= end) {
-    const dateStr = formatLocalDate(current)
-    const stats = await loadDailyStatsForDate(dateStr)
-    const details = []
-
-    if (stats.blinkReminders) details.push(`<span class="detail-badge">眨眼 ${stats.blinkReminders}</span>`)
-    if (stats.sitReminders) details.push(`<span class="detail-badge">久坐 ${stats.sitReminders}</span>`)
-    if (stats.drinkReminders) details.push(`<span class="detail-badge">喝水 ${stats.drinkReminders}</span>`)
-    if (stats.workTime) details.push(`<span class="detail-badge">工作 ${stats.workTime.toFixed(0)}m</span>`)
-    if (stats.overtime) details.push(`<span class="detail-badge">加班 ${stats.overtime.toFixed(0)}m</span>`)
-
-    cells.push(`
-      <article class="detail-card${details.length === 0 ? ' empty-day' : ''}">
-        <div class="detail-date">${dateStr}</div>
-        <div class="detail-items">
-          ${details.join('')}
-        </div>
-      </article>
-    `)
-
-    renderedDays += 1
-    current.setDate(current.getDate() + 1)
-  }
-
-  const remainder = (7 - (cells.length % 7)) % 7
-  for (let i = 0; i < remainder; i += 1) {
-    cells.push('<div class="detail-card placeholder"></div>')
-  }
-
-  detailsGrid.innerHTML = cells.join('')
-  logger.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks`)  
-}
-
-async function resetAllStats() {
-  const confirmed = await openConfirmDialog('确定要重置所有统计数据吗？此操作不可撤销。')
-  if (!confirmed) return
-  try {
-    const ok = await stats.resetAllStats()
-    if (ok) {
-      dailyWorkTime = 0
-      dailyOvertime = 0
-      await refreshStats()
-      logger.info('All statistics data has been reset')
-    } else {
-      logger.error('stats.resetAllStats returned false')
-    }
-  } catch (err) {
-    logger.error('Failed to reset stats', err)
-  }
-}
-
-function initStatsPage() {
-  if (!dateRangeInput || !periodSelect) return
-
-  // Initialize flatpickr
-  if (window.flatpickr) {
-    window.flatpickr(dateRangeInput, {
-      mode: 'single',
-      dateFormat: 'Y-m-d',
-      defaultDate: new Date(),
-      locale: {
-        firstDayOfWeek: 1, // Monday
-        weekdays: {
-          shorthand: ['日', '一', '二', '三', '四', '五', '六'],
-          longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-        },
-        months: {
-          shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
-          longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
-        }
-      }
-    })
-  } else {
-    logger.warn('Flatpickr not loaded, date picker will not be available')
-  }
-
-  // Event listeners
-  if (periodSelect) {
-    periodSelect.addEventListener('change', refreshStats)
-  }
-  if (refreshStatsBtn) {
-    refreshStatsBtn.addEventListener('click', refreshStats)
-  }
-  if (resetAllStatsBtn) {
-    resetAllStatsBtn.addEventListener('click', resetAllStats)
-  }
-  if (dateRangeInput) {
-    dateRangeInput.addEventListener('change', refreshStats)
-  }
-
-  initStatsChart()
-  // Initial refresh
-  refreshStats()
-}
-
-function applySettingsFromForm () {
-  if (!settingsForm) return
-  settings.blinkTimeoutSec = Number(settingsForm.elements['blinkTimeoutSec'].value)
-  settings.sitTimeoutMin = Number(settingsForm.elements['sitTimeoutMin'].value)
-  settings.sitFaceHeightRatioThreshold = Number(settingsForm.elements['sitFaceHeightRatioThreshold'].value)
-  settings.workTimeMorningStart = settingsForm.elements['workTimeMorningStart'].value || DEFAULTS.workTimeMorningStart
-  settings.workTimeMorningEnd = settingsForm.elements['workTimeMorningEnd'].value || DEFAULTS.workTimeMorningEnd
-  settings.workTimeAfternoonStart = settingsForm.elements['workTimeAfternoonStart'].value || DEFAULTS.workTimeAfternoonStart
-  settings.workTimeAfternoonEnd = settingsForm.elements['workTimeAfternoonEnd'].value || DEFAULTS.workTimeAfternoonEnd
-  settings.drinkTimeoutMin = Number(settingsForm.elements['drinkTimeoutMin'].value)
-  settings.detectionIntervalMs = Number(settingsForm.elements['detectionIntervalMs'].value)
-  settings.earThreshold = Number(settingsForm.elements['earThreshold'].value)
-  settings.drinkDistanceThresholdPx = Number(settingsForm.elements['drinkDistanceThresholdPx'].value)
-  settings.focusPixelThreshold = Number(settingsForm.elements['focusPixelThreshold']?.value || settings.focusPixelThreshold)
-  settings.yawThresholdDeg = Number(settingsForm.elements['yawThresholdDeg']?.value || settings.yawThresholdDeg)
-  settings.focusConfirmFrames = Number(settingsForm.elements['focusConfirmFrames']?.value || settings.focusConfirmFrames)
-  settings.primaryMatchThreshold = Number(settingsForm.elements['primaryMatchThreshold']?.value || settings.primaryMatchThreshold)
-  settings.showFloatingBall = settingsForm.elements['showFloatingBall'].checked
-  settings.showFloatingBallOnMain = settingsForm.elements['showFloatingBallOnMain'].checked
-  settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
-  settings.presenceStateStabilization = settingsForm.elements['presenceStateStabilization'].checked
-  settings.enable3dEarWeighting = settingsForm.elements['enable3dEarWeighting'].checked
-  settings.enableObjectDrinkAssist = !!settingsForm.elements['enableObjectDrinkAssist']?.checked
-  settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
-  settings.startMinimized = settingsForm.elements['startMinimized'].checked
-  settings.closeAction = settingsForm.elements['closeAction']?.value || DEFAULTS.closeAction
-  settings.dontAskCloseAction = settings.closeAction !== 'ask'
-}
-
-function populateSettingsForm () {
-  if (!settingsForm) return
-  settingsForm.elements['blinkTimeoutSec'].value = settings.blinkTimeoutSec
-  settingsForm.elements['sitTimeoutMin'].value = settings.sitTimeoutMin
-  settingsForm.elements['sitFaceHeightRatioThreshold'].value = settings.sitFaceHeightRatioThreshold
-  settingsForm.elements['workTimeMorningStart'].value = settings.workTimeMorningStart
-  settingsForm.elements['workTimeMorningEnd'].value = settings.workTimeMorningEnd
-  settingsForm.elements['workTimeAfternoonStart'].value = settings.workTimeAfternoonStart
-  settingsForm.elements['workTimeAfternoonEnd'].value = settings.workTimeAfternoonEnd
-
-  settingsForm.elements['drinkTimeoutMin'].value = settings.drinkTimeoutMin
-  settingsForm.elements['detectionIntervalMs'].value = settings.detectionIntervalMs
-  settingsForm.elements['earThreshold'].value = settings.earThreshold
-  settingsForm.elements['drinkDistanceThresholdPx'].value = settings.drinkDistanceThresholdPx
-  if (settingsForm.elements['focusPixelThreshold']) settingsForm.elements['focusPixelThreshold'].value = settings.focusPixelThreshold
-  if (settingsForm.elements['yawThresholdDeg']) settingsForm.elements['yawThresholdDeg'].value = settings.yawThresholdDeg
-  if (settingsForm.elements['focusConfirmFrames']) settingsForm.elements['focusConfirmFrames'].value = settings.focusConfirmFrames
-  if (settingsForm.elements['primaryMatchThreshold']) settingsForm.elements['primaryMatchThreshold'].value = settings.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
-  settingsForm.elements['showFloatingBall'].checked = !!settings.showFloatingBall
-  settingsForm.elements['showFloatingBallOnMain'].checked = !!settings.showFloatingBallOnMain
-  settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
-  settingsForm.elements['presenceStateStabilization'].checked = !!settings.presenceStateStabilization
-  settingsForm.elements['enable3dEarWeighting'].checked = !!settings.enable3dEarWeighting
-  if (settingsForm.elements['enableObjectDrinkAssist']) settingsForm.elements['enableObjectDrinkAssist'].checked = !!settings.enableObjectDrinkAssist
-  settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
-  settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
-  if (settingsForm.elements['closeAction']) {
-    const selected = settings.closeAction || DEFAULTS.closeAction
-    Array.from(settingsForm.elements['closeAction']).forEach(radio => {
-      if (radio.value === selected) radio.checked = true
-    })
-  }
-  // Reset unsaved changes flag when populating form
-  hasUnsavedSettingsChanges = false
 }
 
 function updatePrimaryStatusUI() {
@@ -960,14 +464,6 @@ async function loadPrimaryFaceFromStore() {
   }
 }
 
-// Add change event listener to settings form
-if (settingsForm) {
-  settingsForm.addEventListener('change', () => {
-    hasUnsavedSettingsChanges = true
-    logger.info('Settings form changed, unsaved changes detected')
-  })
-}
-
 async function loadModels () {
   const result = await modelManager.loadFaceMesh()
   syncModelState()
@@ -986,153 +482,21 @@ async function ensurePoseModelLoaded () {
   return result
 }
 
-async function listCameras () {
-  const cams = await window.electronAPI.listCameras()
-  cameraSelect.innerHTML = ''
-  cams.forEach(c => {
-    const opt = document.createElement('option')
-    opt.value = c.deviceId
-    opt.textContent = c.label || c.deviceId
-    cameraSelect.appendChild(opt)
-  })
-  return cams
-}
-
-async function autoStartCamera () {
-  showStatusMessage('初始化中……')
-  let opened = false
-  let cams = []
-
-  try {
-    cams = await listCameras()
-  } catch (err) {
-    logger.warn('listCameras failed', err)
-  }
-
-  try {
-    if (cams.length === 0) {
-      notifyReminder('Worklyte', '未识别到摄像头，请接入摄像头')
-      return false
-    }
-
-    for (let i = 0; i < cams.length; i++) {
-      cameraSelect.value = cams[i].deviceId
-      try {
-        await startCamera()
-        opened = true
-        return true
-      } catch (err) {
-        logger.warn(`Failed to open camera ${cams[i].label}`, err)
-      }
-    }
-
-    notifyReminder('Worklyte', '所有摄像头打开失败，请检测设备')
-    return false
-  } finally {
-    hideStatusMessage()
-  }
-}
-
-async function ensureVideoPlaying () {
-  if (!video.srcObject) return false
-  if (video.paused) {
-    video.muted = true
-    video.setAttribute('playsinline', '')
-    video.setAttribute('autoplay', '')
-    try {
-      await video.play()
-      logger.info('video playback restored')
-      return true
-    } catch (err) {
-      logger.warn('ensureVideoPlaying: video.play failed', err)
-      return false
-    }
-  }
-  return true
-}
-
-async function startCamera () {
-  stopCamera()
-  const deviceId = cameraSelect.value
-  const constraints = {
-    audio: false,
-    video: {
-      deviceId: deviceId ? { exact: deviceId } : undefined,
-      width: { ideal: 640 },
-      height: { ideal: 480 },
-      frameRate: { ideal: 15, max: 20 }
-    }
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia(constraints)
-    video.srcObject = stream
-    video.muted = true
-    video.setAttribute('playsinline', '')
-    video.setAttribute('autoplay', '')
-    await video.play()
-    setDiagnosticStatus('camera', 'ready', '摄像头已启动')
-    if (toggleVideo.checked) video.style.display = 'block'
-    else video.style.display = 'none'
-    if (currentMode === 'detect') {
-      startDetectionLoop()
-      void ensurePoseModelLoaded()
-      if (drinkActionTemplates.length > 0 || drinkTrainingActive) void ensureHolisticModelLoaded()
-      if (shouldUseObjectDetector()) void ensureObjectDetectorLoaded()
-    }
-  } catch (err) {
-    setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
-    logger.error('Failed to open camera', err)
-  }
-}
-
-function stopCamera () {
-  const stream = video.srcObject
-  if (stream) {
-    const tracks = stream.getTracks()
-    tracks.forEach(t => t.stop())
-  }
-  video.pause()
-  video.srcObject = null
-  setDiagnosticStatus('camera', 'unknown', '摄像头已关闭')
-  stopDetectionLoop()
-}
-
-function resizeCanvas (w, h) {
-  overlay.width = w
-  overlay.height = h
-}
-
 function attachEvents () {
   btnStart.addEventListener('click', async () => {
-    await startCamera()
+    try {
+      await startCamera()
+    } catch (err) {
+      logger.warn('Manual camera start failed', err)
+    }
   })
 
   btnStop.addEventListener('click', () => {
     stopCamera()
   })
 
-  if (navMain) {
-    navMain.addEventListener('click', () => {
-      showPage('mainPage')
-    })
-  }
-  if (navSettings) {
-    navSettings.addEventListener('click', () => {
-      populateSettingsForm()
-      showPage('settingsPage')
-    })
-  }
-  if (navStats) {
-    navStats.addEventListener('click', () => {
-      showPage('statsPage')
-    })
-  }
-  if (navAbout) {
-    navAbout.addEventListener('click', () => {
-      showPage('aboutPage')
-    })
-  }
+  navigationController.attachNavEvents()
+  settingsPageController.attachDirtyTracking()
   if (refreshDiagnosticsBtn) {
     refreshDiagnosticsBtn.addEventListener('click', updateDiagnosticsDetailsUI)
   }
@@ -1328,6 +692,107 @@ let lastWorkCheckTime = Date.now()
 // store-throttle is implemented in src/lib/store.js
 
 let lastDate = new Date().toDateString() // Track date for daily reset
+
+const settingsPageController = createSettingsPage({
+  form: settingsForm,
+  defaults: DEFAULTS,
+  getSettings: () => settings,
+  setSettings: nextSettings => {
+    settings = nextSettings
+  },
+  setUnsavedChanges: value => {
+    hasUnsavedSettingsChanges = value
+    if (value) logger.info('Settings form changed, unsaved changes detected')
+  },
+  primaryDefaultThreshold: PRIMARY_DEFAULT_THRESHOLD
+})
+const applySettingsFromForm = settingsPageController.applySettingsFromForm
+const populateSettingsForm = settingsPageController.populateSettingsForm
+const updateAutoStartStatus = settingsPageController.updateAutoStartStatus
+
+const statsPageController = createStatsPage({
+  elements: {
+    dateRangeInput,
+    periodSelect,
+    refreshStatsBtn,
+    resetAllStatsBtn,
+    blinkRemindersCountEl,
+    sitRemindersCountEl,
+    drinkRemindersCountEl,
+    totalWorkTimeEl,
+    totalOvertimeEl,
+    detailsGrid,
+    statsChartCanvas
+  },
+  statsApi: stats,
+  openConfirmDialog,
+  resetDailyTotals: () => {
+    dailyWorkTime = 0
+    dailyOvertime = 0
+  }
+})
+const initStatsPage = statsPageController.initStatsPage
+
+const reminderService = createReminderService({
+  win: window,
+  statsApi: stats
+})
+const notifyReminder = reminderService.notifyReminder
+
+const navigationController = createNavigation({
+  pages: {
+    mainPage,
+    settingsPage,
+    statsPage,
+    aboutPage
+  },
+  navItems: {
+    mainPage: navMain,
+    settingsPage: navSettings,
+    statsPage: navStats,
+    aboutPage: navAbout
+  },
+  settingsPage,
+  hasUnsavedChanges: () => hasUnsavedSettingsChanges,
+  confirmDiscardChanges: () => showModalDialog({
+    title: '未保存的设置',
+    message: '您有未保存的设置更改。切换页面将丢失这些更改。是否继续？',
+    buttons: [
+      { label: '取消', class: 'secondary' },
+      { label: '继续切换', class: 'danger' }
+    ],
+    showCheckbox: false
+  }).then(result => result.response === 1),
+  onSettingsPageSelected: populateSettingsForm,
+  onDiagnosticsPageShown: updateDiagnosticsDetailsUI
+})
+const showPage = navigationController.showPage
+
+const cameraController = createCameraController({
+  video,
+  overlay,
+  cameraSelect,
+  toggleVideo,
+  getCurrentMode: () => currentMode,
+  startDetectionLoop,
+  stopDetectionLoop,
+  ensurePoseModelLoaded,
+  ensureHolisticModelLoaded,
+  ensureObjectDetectorLoaded,
+  shouldUseObjectDetector,
+  hasDrinkActionTemplates: () => drinkActionTemplates.length > 0,
+  isDrinkTrainingActive: () => drinkTrainingActive,
+  showStatusMessage,
+  hideStatusMessage,
+  notifyReminder,
+  setDiagnosticStatus,
+  getErrorMessage
+})
+const autoStartCamera = cameraController.autoStartCamera
+const ensureVideoPlaying = cameraController.ensureVideoPlaying
+const startCamera = cameraController.startCamera
+const stopCamera = cameraController.stopCamera
+const resizeCanvas = cameraController.resizeCanvas
 
 async function onFaceResults(results) {
   const now = Date.now()
@@ -2011,16 +1476,15 @@ function getDrinkTemplateGroups() {
 }
 
 function shouldUseObjectDetector() {
-  if (currentMode !== 'detect') return false
-  if (!isPresent) return false
-
-  const drinkTimeoutMin = Number(settings.drinkTimeoutMin ?? DEFAULTS.drinkTimeoutMin)
-  if (!(drinkTimeoutMin > 0)) return false
-
   const groups = getDrinkTemplateGroups()
-  if (!groups.hasPositive) return true
-
-  return settings.enableObjectDrinkAssist === true
+  return shouldUseObjectDetectorForDrink({
+    currentMode,
+    isPresent,
+    drinkTimeoutMin: settings.drinkTimeoutMin,
+    defaultDrinkTimeoutMin: DEFAULTS.drinkTimeoutMin,
+    hasPositiveDrinkTemplates: groups.hasPositive,
+    enableObjectDrinkAssist: settings.enableObjectDrinkAssist
+  })
 }
 
 function getExpandedPointBox(point, size, width, height) {
@@ -2967,9 +2431,7 @@ async function setup () {
   await initI18n('zh-CN')
   await loadPackageInfo()
   await loadModels()
-  await ensureObjectDetectorLoaded()
   await ensurePoseModelLoaded()
-  await ensureHolisticModelLoaded()
   // attempt to initialize face-api (models served from local model server)
   try {
     if (window.faceapi && window.electronAPI?.getModelServerUrl) {
@@ -2986,6 +2448,9 @@ async function setup () {
   await loadPrimaryFaceFromStore()
   attachEvents()
   await loadDrinkActionTemplates()
+  if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
+    await ensureHolisticModelLoaded()
+  }
   initializeConfirmDialog()
   if (window.electronAPI?.onCheckUnsaved) {
     window.electronAPI.onCheckUnsaved(() => {
@@ -3146,6 +2611,3 @@ window.testSitReminder = function() {
 
 initStatsPage()
 setup()
-
-
-
