@@ -11,6 +11,30 @@ function timestamp() {
   return d.toISOString().replace(/[:.]/g, '-')
 }
 
+async function waitForModelServer(url, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  let lastError = null
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url)
+      if (response.ok) return true
+      lastError = new Error(`HTTP ${response.status}`)
+    } catch (err) {
+      lastError = err
+    }
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  throw new Error(`model server health check failed for ${url}: ${lastError?.message || 'timed out'}`)
+}
+
+function stopChild(child) {
+  try {
+    child.kill()
+  } catch (err) {
+    console.warn('Failed to kill child', err)
+  }
+}
+
 async function run() {
   const logsDir = path.resolve(__dirname, '..', 'logs')
   if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true })
@@ -29,6 +53,8 @@ async function run() {
   child.stderr.pipe(out)
 
   const RUN_MS = 8000
+  const startedAt = Date.now()
+  const modelHealthUrl = 'http://127.0.0.1:3141/assets/models/movenet/model.json'
   let earlyExit = null
   const exitPromise = new Promise(resolve => {
     child.once('exit', (code, signal) => {
@@ -37,8 +63,30 @@ async function run() {
     })
   })
 
+  let healthy = false
+  try {
+    healthy = await Promise.race([
+      waitForModelServer(modelHealthUrl, RUN_MS).then(() => true),
+      exitPromise.then(() => false)
+    ])
+  } catch (err) {
+    stopChild(child)
+    await new Promise(resolve => out.end(resolve))
+    throw new Error(`${err.message}; see ${logfile}`)
+  }
+
+  if (!healthy) {
+    await new Promise(resolve => out.end(resolve))
+    const reason = earlyExit
+      ? `code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
+      : 'unknown exit reason'
+    throw new Error(`Electron exited before smoke window elapsed (${reason}); see ${logfile}`)
+  }
+  console.log('Model server health check passed:', modelHealthUrl)
+
+  const remainingMs = Math.max(0, RUN_MS - (Date.now() - startedAt))
   const completedRun = await Promise.race([
-    new Promise(resolve => setTimeout(() => resolve(true), RUN_MS)),
+    new Promise(resolve => setTimeout(() => resolve(true), remainingMs)),
     exitPromise.then(() => false)
   ])
 
@@ -47,14 +95,10 @@ async function run() {
     const reason = earlyExit
       ? `code=${earlyExit.code}, signal=${earlyExit.signal || 'none'}`
       : 'unknown exit reason'
-    throw new Error(`Electron exited before smoke window elapsed (${reason}); see ${logfile}`)
+    throw new Error(`Electron exited after health check but before smoke window elapsed (${reason}); see ${logfile}`)
   }
 
-  try {
-    child.kill()
-  } catch (err) {
-    console.warn('Failed to kill child', err)
-  }
+  stopChild(child)
 
   await new Promise(resolve => out.end(resolve))
   console.log('Smoke-run finished, log saved to', logfile)

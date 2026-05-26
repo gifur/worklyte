@@ -3,6 +3,8 @@ import fs from 'fs'
 import Store from 'electron-store'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
 import AutoLaunch from 'auto-launch'
 import express from 'express'
 import DndManager from './dndManager.js'
@@ -11,6 +13,7 @@ import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
+const execFileAsync = promisify(execFile)
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
@@ -29,6 +32,52 @@ if (process.platform === 'win32') {
 const MODEL_SERVER_PORT = 3141
 const modelServer = express()
 let modelServerInstance = null
+const STORE_KEY_ALLOWLIST = new Set([
+  'worklyte.dailyWorkTime',
+  'worklyte.dailyOvertime',
+  'worklyte.lastDate',
+  'worklyte.lastAbsent',
+  'worklyte.presence',
+  'worklyte.primaryFace',
+  'worklyte.drinkActionTemplates'
+])
+const STORE_KEY_PREFIX_ALLOWLIST = [
+  /^worklyte\.stats\.\d{4}-\d{2}-\d{2}$/
+]
+
+function isAllowedStoreKey(key) {
+  return typeof key === 'string' && (
+    STORE_KEY_ALLOWLIST.has(key) ||
+    STORE_KEY_PREFIX_ALLOWLIST.some(pattern => pattern.test(key))
+  )
+}
+
+function getAllowedStoreKeys() {
+  return Object.keys(store.store || {}).filter(isAllowedStoreKey)
+}
+
+async function getPortOwnerHint(port) {
+  if (process.platform !== 'win32') return ''
+  try {
+    const { stdout } = await execFileAsync('netstat', ['-ano', '-p', 'TCP'], { windowsHide: true })
+    const escapedPort = String(port).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const pattern = new RegExp(`^\\s*TCP\\s+\\S+:${escapedPort}\\s+\\S+\\s+\\S+\\s+(\\d+)\\s*$`, 'im')
+    const pid = stdout.match(pattern)?.[1]
+    if (!pid) return ''
+
+    try {
+      const task = await execFileAsync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true })
+      const firstLine = task.stdout.split(/\r?\n/).find(line => line.trim() && !line.includes('INFO:'))
+      const processName = firstLine ? firstLine.match(/^"([^"]+)"/)?.[1] : ''
+      return processName ? ` Occupying process: ${processName} (PID ${pid}).` : ` Occupying PID: ${pid}.`
+    } catch (err) {
+      return ` Occupying PID: ${pid}.`
+    }
+  } catch (err) {
+    logger.warn('[MAIN] Failed to inspect model server port owner', err)
+    return ''
+  }
+}
 
 async function startLocalModelServer () {
   logger.info('[MAIN] Starting local model server on fixed port', MODEL_SERVER_PORT)
@@ -436,8 +485,9 @@ app.whenReady().then(async () => {
     try {
       await startLocalModelServer()
     } catch (err) {
+      const ownerHint = err?.code === 'EADDRINUSE' ? await getPortOwnerHint(MODEL_SERVER_PORT) : ''
       const message = err?.code === 'EADDRINUSE'
-        ? `Worklyte cannot start because local model server port ${MODEL_SERVER_PORT} is already in use.`
+        ? `Worklyte cannot start because local model server port ${MODEL_SERVER_PORT} is already in use.${ownerHint}`
         : `Worklyte cannot start the local model server: ${err?.message || err}`
       logger.error('[MAIN] Startup aborted:', message, err)
       dialog.showErrorBox('Worklyte startup failed', message)
@@ -625,9 +675,13 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
   })
 });
 
-// Generic store access handlers for renderer (electron-store)
+// Scoped store access handlers for renderer-owned runtime data.
 ipcMain.handle('store-get', (_event, key) => {
   try {
+    if (!isAllowedStoreKey(key)) {
+      logger.warn('[MAIN] blocked store-get for disallowed key', key)
+      return null
+    }
     return store.get(key)
   } catch (err) {
     logger.warn('[MAIN] store-get failed for', key, err)
@@ -637,6 +691,10 @@ ipcMain.handle('store-get', (_event, key) => {
 
 ipcMain.handle('store-set', (_event, key, value) => {
   try {
+    if (!isAllowedStoreKey(key)) {
+      logger.warn('[MAIN] blocked store-set for disallowed key', key)
+      return false
+    }
     store.set(key, value)
     return true
   } catch (err) {
@@ -647,6 +705,10 @@ ipcMain.handle('store-set', (_event, key, value) => {
 
 ipcMain.handle('store-delete', (_event, key) => {
   try {
+    if (!isAllowedStoreKey(key)) {
+      logger.warn('[MAIN] blocked store-delete for disallowed key', key)
+      return false
+    }
     store.delete(key)
     return true
   } catch (err) {
@@ -657,7 +719,7 @@ ipcMain.handle('store-delete', (_event, key) => {
 
 ipcMain.handle('store-keys', () => {
   try {
-    return Object.keys(store.store || {})
+    return getAllowedStoreKeys()
   } catch (err) {
     logger.error('[MAIN] store-keys failed', err)
     return []

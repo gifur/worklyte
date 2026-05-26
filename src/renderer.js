@@ -24,6 +24,7 @@ import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
 import { createReminderService } from './lib/reminder-service.js'
 import { createDailyStatsCache } from './lib/daily-stats-cache.js'
 import { createRateLimitedLogger } from './lib/rate-limited-logger.js'
+import { attachRendererIpcHandlers } from './lib/renderer-ipc.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -117,10 +118,17 @@ const dailyStatsCache = createDailyStatsCache({
   statsApi: stats,
   flushIntervalMs: DEFAULT_SETTINGS.statsFlushIntervalMs
 })
+let workStatsPersistTimer = null
+let workStatsPersistInFlight = false
 let lastFloatingDataSentAt = 0
 let floatingDataTimer = null
 
-async function flushPerformanceWrites() {
+async function flushPerformanceWrites(statsDate = formatLocalDate(new Date())) {
+  if (workStatsPersistTimer) {
+    clearTimeout(workStatsPersistTimer)
+    workStatsPersistTimer = null
+  }
+  await persistWorkStats(statsDate)
   await Promise.allSettled([
     flushStoreWrites(),
     dailyStatsCache.flush()
@@ -192,6 +200,10 @@ function setStatusText(element, text) {
   if (element) {
     element.textContent = text
   }
+}
+
+function t(key, fallback) {
+  return window.i18next?.t ? window.i18next.t(key) : fallback
 }
 
 function checkDelayEnd() {
@@ -462,6 +474,40 @@ async function loadDailyStatsForDate(date) {
 
 function formatLocalDate(date) {
   return stats.formatLocalDate(date)
+}
+
+async function persistWorkStats(date = formatLocalDate(new Date())) {
+  if (workStatsPersistInFlight) return
+  workStatsPersistInFlight = true
+  try {
+    await dailyStatsCache.updateDailyStats(date, current => ({
+      ...current,
+      workTime: dailyWorkTime,
+      overtime: dailyOvertime
+    }))
+  } catch (err) {
+    logger.warn('Failed to persist work stats', err)
+  } finally {
+    workStatsPersistInFlight = false
+  }
+}
+
+function scheduleWorkStatsPersist(force = false) {
+  if (force) {
+    if (workStatsPersistTimer) {
+      clearTimeout(workStatsPersistTimer)
+      workStatsPersistTimer = null
+    }
+    void persistWorkStats()
+    return
+  }
+
+  if (workStatsPersistTimer) return
+  const intervalMs = Math.max(1000, Number(settings.statsFlushIntervalMs || DEFAULTS.statsFlushIntervalMs))
+  workStatsPersistTimer = setTimeout(() => {
+    workStatsPersistTimer = null
+    void persistWorkStats()
+  }, intervalMs)
 }
 
 // Ensure pending store writes are flushed when the renderer unloads
@@ -1294,7 +1340,7 @@ function updateBlinkStatus () {
   }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     logger.info(`[BLINK] Triggering blink reminder`)
-    notifyReminder('Worklyte', '请记得眨眼哦', 'blink')
+    notifyReminder('Worklyte', t('reminder.blink', '请记得眨眼'), 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
@@ -1336,9 +1382,9 @@ function updateSitting (isSitting) {
         sitReminderActive = true
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
-        notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
+        notifyReminder('Worklyte', t('reminder.sit', '坐得有点久了，请起身活动下'), 'sit', [
           {
-            label: '重置到下一次',
+            label: t('reminder.sit.resetAction', '重置到下一次'),
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -1350,9 +1396,9 @@ function updateSitting (isSitting) {
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering repeated sit reminder`)
-        notifyReminder('Worklyte', '还坐着呀，请起身活动下', 'sit', [
+        notifyReminder('Worklyte', t('reminder.sit.repeat', '还坐着呀，请起身活动下'), 'sit', [
           {
-            label: '重置到下一次',
+            label: t('reminder.sit.resetAction', '重置到下一次'),
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -2266,7 +2312,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
     logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-    notifyReminder('Worklyte', '请记得喝水', 'drink')
+    notifyReminder('Worklyte', t('reminder.drink', '请记得喝水'), 'drink')
     lastDrinkTime = Date.now()
   }
 }
@@ -2540,15 +2586,11 @@ async function setup () {
     await ensureHolisticModelLoaded()
   }
   initializeConfirmDialog()
-  if (window.electronAPI?.onCheckUnsaved) {
-    window.electronAPI.onCheckUnsaved(() => {
-      logger.info('Received check-unsaved request, sending result:', hasUnsavedSettingsChanges)
-      window.electronAPI.sendUnsavedResult(hasUnsavedSettingsChanges)
-    })
-  }
-  if (window.electronAPI?.onShowUnsavedDialog) {
-    window.electronAPI.onShowUnsavedDialog(async () => {
-      logger.info('Received show-unsaved-dialog request')
+  attachRendererIpcHandlers({
+    electronAPI: window.electronAPI,
+    logger,
+    getHasUnsavedSettingsChanges: () => hasUnsavedSettingsChanges,
+    showUnsavedDialog: async () => {
       const result = await showModalDialog({
         title: '未保存的设置',
         message: '您有未保存的设置更改。关闭程序将丢失这些更改。',
@@ -2559,43 +2601,17 @@ async function setup () {
         ],
         showCheckbox: false
       })
-      if (result.response === 0) { // 保存
+      if (result.response === 0) {
         await saveSettings()
-        window.electronAPI.sendSettingsSaved()
-        window.electronAPI.sendUnsavedDialogResult('save')
-      } else if (result.response === 1) { // 放弃
-        window.electronAPI.sendUnsavedDialogResult('discard')
-      } else { // 取消
-        window.electronAPI.sendUnsavedDialogResult('cancel')
+        return 'save'
       }
-    })
-  }
-  if (window.electronAPI?.onShowCloseDialog) {
-    window.electronAPI.onShowCloseDialog(async () => {
-      logger.info('Received close-dialog request from main process')
-      const result = await openCloseDialog()
-      logger.info('User selected close dialog option:', result)
-      window.electronAPI.sendCloseDialogResult(result)
-    })
-  }
-  if (window.electronAPI?.onPostponeDetection) {
-    window.electronAPI.onPostponeDetection((option) => {
-      logger.info('Received postpone detection request from main process:', option)
-      applyDelay(option)
-    })
-  }
-  if (window.electronAPI?.onEnterDndMode) {
-    window.electronAPI.onEnterDndMode(() => {
-      logger.info('Received enter DND mode request from main process')
-      setMode('dnd', 'system')
-    })
-  }
-  if (window.electronAPI?.onRestoreDetection) {
-    window.electronAPI.onRestoreDetection(() => {
-      logger.info('Received restore detection request from main process')
-      setMode('detect', 'restore')
-    })
-  }
+      if (result.response === 1) return 'discard'
+      return 'cancel'
+    },
+    openCloseDialog,
+    applyDelay,
+    setMode
+  })
   resizeCanvas(640, 480)
   populateSettingsForm()
   await loadDailyStats()
@@ -2623,7 +2639,7 @@ async function setup () {
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
-      notifyReminder('Worklyte', '程序已启动')
+      notifyReminder('Worklyte', t('app.started', '程序已启动'))
       logger.info('App started in minimized mode, showing notification')
     } else {
       logger.info('App started normally, no startup notification')
@@ -2639,7 +2655,7 @@ async function updateWorkTime() {
   // Check if it's a new day
   if (currentDate !== lastDate) {
     logger.info(`New day detected: ${currentDate}, resetting work time stats. Previous work: ${dailyWorkTime.toFixed(2)}m, overtime: ${dailyOvertime.toFixed(2)}m`)
-    await flushPerformanceWrites()
+    await flushPerformanceWrites(formatLocalDate(new Date(lastDate)))
     dailyWorkTime = 0
     dailyOvertime = 0
     lastDate = currentDate
@@ -2669,15 +2685,7 @@ async function updateWorkTime() {
       setStoreItemThrottled('worklyte.dailyOvertime', dailyOvertime.toString(), 30 * 1000)
       setStoreItemThrottled('worklyte.lastDate', lastDate, 30 * 1000)
 
-    // Save to daily stats (async)
-    const today = formatLocalDate(new Date())
-    loadDailyStatsForDate(today).then(stats => {
-      stats.workTime = dailyWorkTime
-      stats.overtime = dailyOvertime
-      saveDailyStats(today, stats).catch(err => logger.warn('Failed to save daily stats', err))
-    }).catch(err => {
-      logger.warn('Failed to load daily stats for saving', err)
-    })
+    scheduleWorkStatsPersist()
 
     updateWorkTimeDisplay()
     sendFloatingData()
