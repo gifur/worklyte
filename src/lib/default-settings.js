@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   drinkTrainingPrepareMs: 3000,
   drinkTrainingDurationMs: 10000,
   objectScoreThreshold: 0.6,
+  enableObjectDrinkAssist: false,
   objectFallbackScoreThreshold: 0.2,
   objectFaceProximityRatio: 0.35,
   objectToHandDistanceRatio: 0.35,

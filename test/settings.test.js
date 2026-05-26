@@ -12,5 +12,6 @@ describe('settings defaults', () => {
     expect(DEFAULTS.workTimeAfternoonStart).toBe('14:00')
     expect(DEFAULTS.workTimeAfternoonEnd).toBe('17:30')
     expect(DEFAULTS.drinkTimeoutMin).toBeGreaterThan(0)
+    expect(DEFAULTS.enableObjectDrinkAssist).toBe(false)
   })
 })

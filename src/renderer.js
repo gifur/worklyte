@@ -892,6 +892,7 @@ function applySettingsFromForm () {
   settings.eyeBasedBlinkDetection = settingsForm.elements['eyeBasedBlinkDetection'].checked
   settings.presenceStateStabilization = settingsForm.elements['presenceStateStabilization'].checked
   settings.enable3dEarWeighting = settingsForm.elements['enable3dEarWeighting'].checked
+  settings.enableObjectDrinkAssist = !!settingsForm.elements['enableObjectDrinkAssist']?.checked
   settings.autoStartOnBoot = settingsForm.elements['autoStartOnBoot'].checked
   settings.startMinimized = settingsForm.elements['startMinimized'].checked
   settings.closeAction = settingsForm.elements['closeAction']?.value || DEFAULTS.closeAction
@@ -921,6 +922,7 @@ function populateSettingsForm () {
   settingsForm.elements['eyeBasedBlinkDetection'].checked = !!settings.eyeBasedBlinkDetection
   settingsForm.elements['presenceStateStabilization'].checked = !!settings.presenceStateStabilization
   settingsForm.elements['enable3dEarWeighting'].checked = !!settings.enable3dEarWeighting
+  if (settingsForm.elements['enableObjectDrinkAssist']) settingsForm.elements['enableObjectDrinkAssist'].checked = !!settings.enableObjectDrinkAssist
   settingsForm.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
   settingsForm.elements['startMinimized'].checked = !!settings.startMinimized
   if (settingsForm.elements['closeAction']) {
@@ -1076,7 +1078,7 @@ async function startCamera () {
       startDetectionLoop()
       void ensurePoseModelLoaded()
       if (drinkActionTemplates.length > 0 || drinkTrainingActive) void ensureHolisticModelLoaded()
-      void ensureObjectDetectorLoaded()
+      if (shouldUseObjectDetector()) void ensureObjectDetectorLoaded()
     }
   } catch (err) {
     setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
@@ -1566,7 +1568,7 @@ function startDetectionLoop () {
       const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride))
       const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride))
       const needsHolistic = drinkTrainingActive || drinkActionTemplates.length > 0
-      const needsObjectDetector = true
+      const needsObjectDetector = shouldUseObjectDetector()
 
       if (!poseDetector && !modelManager.state.poseLoadPromise && !poseDetectorUnavailable) void ensurePoseModelLoaded()
       if (needsHolistic && !holistic && !modelManager.state.holisticLoadPromise && !holisticUnavailable) void ensureHolisticModelLoaded()
@@ -1586,7 +1588,7 @@ function startDetectionLoop () {
 
       // object detection
       let detections = []
-      const shouldRunObjectDetection = objectDetector && (detectionFrameIndex % objectStride === 0 || currentObjectDetections.length === 0)
+      const shouldRunObjectDetection = needsObjectDetector && objectDetector && (detectionFrameIndex % objectStride === 0 || currentObjectDetections.length === 0)
       if (shouldRunObjectDetection) {
         try {
           detections = await objectDetector.detect(video)
@@ -1596,9 +1598,11 @@ function startDetectionLoop () {
           logger.warn('object detection error', err)
           currentObjectDetections = []
         }
-      } else {
+      } else if (needsObjectDetector) {
         detections = currentObjectDetections
         if (objectDetector && toggleOverlay?.checked) renderObjectDetections(detections)
+      } else {
+        currentObjectDetections = []
       }
 
       // pose detection (MoveNet)
@@ -2004,6 +2008,19 @@ function getDrinkTemplateGroups() {
     totalCount: positive.length + negative.length,
     hasPositive: positive.length > 0
   }
+}
+
+function shouldUseObjectDetector() {
+  if (currentMode !== 'detect') return false
+  if (!isPresent) return false
+
+  const drinkTimeoutMin = Number(settings.drinkTimeoutMin ?? DEFAULTS.drinkTimeoutMin)
+  if (!(drinkTimeoutMin > 0)) return false
+
+  const groups = getDrinkTemplateGroups()
+  if (!groups.hasPositive) return true
+
+  return settings.enableObjectDrinkAssist === true
 }
 
 function getExpandedPointBox(point, size, width, height) {
@@ -3129,7 +3146,6 @@ window.testSitReminder = function() {
 
 initStatsPage()
 setup()
-
 
 
 
