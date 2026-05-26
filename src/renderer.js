@@ -23,6 +23,7 @@ import { createCameraController } from './lib/camera-controller.js'
 import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
 import { createReminderService } from './lib/reminder-service.js'
 import { createDailyStatsCache } from './lib/daily-stats-cache.js'
+import { createRateLimitedLogger } from './lib/rate-limited-logger.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -110,6 +111,7 @@ const showModalDialog = confirmDialog.show
 const openConfirmDialog = confirmDialog.openConfirm
 const openCloseDialog = confirmDialog.openClose
 const initializeConfirmDialog = confirmDialog.initialize
+const limitedLogger = createRateLimitedLogger(logger)
 let hasUnsavedSettingsChanges = false
 const dailyStatsCache = createDailyStatsCache({
   statsApi: stats,
@@ -133,6 +135,14 @@ function resetBlinkTimer() {
   eyeClosedFrameCount = 0
   eyeOpenFrameCount = 0
   isEyesClosed = false
+}
+
+function isOverlayEnabled() {
+  return !!toggleOverlay?.checked
+}
+
+function clearOverlay() {
+  ctx.clearRect(0, 0, overlay.width, overlay.height)
 }
 
 function buildFloatingDataPayload() {
@@ -580,6 +590,7 @@ function attachEvents () {
 
   if (toggleOverlay) {
     toggleOverlay.addEventListener('change', () => {
+      if (!toggleOverlay.checked) clearOverlay()
       showTimedStatusMessage(toggleOverlay.checked ? '已显示捕获轮廓' : '已隐藏捕获轮廓', 'positive', 1400)
     })
   }
@@ -894,7 +905,7 @@ async function onFaceResults(results) {
   }
   lastFaceSeenTime = Date.now()
 
-  if (toggleOverlay?.checked) {
+  if (isOverlayEnabled()) {
     //logger.info('faceMesh result count', results.multiFaceLandmarks ? results.multiFaceLandmarks.length : 0)
 
     // Draw face mesh
@@ -1030,10 +1041,10 @@ async function onFaceResults(results) {
 function startDetectionLoop () {
   if (!modelsLoaded || !faceMesh) {
     setDiagnosticStatus('faceMesh', 'unavailable', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型不可用')
-    logger.warn('FaceMesh unavailable; starting degraded detection loop')
+    limitedLogger.warn('face-mesh-unavailable-loop-start', 30 * 1000, 'FaceMesh unavailable; starting degraded detection loop')
   }
   if (detectionActive) {
-    logger.info('detection loop already active, skipping start')
+    limitedLogger.info('detection-loop-already-active', 5 * 1000, 'detection loop already active, skipping start')
     return
   }
   if (detectionTimerId) {
@@ -1055,9 +1066,9 @@ function startDetectionLoop () {
       if (video.paused && currentMode === 'detect') {
         const resumed = await ensureVideoPlaying()
         if (resumed) {
-          logger.info('video playback resumed during detection')
+          limitedLogger.info('video-playback-resumed', 15 * 1000, 'video playback resumed during detection')
         } else {
-          logger.warn('video playback could not be restored during detection')
+          limitedLogger.warn('video-playback-restore-failed', 15 * 1000, 'video playback could not be restored during detection')
         }
       }
 
@@ -1066,7 +1077,7 @@ function startDetectionLoop () {
         return
       }
 
-      ctx.clearRect(0, 0, overlay.width, overlay.height)
+      if (isOverlayEnabled()) clearOverlay()
       detectionFrameIndex += 1
       const tickStartedAt = Date.now()
       const detectionIntervalMs = Math.max(1, Number(settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs))
@@ -1097,7 +1108,7 @@ function startDetectionLoop () {
           await faceMesh.send({ image: video })
         } catch (err) {
           setDiagnosticStatus('faceMesh', 'unavailable', `人脸检测运行失败：${getErrorMessage(err)}`)
-          logger.warn('faceMesh.send error', err)
+          limitedLogger.warn('face-mesh-send-error', 10 * 1000, 'faceMesh.send error', err)
           currentFaceLandmarks = null
         }
       } else {
@@ -1115,15 +1126,15 @@ function startDetectionLoop () {
           detections = await objectDetector.detect(video)
           lastObjectDetectionAt = tickStartedAt
           currentObjectDetections = detections
-          renderObjectDetections(detections)
+          if (isOverlayEnabled()) renderObjectDetections(detections)
         } catch (err) {
           lastObjectDetectionAt = tickStartedAt
-          logger.warn('object detection error', err)
+          limitedLogger.warn('object-detection-error', 10 * 1000, 'object detection error', err)
           currentObjectDetections = []
         }
       } else if (needsObjectDetector) {
         detections = currentObjectDetections
-        if (objectDetector && toggleOverlay?.checked) renderObjectDetections(detections)
+        if (objectDetector && isOverlayEnabled()) renderObjectDetections(detections)
       } else {
         currentObjectDetections = []
       }
@@ -1141,7 +1152,7 @@ function startDetectionLoop () {
           lastPoseResults = poses && poses.length > 0 ? poses[0] : null
         } catch (err) {
           lastPoseDetectionAt = tickStartedAt
-          logger.warn('pose detect error', err)
+          limitedLogger.warn('pose-detect-error', 10 * 1000, 'pose detect error', err)
         }
       } else if (lastPoseResults) {
         poses = [lastPoseResults]
@@ -1159,7 +1170,7 @@ function startDetectionLoop () {
           holisticResultsForFrame = currentHolisticResults
         } catch (err) {
           lastHolisticDetectionAt = tickStartedAt
-          logger.warn('holistic.send error', err)
+          limitedLogger.warn('holistic-send-error', 10 * 1000, 'holistic.send error', err)
           currentHolisticResults = null
         }
       } else if (holistic && needsHolistic) {
@@ -1171,7 +1182,7 @@ function startDetectionLoop () {
       // Drink action detection using FaceMesh + object detection + pose
       if ((poses && poses.length > 0) || currentFaceLandmarks) {
         const pose = poses && poses.length > 0 ? poses[0] : null
-        if (pose) {
+        if (pose && isOverlayEnabled()) {
           renderPose(pose)
         }
         detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
@@ -1183,7 +1194,7 @@ function startDetectionLoop () {
       }
       updateDrinkStatus()
     } catch (err) {
-      logger.error('unexpected detection error', err)
+      limitedLogger.error('unexpected-detection-error', 10 * 1000, 'unexpected detection error', err)
     } finally {
       if (detectionActive) {
         detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
@@ -1373,7 +1384,7 @@ function updateFocus (isFocused) {
 }
 
 function renderPose (pose) {
-  if (!pose.keypoints || !toggleOverlay?.checked) return
+  if (!pose.keypoints || !isOverlayEnabled()) return
   ctx.fillStyle = 'rgba(255,0,0,0.8)'
   pose.keypoints.forEach(k => {
     if (k.score > 0.3) {
@@ -1385,6 +1396,7 @@ function renderPose (pose) {
 }
 
 function renderObjectDetections(detections) {
+  if (!isOverlayEnabled()) return
   if (!detections || detections.length === 0) return
   detections.forEach(det => {
     if (det.score < 0.4) return
