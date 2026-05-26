@@ -10,7 +10,7 @@ import log from 'electron-log'
 import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
 
 const require = createRequire(import.meta.url)
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification } = require('electron')
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
@@ -26,54 +26,43 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
 }
 
+const MODEL_SERVER_PORT = 3141
 const modelServer = express()
-let modelServerPort = 3141
 let modelServerInstance = null
 
 async function startLocalModelServer () {
-  logger.info('[MAIN] Starting local model server on port', modelServerPort)
+  logger.info('[MAIN] Starting local model server on fixed port', MODEL_SERVER_PORT)
   const staticPath = path.join(__dirname, '../assets')
   modelServer.use('/assets', express.static(staticPath))
 
   return new Promise((resolve, reject) => {
-    const server = modelServer.listen(modelServerPort, '127.0.0.1')
+    const server = modelServer.listen(MODEL_SERVER_PORT, '127.0.0.1')
 
     server.once('listening', () => {
       modelServerInstance = server
-      modelServerPort = server.address().port
-      logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
+      logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${MODEL_SERVER_PORT}`)
       logger.info('[MAIN] Serving static assets from', staticPath)
       resolve()
     })
 
     server.once('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        logger.warn('[MAIN] Port 3141 already in use, falling back to an available port')
-        const fallback = modelServer.listen(0, '127.0.0.1')
-        fallback.once('listening', () => {
-          modelServerInstance = fallback
-          modelServerPort = fallback.address().port
-          logger.info('[MAIN] Local model server started at', `http://127.0.0.1:${modelServerPort}`)
-          logger.info('[MAIN] Serving static assets from', staticPath)
-          resolve()
-        })
-        fallback.once('error', reject)
-      } else {
-        logger.error('[MAIN] Failed to start local model server', err)
-        reject(err)
-      }
+      const message = err.code === 'EADDRINUSE'
+        ? `[MAIN] Fixed model server port ${MODEL_SERVER_PORT} is already in use`
+        : '[MAIN] Failed to start local model server'
+      logger.error(message, err)
+      reject(err)
     })
   })
 }
 
 // 动态更新 CSP
-function registerCspForSession(session, port) {
+function registerCspForSession(session) {
   const cspDirectives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    `connect-src 'self' http://127.0.0.1:${port} http://127.0.0.1:* http://127.0.0.1 http://localhost:*`,
+    `connect-src 'self' http://127.0.0.1:${MODEL_SERVER_PORT}`,
     "font-src 'self'"
   ].join('; ');
 
@@ -87,18 +76,8 @@ function registerCspForSession(session, port) {
   });
 }
 
-function updateCSP(port) {
-  const windows = BrowserWindow.getAllWindows();
-  windows.forEach(win => {
-    registerCspForSession(win.webContents.session, port);
-    if (win.webContents.getURL() !== 'about:blank') {
-      win.webContents.reload();
-    }
-  });
-}
-
 function getModelServerUrl () {
-  return `http://127.0.0.1:${modelServerPort}`
+  return `http://127.0.0.1:${MODEL_SERVER_PORT}`
 }
 
 function stopLocalModelServer () {
@@ -210,7 +189,7 @@ function createWindow() {
         }
     });
 
-    registerCspForSession(mainWindow.webContents.session, modelServerPort)
+    registerCspForSession(mainWindow.webContents.session)
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
     mainWindow.on('close', async (event) => {
@@ -454,7 +433,17 @@ app.whenReady().then(async () => {
 
     Menu.setApplicationMenu(null)
 
-    await startLocalModelServer()
+    try {
+      await startLocalModelServer()
+    } catch (err) {
+      const message = err?.code === 'EADDRINUSE'
+        ? `Worklyte cannot start because local model server port ${MODEL_SERVER_PORT} is already in use.`
+        : `Worklyte cannot start the local model server: ${err?.message || err}`
+      logger.error('[MAIN] Startup aborted:', message, err)
+      dialog.showErrorBox('Worklyte startup failed', message)
+      app.quit()
+      return
+    }
 
     createWindow();
     createTray();
