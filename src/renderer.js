@@ -12,6 +12,7 @@ import { createDiagnosticsUI, getErrorMessage } from './lib/diagnostics-ui.js'
 import { createModelManager } from './lib/model-manager.js'
 import logger, { logHotPath } from './lib/logger.js'
 import { DEFAULT_SETTINGS } from './lib/default-settings.js'
+import { mergeAndNormalizeSettings, normalizeSettings } from './lib/settings-schema.js'
 import { formatDuration } from './lib/time-format.js'
 import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
@@ -418,15 +419,11 @@ function updateDiagnosticsDetailsUI() {
 }
 
 async function loadSettings () {
-  let merged = { ...DEFAULTS }
+  let merged = mergeAndNormalizeSettings({}, DEFAULTS)
   try {
     if (window.electronAPI && window.electronAPI.getSettings) {
       const stored = await window.electronAPI.getSettings()
-      if (stored && Object.keys(stored).length > 0) {
-        merged = { ...DEFAULTS, ...stored }
-      } else {
-        // No stored settings in main process; keep defaults
-      }
+      merged = mergeAndNormalizeSettings(stored, DEFAULTS)
     } else {
       // No electronAPI available; keep defaults
     }
@@ -438,9 +435,10 @@ async function loadSettings () {
 
 async function saveSettings () {
   try {
-    settings.mode = currentMode
+    settings = normalizeSettings({ ...settings, mode: currentMode }, DEFAULTS)
     if (window.electronAPI && window.electronAPI.setSettings) {
-      await window.electronAPI.setSettings(settings)
+      const savedSettings = await window.electronAPI.setSettings(settings)
+      settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
     // Update auto-start status indicator
     updateAutoStartStatus()
@@ -622,7 +620,7 @@ function attachEvents () {
         logger.info('User confirmed restoring settings to defaults')
         const newSettings = await window.electronAPI.resetSettings()
         logger.info('Reset settings returned:', newSettings)
-        settings = newSettings
+        settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
         logger.info('Settings object updated to:', settings)
         populateSettingsForm()
         updateAutoStartStatus()
@@ -792,8 +790,9 @@ const settingsPageController = createSettingsPage({
   defaults: DEFAULTS,
   getSettings: () => settings,
   setSettings: nextSettings => {
-    settings = nextSettings
+    settings = normalizeSettings(nextSettings, DEFAULTS)
   },
+  normalizeSettings: nextSettings => normalizeSettings(nextSettings, DEFAULTS),
   setUnsavedChanges: value => {
     hasUnsavedSettingsChanges = value
     if (value) logger.info('Settings form changed, unsaved changes detected')

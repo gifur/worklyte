@@ -4,6 +4,7 @@ export function createSettingsPage({
   getSettings,
   setSettings,
   setUnsavedChanges = () => {},
+  normalizeSettings = settings => settings,
   primaryDefaultThreshold
 }) {
   function updateAutoStartStatus() {
@@ -22,33 +23,36 @@ export function createSettingsPage({
 
   function applySettingsFromForm() {
     if (!form) return
-    const settings = getSettings()
-    settings.blinkTimeoutSec = Number(form.elements['blinkTimeoutSec'].value)
-    settings.sitTimeoutMin = Number(form.elements['sitTimeoutMin'].value)
-    settings.sitFaceHeightRatioThreshold = Number(form.elements['sitFaceHeightRatioThreshold'].value)
-    settings.workTimeMorningStart = form.elements['workTimeMorningStart'].value || defaults.workTimeMorningStart
-    settings.workTimeMorningEnd = form.elements['workTimeMorningEnd'].value || defaults.workTimeMorningEnd
-    settings.workTimeAfternoonStart = form.elements['workTimeAfternoonStart'].value || defaults.workTimeAfternoonStart
-    settings.workTimeAfternoonEnd = form.elements['workTimeAfternoonEnd'].value || defaults.workTimeAfternoonEnd
-    settings.drinkTimeoutMin = Number(form.elements['drinkTimeoutMin'].value)
-    settings.detectionIntervalMs = Number(form.elements['detectionIntervalMs'].value)
-    settings.earThreshold = Number(form.elements['earThreshold'].value)
-    settings.drinkDistanceThresholdPx = Number(form.elements['drinkDistanceThresholdPx'].value)
-    settings.focusPixelThreshold = Number(form.elements['focusPixelThreshold']?.value || settings.focusPixelThreshold)
-    settings.yawThresholdDeg = Number(form.elements['yawThresholdDeg']?.value || settings.yawThresholdDeg)
-    settings.focusConfirmFrames = Number(form.elements['focusConfirmFrames']?.value || settings.focusConfirmFrames)
-    settings.primaryMatchThreshold = Number(form.elements['primaryMatchThreshold']?.value || settings.primaryMatchThreshold)
-    settings.showFloatingBall = form.elements['showFloatingBall'].checked
-    settings.showFloatingBallOnMain = form.elements['showFloatingBallOnMain'].checked
-    settings.eyeBasedBlinkDetection = form.elements['eyeBasedBlinkDetection'].checked
-    settings.presenceStateStabilization = form.elements['presenceStateStabilization'].checked
-    settings.enable3dEarWeighting = form.elements['enable3dEarWeighting'].checked
-    settings.enableObjectDrinkAssist = !!form.elements['enableObjectDrinkAssist']?.checked
-    settings.autoStartOnBoot = form.elements['autoStartOnBoot'].checked
-    settings.startMinimized = form.elements['startMinimized'].checked
-    settings.closeAction = form.elements['closeAction']?.value || defaults.closeAction
-    settings.dontAskCloseAction = settings.closeAction !== 'ask'
-    setSettings(settings)
+    const settings = { ...getSettings() }
+    const nextSettings = {
+      ...settings,
+      blinkTimeoutSec: Number(form.elements['blinkTimeoutSec'].value),
+      sitTimeoutMin: Number(form.elements['sitTimeoutMin'].value),
+      sitFaceHeightRatioThreshold: Number(form.elements['sitFaceHeightRatioThreshold'].value),
+      workTimeMorningStart: form.elements['workTimeMorningStart'].value || defaults.workTimeMorningStart,
+      workTimeMorningEnd: form.elements['workTimeMorningEnd'].value || defaults.workTimeMorningEnd,
+      workTimeAfternoonStart: form.elements['workTimeAfternoonStart'].value || defaults.workTimeAfternoonStart,
+      workTimeAfternoonEnd: form.elements['workTimeAfternoonEnd'].value || defaults.workTimeAfternoonEnd,
+      drinkTimeoutMin: Number(form.elements['drinkTimeoutMin'].value),
+      detectionIntervalMs: Number(form.elements['detectionIntervalMs'].value),
+      earThreshold: Number(form.elements['earThreshold'].value),
+      drinkDistanceThresholdPx: Number(form.elements['drinkDistanceThresholdPx'].value),
+      focusPixelThreshold: Number(form.elements['focusPixelThreshold']?.value || settings.focusPixelThreshold),
+      yawThresholdDeg: Number(form.elements['yawThresholdDeg']?.value || settings.yawThresholdDeg),
+      focusConfirmFrames: Number(form.elements['focusConfirmFrames']?.value || settings.focusConfirmFrames),
+      primaryMatchThreshold: Number(form.elements['primaryMatchThreshold']?.value || settings.primaryMatchThreshold),
+      showFloatingBall: form.elements['showFloatingBall'].checked,
+      showFloatingBallOnMain: form.elements['showFloatingBallOnMain'].checked,
+      eyeBasedBlinkDetection: form.elements['eyeBasedBlinkDetection'].checked,
+      presenceStateStabilization: form.elements['presenceStateStabilization'].checked,
+      enable3dEarWeighting: form.elements['enable3dEarWeighting'].checked,
+      enableObjectDrinkAssist: !!form.elements['enableObjectDrinkAssist']?.checked,
+      autoStartOnBoot: form.elements['autoStartOnBoot'].checked,
+      startMinimized: form.elements['startMinimized'].checked,
+      closeAction: form.elements['closeAction']?.value || defaults.closeAction
+    }
+    nextSettings.dontAskCloseAction = nextSettings.closeAction !== 'ask'
+    setSettings(normalizeSettings(nextSettings))
   }
 
   function populateSettingsForm() {

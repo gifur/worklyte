@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
+import { mergeAndNormalizeSettings, normalizeSettings } from '../src/lib/settings-schema.js'
+
+describe('settings schema', () => {
+  it('falls back to defaults for invalid numeric values', () => {
+    const settings = normalizeSettings({
+      blinkTimeoutSec: 'bad',
+      sitTimeoutMin: Number.NaN,
+      earThreshold: Infinity
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.blinkTimeoutSec).toBe(DEFAULT_SETTINGS.blinkTimeoutSec)
+    expect(settings.sitTimeoutMin).toBe(DEFAULT_SETTINGS.sitTimeoutMin)
+    expect(settings.earThreshold).toBe(DEFAULT_SETTINGS.earThreshold)
+  })
+
+  it('clamps numeric values to supported ranges and rounds integer fields', () => {
+    const settings = normalizeSettings({
+      blinkTimeoutSec: 999,
+      floatingOpacity: 0,
+      focusConfirmFrames: 2.6
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.blinkTimeoutSec).toBe(120)
+    expect(settings.floatingOpacity).toBe(0.1)
+    expect(settings.focusConfirmFrames).toBe(3)
+  })
+
+  it('normalizes enum time color and nullable coordinate values', () => {
+    const settings = normalizeSettings({
+      mode: 'unknown',
+      closeAction: 'invalid',
+      workTimeMorningStart: '24:00',
+      workTimeMorningEnd: '09:99',
+      floatingBackgroundColor: 'red',
+      floatingWindowX: null,
+      floatingWindowY: '',
+      detectionIntervalMs: 125.7
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.mode).toBe(DEFAULT_SETTINGS.mode)
+    expect(settings.closeAction).toBe(DEFAULT_SETTINGS.closeAction)
+    expect(settings.workTimeMorningStart).toBe(DEFAULT_SETTINGS.workTimeMorningStart)
+    expect(settings.workTimeMorningEnd).toBe(DEFAULT_SETTINGS.workTimeMorningEnd)
+    expect(settings.floatingBackgroundColor).toBe(DEFAULT_SETTINGS.floatingBackgroundColor)
+    expect(settings.floatingWindowX).toBeNull()
+    expect(settings.floatingWindowY).toBeNull()
+    expect(settings.detectionIntervalMs).toBe(126)
+  })
+
+  it('preserves valid values and coerces invalid booleans to defaults', () => {
+    const settings = normalizeSettings({
+      showFloatingBall: false,
+      monitorDnd: 'true',
+      mode: 'dnd',
+      closeAction: 'minimize',
+      workTimeAfternoonStart: '15:30',
+      floatingBackgroundColor: '#aBc123',
+      floatingWindowX: '120',
+      floatingWindowY: -30
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.showFloatingBall).toBe(false)
+    expect(settings.monitorDnd).toBe(DEFAULT_SETTINGS.monitorDnd)
+    expect(settings.mode).toBe('dnd')
+    expect(settings.closeAction).toBe('minimize')
+    expect(settings.workTimeAfternoonStart).toBe('15:30')
+    expect(settings.floatingBackgroundColor).toBe('#aBc123')
+    expect(settings.floatingWindowX).toBe(120)
+    expect(settings.floatingWindowY).toBe(-30)
+  })
+
+  it('does not remember close actions when the selected action is ask', () => {
+    const settings = normalizeSettings({
+      closeAction: 'ask',
+      dontAskCloseAction: true
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.dontAskCloseAction).toBe(false)
+  })
+
+  it('merges stored settings with defaults before normalizing', () => {
+    const settings = mergeAndNormalizeSettings({
+      blinkTimeoutSec: 60,
+      showFloatingBall: false
+    }, DEFAULT_SETTINGS)
+
+    expect(settings.blinkTimeoutSec).toBe(60)
+    expect(settings.showFloatingBall).toBe(false)
+    expect(settings.sitTimeoutMin).toBe(DEFAULT_SETTINGS.sitTimeoutMin)
+  })
+})

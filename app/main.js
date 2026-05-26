@@ -7,9 +7,11 @@ import AutoLaunch from 'auto-launch'
 import DndManager from './dndManager.js'
 import log from 'electron-log'
 import { DEFAULT_SETTINGS } from '../src/lib/default-settings.js'
+import { mergeAndNormalizeSettings, normalizeSettings } from '../src/lib/settings-schema.js'
 import { registerCspForSession } from './csp.js'
 import { createModelServer, getPortOwnerHint, MODEL_SERVER_PORT } from './modelServer.js'
 import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAccessPolicy.js'
+import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
@@ -458,34 +460,46 @@ app.on('window-all-closed', () => {
 });
 
 ipcMain.handle('get-settings', () => {
-  return store.store
+  return mergeAndNormalizeSettings(store.store, DEFAULT_SETTINGS)
 })
 
 ipcMain.handle('set-settings', async (_event, settings) => {
-  store.set(settings)
-  if (settings.showFloatingBall !== undefined) {
+  const normalized = mergeAndNormalizeSettings({ ...store.store, ...(settings || {}) }, DEFAULT_SETTINGS)
+  store.set(normalized)
+  if (Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBall')) {
     rebuildTrayMenu()
   }
   // Handle auto-launch setting change
-  if (settings.autoStartOnBoot !== undefined) {
+  if (Object.prototype.hasOwnProperty.call(settings || {}, 'autoStartOnBoot')) {
     try {
-        if (settings.autoStartOnBoot) {
-          await autoLauncher.enable()
-          logger.info('Auto-launch enabled via settings')
-        } else {
-          await autoLauncher.disable()
-          logger.info('Auto-launch disabled via settings')
-        }
+      if (normalized.autoStartOnBoot) {
+        await autoLauncher.enable()
+        logger.info('Auto-launch enabled via settings')
+      } else {
+        await autoLauncher.disable()
+        logger.info('Auto-launch disabled via settings')
+      }
     } catch (error) {
-        logger.warn('Auto-launch update failed (this is normal on some systems):', error.message)
+      logger.warn('Auto-launch update failed (this is normal on some systems):', error.message)
     }
   }
-  return store.store
+  return normalized
 })
 
-ipcMain.handle('reset-settings', () => {
-  store.clear()
-  return store.store
+ipcMain.handle('reset-settings', async () => {
+  const normalized = normalizeSettings(DEFAULT_SETTINGS, DEFAULT_SETTINGS)
+  store.set(normalized)
+  rebuildTrayMenu()
+  try {
+    if (normalized.autoStartOnBoot) {
+      await autoLauncher.enable()
+    } else {
+      await autoLauncher.disable()
+    }
+  } catch (error) {
+    logger.warn('Auto-launch reset failed (this is normal on some systems):', error.message)
+  }
+  return normalized
 })
 
 ipcMain.handle('get-package-info', () => {
@@ -580,54 +594,10 @@ ipcMain.handle('show-notification', async (_event, { title, body, options = {} }
   })
 });
 
-// Scoped store access handlers for renderer-owned runtime data.
-ipcMain.handle('runtime-store-get', (_event, key) => {
-  try {
-    if (!isAllowedRuntimeStoreKey(key)) {
-      logger.warn('[MAIN] blocked runtime-store-get for disallowed key', key)
-      return null
-    }
-    return store.get(key)
-  } catch (err) {
-    logger.warn('[MAIN] runtime-store-get failed for', key, err)
-    return null
-  }
+registerRuntimeStoreIpc({
+  ipcMain,
+  store,
+  logger,
+  isAllowedRuntimeStoreKey,
+  getAllowedRuntimeStoreKeys
 })
-
-ipcMain.handle('runtime-store-set', (_event, key, value) => {
-  try {
-    if (!isAllowedRuntimeStoreKey(key)) {
-      logger.warn('[MAIN] blocked runtime-store-set for disallowed key', key)
-      return false
-    }
-    store.set(key, value)
-    return true
-  } catch (err) {
-    logger.error('[MAIN] runtime-store-set failed for', key, err)
-    return false
-  }
-})
-
-ipcMain.handle('runtime-store-delete', (_event, key) => {
-  try {
-    if (!isAllowedRuntimeStoreKey(key)) {
-      logger.warn('[MAIN] blocked runtime-store-delete for disallowed key', key)
-      return false
-    }
-    store.delete(key)
-    return true
-  } catch (err) {
-    logger.error('[MAIN] runtime-store-delete failed for', key, err)
-    return false
-  }
-})
-
-ipcMain.handle('runtime-store-keys', () => {
-  try {
-    return getAllowedRuntimeStoreKeys(store.store || {})
-  } catch (err) {
-    logger.error('[MAIN] runtime-store-keys failed', err)
-    return []
-  }
-})
-
