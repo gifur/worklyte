@@ -71,7 +71,6 @@ export function createDetectionScheduler({
       faceApiIntervalMs: Number(baseIntervals?.faceApiIntervalMs || 1)
     }
 
-    const effectiveDndActive = appDndActive || (monitorDnd && systemDndActive)
     const awayCandidate = presenceStateStabilization
       ? (!isPresent && !rawHasFace)
       : (!rawHasFace)
@@ -90,9 +89,6 @@ export function createDetectionScheduler({
       reason = 'drink-training'
     } else if (at < recentOperationUntil) {
       reason = 'recent-operation'
-    } else if (effectiveDndActive) {
-      mode = 'dndLow'
-      reason = appDndActive ? 'app-dnd' : 'system-dnd'
     } else if (postponeActive) {
       mode = 'postponeLow'
       reason = 'postpone'

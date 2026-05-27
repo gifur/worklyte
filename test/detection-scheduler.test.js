@@ -109,9 +109,14 @@ describe('detection scheduler', () => {
     expect(second.allowHolistic).toBe(false)
   })
 
-  it('enters DND low mode for app and system DND', () => {
+  it('keeps normal detection scheduling for app and system DND', () => {
     const scheduler = createScheduler()
-    expect(scheduler.update({ at: 1000, baseIntervals, currentMode: 'dnd' }).mode).toBe('dndLow')
+    const appResult = scheduler.update({ at: 1000, baseIntervals, currentMode: 'detect', appDndActive: true })
+
+    expect(appResult.mode).toBe('normal')
+    expect(appResult.allowPose).toBe(true)
+    expect(appResult.allowObject).toBe(true)
+    expect(appResult.allowHolistic).toBe(true)
 
     const systemScheduler = createScheduler()
     const result = systemScheduler.update({
@@ -122,8 +127,11 @@ describe('detection scheduler', () => {
       systemDndActive: true
     })
 
-    expect(result.mode).toBe('dndLow')
-    expect(result.reason).toBe('system-dnd')
+    expect(result.mode).toBe('normal')
+    expect(result.reason).toBe('normal')
+    expect(result.allowPose).toBe(true)
+    expect(result.allowObject).toBe(true)
+    expect(result.allowHolistic).toBe(true)
   })
 
   it('enters postpone low mode while detection is delayed', () => {
