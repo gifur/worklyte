@@ -60,8 +60,10 @@
     "files": [
       "app/**/*",
       "src/**/*",
-      "assets/**/*",
-      "node_modules/**/*",
+      "assets/app-icons/**/*",
+      "assets/models/**/*",
+      "assets/QRCode.png",
+      "assets/face-api.min.js",
       "package.json"
     ],
     "electronDownload": {
