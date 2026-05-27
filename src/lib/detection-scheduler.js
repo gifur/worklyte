@@ -3,7 +3,6 @@ const DEFAULT_MULTIPLIERS = Object.freeze({
   stableLow: { pose: 3, object: 5, holistic: 3, faceApi: 3 },
   awayLow: { pose: 8, object: 20, holistic: 20, faceApi: 6 },
   nonPrimaryLow: { pose: 6, object: 12, holistic: 12, faceApi: 3 },
-  dndLow: { pose: 10, object: 20, holistic: 20, faceApi: 6 },
   postponeLow: { pose: 6, object: 12, holistic: 12, faceApi: 4 }
 })
 
@@ -112,7 +111,7 @@ export function createDetectionScheduler({
       mode,
       reason,
       ...buildIntervals(base, multipliers[mode] || multipliers.normal, limits),
-      allowPose: mode !== 'dndLow',
+      allowPose: true,
       allowObject: mode === 'normal' || mode === 'stableLow',
       allowHolistic: mode === 'normal' || mode === 'stableLow',
       allowFaceApi: mode !== 'awayLow'
