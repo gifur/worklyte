@@ -84,10 +84,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('show-notification', { title, body, options })
   },
   onShowCloseDialog: (callback) => {
-    ipcRenderer.on('show-close-dialog', (_event) => callback())
+    ipcRenderer.on('show-close-dialog', (_event, payload = {}) => callback(payload))
   },
-  sendCloseDialogResult: (result) => {
-    ipcRenderer.send('close-dialog-result', result)
+  sendCloseDialogResult: (requestId, result) => {
+    ipcRenderer.send('close-dialog-result', { requestId, result })
   },
   onRestoreDetection: (callback) => {
     ipcRenderer.on('restore-detection', (_event) => callback())
@@ -99,22 +99,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.send('mode-updated', mode)
   },
   onCheckUnsaved: (callback) => {
-    ipcRenderer.on('check-unsaved', (_event) => callback())
+    ipcRenderer.on('check-unsaved', (_event, payload = {}) => callback(payload))
   },
   onPostponeDetection: (callback) => {
     ipcRenderer.on('postpone-detection', (_event, option) => callback(option))
   },
-  sendUnsavedResult: (hasUnsaved) => {
-    ipcRenderer.send('unsaved-result', hasUnsaved)
+  sendUnsavedResult: (requestId, hasUnsaved) => {
+    ipcRenderer.send('unsaved-result', { requestId, result: hasUnsaved })
   },
   onShowUnsavedDialog: (callback) => {
-    ipcRenderer.on('show-unsaved-dialog', (_event) => callback())
+    ipcRenderer.on('show-unsaved-dialog', (_event, payload = {}) => callback(payload))
   },
-  sendUnsavedDialogResult: (result) => {
-    ipcRenderer.send('unsaved-dialog-result', result)
+  sendUnsavedDialogResult: (requestId, result) => {
+    ipcRenderer.send('unsaved-dialog-result', { requestId, result })
   },
-  sendSettingsSaved: () => {
-    ipcRenderer.send('settings-saved')
+  sendSettingsSaved: (requestId) => {
+    ipcRenderer.send('settings-saved', { requestId, result: true })
   }
 })
 

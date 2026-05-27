@@ -12,6 +12,7 @@ import { registerCspForSession } from './csp.js'
 import { createModelServer, getPortOwnerHint, MODEL_SERVER_PORT } from './modelServer.js'
 import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAccessPolicy.js'
 import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
+import { requestRendererResponse } from './rendererRequest.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
@@ -49,6 +50,7 @@ let tray = null
 let floatWindow = null
 let dndManager = null
 let appIsQuiting = false
+let closeFlowInProgress = false
 let currentRendererMode = 'detect'
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
@@ -149,88 +151,98 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
     mainWindow.on('close', async (event) => {
-        if (!appIsQuiting) {
-            event.preventDefault()
-            // Check for unsaved settings changes
-            let hasUnsaved = false
-            if (mainWindow && mainWindow.webContents) {
-              try {
-                mainWindow.webContents.send('check-unsaved')
-                hasUnsaved = await new Promise(resolve => {
-                  ipcMain.once('unsaved-result', (_event, result) => {
-                    resolve(result)
-                  })
-                  // Timeout after 1 second
-                  setTimeout(() => resolve(false), 1000)
-                })
-                logger.info('Checked unsaved settings:', hasUnsaved)
-              } catch (err) {
-                logger.warn('Failed to check unsaved settings:', err)
-              }
-            }
-            if (hasUnsaved) {
-              // Show unsaved changes dialog
-              mainWindow.webContents.send('show-unsaved-dialog')
-              const saveChoice = await new Promise(resolve => {
-                ipcMain.once('unsaved-dialog-result', (_event, result) => {
-                  resolve(result)
-                })
+        if (appIsQuiting) return
+        event.preventDefault()
+        if (closeFlowInProgress) {
+          logger.info('Close flow already in progress; ignoring duplicate close request')
+          return
+        }
+
+        closeFlowInProgress = true
+        try {
+          // Check for unsaved settings changes
+          let hasUnsaved = false
+          if (mainWindow && mainWindow.webContents) {
+            try {
+              hasUnsaved = await requestRendererResponse({
+                ipcMain,
+                window: mainWindow,
+                requestChannel: 'check-unsaved',
+                responseChannel: 'unsaved-result',
+                timeoutMs: 1000,
+                defaultValue: false,
+                logger
               })
-              logger.info('User chose for unsaved settings:', saveChoice)
-              if (saveChoice === 'save') {
-                // Wait for save to complete
-                await new Promise(resolve => {
-                  ipcMain.once('settings-saved', () => resolve())
-                  setTimeout(() => resolve(), 2000) // Timeout
-                })
-              } else if (saveChoice === 'cancel') {
-                return // Cancel close
+              logger.info('Checked unsaved settings:', hasUnsaved)
+            } catch (err) {
+              logger.warn('Failed to check unsaved settings:', err)
+            }
+          }
+          if (hasUnsaved) {
+            // Show unsaved changes dialog
+            const saveChoice = await requestRendererResponse({
+              ipcMain,
+              window: mainWindow,
+              requestChannel: 'show-unsaved-dialog',
+              responseChannel: 'unsaved-dialog-result',
+              timeoutMs: 30000,
+              defaultValue: 'cancel',
+              logger
+            })
+            logger.info('User chose for unsaved settings:', saveChoice)
+            if (saveChoice === 'cancel') {
+              return // Cancel close
+            }
+            // If 'discard' or timeout, proceed
+          }
+          const closeAction = store.get('closeAction') || DEFAULT_SETTINGS.closeAction
+          const dontAsk = store.get('dontAskCloseAction') || false
+
+          if (dontAsk && closeAction === 'minimize') {
+              mainWindow.hide()
+              updateFloatingWindowVisibility(store.get('showFloatingBall'))
+              logger.info('User chose to minimize to tray on close')
+          } else if (dontAsk && closeAction === 'quit') {
+              appIsQuiting = true
+              app.quit()
+              logger.info('User chose to quit on close')
+          } else {
+              // First time or not remembered, show custom close dialog in renderer
+              logger.info('Sending close dialog request to renderer')
+              const choice = await requestRendererResponse({
+                ipcMain,
+                window: mainWindow,
+                requestChannel: 'show-close-dialog',
+                responseChannel: 'close-dialog-result',
+                timeoutMs: 30000,
+                defaultValue: { response: 2, checkboxChecked: false },
+                logger
+              })
+              logger.info('Close dialog result received:', choice)
+
+              if (choice.response === 0) { // 关闭程序
+                  if (choice.checkboxChecked) {
+                      store.set('closeAction', 'quit')
+                      store.set('dontAskCloseAction', true)
+                      logger.info('User chose to quit and remember')
+                  }
+                  appIsQuiting = true
+                  app.quit()
+              } else if (choice.response === 1) { // 最小化到托盘
+                  if (choice.checkboxChecked) {
+                      store.set('closeAction', 'minimize')
+                      store.set('dontAskCloseAction', true)
+                      logger.info('User chose to minimize and remember')
+                  }
+                  mainWindow.hide()
+                  updateFloatingWindowVisibility(store.get('showFloatingBall'))
+              } else {
+                  // 取消，不做任何事
+                  logger.info('User cancelled close action')
               }
-              // If 'discard' or timeout, proceed
-            }
-            const closeAction = store.get('closeAction') || DEFAULT_SETTINGS.closeAction
-            const dontAsk = store.get('dontAskCloseAction') || false
-
-            if (dontAsk && closeAction === 'minimize') {
-                mainWindow.hide()
-                updateFloatingWindowVisibility(store.get('showFloatingBall'))
-                logger.info('User chose to minimize to tray on close')
-            } else if (dontAsk && closeAction === 'quit') {
-                appIsQuiting = true
-                app.quit()
-                logger.info('User chose to quit on close')
-            } else {
-                // First time or not remembered, show custom close dialog in renderer
-                logger.info('Sending close dialog request to renderer')
-                mainWindow.webContents.send('show-close-dialog')
-                const choice = await new Promise(resolve => {
-                  ipcMain.once('close-dialog-result', (_event, result) => {
-                    resolve(result)
-                  })
-                })
-                logger.info('Close dialog result received:', choice)
-
-                if (choice.response === 0) { // 关闭程序
-                    if (choice.checkboxChecked) {
-                        store.set('closeAction', 'quit')
-                        store.set('dontAskCloseAction', true)
-                        logger.info('User chose to quit and remember')
-                    }
-                    appIsQuiting = true
-                    app.quit()
-                } else if (choice.response === 1) { // 最小化到托盘
-                    if (choice.checkboxChecked) {
-                        store.set('closeAction', 'minimize')
-                        store.set('dontAskCloseAction', true)
-                        logger.info('User chose to minimize and remember')
-                    }
-                    mainWindow.hide()
-                    updateFloatingWindowVisibility(store.get('showFloatingBall'))
-                } else {
-                    // 取消，不做任何事
-                    logger.info('User cancelled close action')
-                }
-            }
+          }
+        } finally {
+          closeFlowInProgress = false
         }
     });
 
