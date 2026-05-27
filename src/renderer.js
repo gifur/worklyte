@@ -170,6 +170,7 @@ function buildFloatingDataPayload() {
     workTime: worktime.dailyWorkTime,
     overtime: worktime.dailyOvertime,
     mode: currentMode,
+    modeLabel: getModeDisplayText(),
     present: isPresent,
     personalTimersPaused: !shouldShowPersonalTimers
   }
@@ -200,7 +201,7 @@ function sendFloatingData(force = false) {
 
 function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
-  modeStatus.textContent = currentMode === 'dnd' ? '勿扰' : '检测'
+  modeStatus.textContent = getModeDisplayText()
   toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
 }
 
@@ -210,57 +211,97 @@ function setStatusText(element, text) {
   }
 }
 
-function checkDelayEnd() {
-  if (!delayEndTime) return
-  if (Date.now() >= delayEndTime) {
-  logger.info('delay ended, restoring detect mode')
-    delayEndTime = null
+function isDelayActive(now = Date.now()) {
+  return !!delayEndTime && now < delayEndTime
+}
+
+function clearDelayMode() {
+  delayEndTime = null
+  if (delayTimer) {
     clearInterval(delayTimer)
     delayTimer = null
-    notifyReminder('Worklyte', '延后结束，恢复检测模式')
-    detectionScheduler.markUserOperation(Date.now())
-    motionActivityTracker.markActive(Date.now())
-    setMode('detect', 'delayEnd')
   }
 }
 
-function setMode(mode, reason = '') {
-  if (reason === 'system') {
-    systemDndActive = true
-  } else if (reason === 'restore') {
-    systemDndActive = false
+function formatDelayRemaining(now = Date.now()) {
+  if (!isDelayActive(now)) return ''
+  const remainingMs = delayEndTime - now
+  const remainingMinutes = Math.max(1, Math.ceil(remainingMs / 60000))
+  if (remainingMinutes >= 60) {
+    const hours = Math.floor(remainingMinutes / 60)
+    const minutes = remainingMinutes % 60
+    return minutes ? `${hours}小时${minutes}分钟` : `${hours}小时`
   }
+  return `${remainingMinutes}分钟`
+}
 
-  if (mode === currentMode) {
-    if (mode === 'dnd' && reason) currentDndSource = reason
-    if (mode === 'detect' && !detectionActive) {
-      logger.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
+function getEffectiveMode(now = Date.now()) {
+  return manualDndActive || (settings.monitorDnd && systemDndActive) || isDelayActive(now) ? 'dnd' : 'detect'
+}
+
+function getModeDisplayText(now = Date.now()) {
+  const parts = []
+  if (manualDndActive) parts.push('勿扰')
+  if (settings.monitorDnd && systemDndActive) parts.push('系统勿扰')
+  if (isDelayActive(now)) parts.push(`延后剩余 ${formatDelayRemaining(now)}`)
+  return parts.length ? parts.join(' · ') : '检测'
+}
+
+function getModeState() {
+  return {
+    mode: currentMode,
+    label: getModeDisplayText(),
+    manualDndActive,
+    systemDndActive: !!(settings.monitorDnd && systemDndActive),
+    delayActive: isDelayActive(),
+    delayEndTime
+  }
+}
+
+function publishModeState() {
+  if (window.electronAPI?.notifyModeUpdate) {
+    window.electronAPI.notifyModeUpdate(getModeState())
+  }
+}
+
+function refreshEffectiveMode(reason = '') {
+  const previousMode = currentMode
+  currentMode = getEffectiveMode()
+  currentDndSource = currentMode === 'dnd'
+    ? manualDndActive ? 'manual' : systemDndActive ? 'system' : isDelayActive() ? 'delay' : null
+    : null
+
+  updateModeUI()
+  logger.info(`effective mode is ${currentMode}${reason ? ` (${reason})` : ''}`)
+  publishModeState()
+
+  if (currentMode === previousMode) {
+    if (currentMode === 'dnd') {
+      const label = getModeDisplayText()
+      setStatusText(statusBlink, `${label} 已暂停`)
+      setStatusText(statusSit, `${label} 已暂停`)
+      setStatusText(statusFocus, `${label} 已暂停`)
+    }
+    if (currentMode === 'detect' && !detectionActive) {
+      logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
     }
-    if (window.electronAPI?.notifyModeUpdate) {
-      window.electronAPI.notifyModeUpdate(currentMode)
-    }
+    sendFloatingData(true)
     return
   }
-  currentMode = mode
-  currentDndSource = mode === 'dnd' ? (reason || 'manual') : null
-  updateModeUI()
-  logger.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
-  if (window.electronAPI?.notifyModeUpdate) {
-    window.electronAPI.notifyModeUpdate(currentMode)
-  }
 
-  if (mode === 'dnd') {
+  if (currentMode === 'dnd') {
     stopDetectionLoop()
     resetBlinkTimer()
-    setStatusText(statusBlink, '勿扰模式 已暂停')
-    setStatusText(statusSit, '勿扰模式 已暂停')
-    setStatusText(statusFocus, '勿扰模式 已暂停')
+    const label = getModeDisplayText()
+    setStatusText(statusBlink, `${label} 已暂停`)
+    setStatusText(statusSit, `${label} 已暂停`)
+    setStatusText(statusFocus, `${label} 已暂停`)
   } else {
     detectionScheduler.markUserOperation(Date.now())
     motionActivityTracker.markActive(Date.now())
-    stopDetectionLoop() // Ensure clean state
+    stopDetectionLoop()
     logger.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
     setStatusText(statusBlink, '正在检测...')
@@ -269,6 +310,41 @@ function setMode(mode, reason = '') {
     startDetectionLoop()
   }
   sendFloatingData(true)
+}
+
+function checkDelayEnd() {
+  if (!delayEndTime) return
+  const now = Date.now()
+  if (now >= delayEndTime) {
+    logger.info('delay ended, restoring detect mode')
+    delayEndTime = null
+    clearInterval(delayTimer)
+    delayTimer = null
+    notifyReminder('Worklyte', '延后结束，恢复检测模式')
+    detectionScheduler.markUserOperation(now)
+    motionActivityTracker.markActive(now)
+    refreshEffectiveMode('delayEnd')
+  } else {
+    updateModeUI()
+    sendFloatingData(true)
+  }
+}
+
+function setMode(mode, reason = '') {
+  if (reason === 'system') {
+    systemDndActive = mode === 'dnd'
+  } else if (reason === 'systemRestore') {
+    systemDndActive = false
+  } else if (reason === 'restore') {
+    manualDndActive = false
+    clearDelayMode()
+  } else if (reason === 'delay') {
+    // applyDelay owns delayEndTime; no manual DND state is changed here.
+  } else {
+    manualDndActive = mode === 'dnd'
+    if (mode === 'detect') clearDelayMode()
+  }
+  refreshEffectiveMode(reason || 'manual')
 }
 
 function applyDelay(minutesOrMidnight) {
@@ -286,13 +362,17 @@ function applyDelay(minutesOrMidnight) {
     delayMs = minutes * 60000
     label = `${minutes} 分钟`
   }
+  if (!Number.isFinite(delayMs) || delayMs <= 0) {
+    logger.warn('invalid delay mode duration:', minutesOrMidnight)
+    return
+  }
   logger.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
   if (delayTimer) {
     clearInterval(delayTimer)
   }
   delayTimer = setInterval(checkDelayEnd, 10000)
-  setMode('dnd', 'delay')
+  refreshEffectiveMode('delay')
   notifyReminder('Worklyte', `已延后检测 ${label}`)
 }
 
@@ -301,6 +381,7 @@ const DEFAULTS = DEFAULT_SETTINGS
 let settings = {}
 let currentMode = 'detect'
 let currentDndSource = null
+let manualDndActive = false
 let systemDndActive = false
 let delayEndTime = null
 let delayTimer = null
@@ -455,11 +536,12 @@ async function loadSettings () {
 
 async function saveSettings () {
   try {
-    settings = normalizeSettings({ ...settings, mode: currentMode }, DEFAULTS)
+    settings = normalizeSettings({ ...settings, mode: manualDndActive ? 'dnd' : 'detect' }, DEFAULTS)
     if (window.electronAPI && window.electronAPI.setSettings) {
       const savedSettings = await window.electronAPI.setSettings(settings)
       settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
+    refreshEffectiveMode('settings')
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
@@ -747,9 +829,10 @@ function attachEvents () {
         logger.info('Reset settings returned:', newSettings)
         settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
         logger.info('Settings object updated to:', settings)
+        manualDndActive = settings.mode === 'dnd'
+        refreshEffectiveMode('settings-reset')
         populateSettingsForm()
         updateAutoStartStatus()
-        updateModeUI()
         showTimedStatusMessage('已还原到默认设置')
         logger.info('Settings restored to defaults, UI updated')
       } else {
@@ -1321,10 +1404,10 @@ function startDetectionLoop () {
           faceApiIntervalMs: PRIMARY_FACE_API_CHECK_INTERVAL_MS
         },
         currentMode,
-        appDndActive: currentMode === 'dnd' && currentDndSource !== 'system',
+        appDndActive: manualDndActive,
         systemDndActive,
         monitorDnd: settings.monitorDnd,
-        postponeActive: !!delayEndTime && tickStartedAt < delayEndTime,
+        postponeActive: isDelayActive(tickStartedAt),
         drinkTrainingActive,
         rawHasFace: lastRawHasFace,
         isPresent,
@@ -2747,7 +2830,10 @@ async function setup () {
   }
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
-  currentMode = settings.mode || DEFAULTS.mode
+  manualDndActive = (settings.mode || DEFAULTS.mode) === 'dnd'
+  currentMode = manualDndActive ? 'dnd' : 'detect'
+  updateModeUI()
+  publishModeState()
   await loadPackageInfo()
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD

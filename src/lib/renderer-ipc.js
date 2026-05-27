@@ -43,16 +43,16 @@ export function attachRendererIpcHandlers({
   }
 
   if (electronAPI.onEnterDndMode) {
-    electronAPI.onEnterDndMode(() => {
+    electronAPI.onEnterDndMode((payload = {}) => {
       logger.info('Received enter DND mode request from main process')
-      setMode('dnd', 'system')
+      setMode('dnd', payload.source || 'system')
     })
   }
 
   if (electronAPI.onRestoreDetection) {
-    electronAPI.onRestoreDetection(() => {
+    electronAPI.onRestoreDetection((payload = {}) => {
       logger.info('Received restore detection request from main process')
-      setMode('detect', 'restore')
+      setMode('detect', payload.source === 'system' ? 'systemRestore' : 'restore')
     })
   }
 }

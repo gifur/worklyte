@@ -23,6 +23,10 @@ class DndManager extends EventEmitter {
   }
 
   start () {
+    if (this.timer) {
+      this.monitorDnd = true
+      return
+    }
     this.monitorDnd = true
     this._checkDnd()
     log.info('[DndManager] starting Do Not Disturb monitoring')

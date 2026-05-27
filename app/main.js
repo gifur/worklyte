@@ -52,6 +52,7 @@ let dndManager = null
 let appIsQuiting = false
 let closeFlowInProgress = false
 let currentRendererMode = 'detect'
+let currentRendererModeState = { mode: 'detect' }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
@@ -331,7 +332,10 @@ function postponeDetection(option) {
 }
 
 function isRestoreDetectionEnabled() {
-  return currentRendererMode === 'dnd'
+  return currentRendererMode === 'dnd' ||
+    !!currentRendererModeState.manualDndActive ||
+    !!currentRendererModeState.delayActive ||
+    !!currentRendererModeState.systemDndActive
 }
 
 function restoreDetection() {
@@ -339,13 +343,14 @@ function restoreDetection() {
     logger.warn('Cannot restore detection: main window not available')
     return
   }
-  mainWindow.webContents.send('restore-detection')
+  mainWindow.webContents.send('restore-detection', { source: 'tray' })
   logger.info('tray restore detection requested')
 }
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: '打开 Worklyte', click: showMainWindow },
+    { label: `状态：${currentRendererModeState.label || (currentRendererMode === 'dnd' ? '勿扰' : '检测')}`, enabled: false },
     { label: getFloatingMenuLabel(), click: toggleFloatingWindowVisibility },
     {
       label: '延后检测',
@@ -424,7 +429,7 @@ app.whenReady().then(async () => {
       logger.info('[MAIN] DND started - hiding floating window and entering DND mode')
       updateFloatingWindowVisibility(false)
       if (mainWindow && mainWindow.webContents) {
-        mainWindow.webContents.send('enter-dnd-mode')
+        mainWindow.webContents.send('enter-dnd-mode', { source: 'system' })
       }
     })
     dndManager.on('dndFinished', () => {
@@ -432,7 +437,7 @@ app.whenReady().then(async () => {
       const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
       updateFloatingWindowVisibility(showFloat)
       if (mainWindow && mainWindow.webContents) {
-        mainWindow.webContents.send('restore-detection')
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
       }
     })
 
@@ -476,6 +481,7 @@ ipcMain.handle('get-settings', () => {
 })
 
 ipcMain.handle('set-settings', async (_event, settings) => {
+  const previousMonitorDnd = !!store.get('monitorDnd')
   const normalized = mergeAndNormalizeSettings({ ...store.store, ...(settings || {}) }, DEFAULT_SETTINGS)
   store.set(normalized)
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBall')) {
@@ -495,13 +501,35 @@ ipcMain.handle('set-settings', async (_event, settings) => {
       logger.warn('Auto-launch update failed (this is normal on some systems):', error.message)
     }
   }
+  if (Object.prototype.hasOwnProperty.call(settings || {}, 'monitorDnd') && dndManager && previousMonitorDnd !== normalized.monitorDnd) {
+    if (normalized.monitorDnd) {
+      dndManager.start()
+    } else {
+      dndManager.stop()
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
+      }
+    }
+    logger.info('DND monitoring updated via settings:', normalized.monitorDnd)
+  }
   return normalized
 })
 
 ipcMain.handle('reset-settings', async () => {
+  const previousMonitorDnd = !!store.get('monitorDnd')
   const normalized = normalizeSettings(DEFAULT_SETTINGS, DEFAULT_SETTINGS)
   store.set(normalized)
   rebuildTrayMenu()
+  if (dndManager && previousMonitorDnd !== normalized.monitorDnd) {
+    if (normalized.monitorDnd) {
+      dndManager.start()
+    } else {
+      dndManager.stop()
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
+      }
+    }
+  }
   try {
     if (normalized.autoStartOnBoot) {
       await autoLauncher.enable()
@@ -538,10 +566,23 @@ ipcMain.handle('show-main-window', () => {
   showMainWindow()
 })
 
-ipcMain.on('mode-updated', (_event, mode) => {
-  currentRendererMode = mode || DEFAULT_SETTINGS.mode
+ipcMain.on('mode-updated', (_event, payload) => {
+  if (payload && typeof payload === 'object') {
+    currentRendererModeState = {
+      mode: payload.mode || DEFAULT_SETTINGS.mode,
+      label: payload.label || '',
+      manualDndActive: !!payload.manualDndActive,
+      systemDndActive: !!payload.systemDndActive,
+      delayActive: !!payload.delayActive,
+      delayEndTime: payload.delayEndTime || null
+    }
+    currentRendererMode = currentRendererModeState.mode
+  } else {
+    currentRendererMode = payload || DEFAULT_SETTINGS.mode
+    currentRendererModeState = { mode: currentRendererMode }
+  }
   rebuildTrayMenu()
-  logger.info('renderer mode updated:', currentRendererMode)
+  logger.info('renderer mode updated:', currentRendererModeState)
 })
 
 ipcMain.handle('close-floating-window', () => {
