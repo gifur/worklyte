@@ -7,6 +7,7 @@ export function createNavigation({
   hasUnsavedChanges = () => false,
   confirmDiscardChanges = async () => true,
   onSettingsPageSelected = () => {},
+  onStatsPageSelected = () => {},
   onDiagnosticsPageShown = () => {}
 }) {
   async function showPage(pageId) {
@@ -29,6 +30,7 @@ export function createNavigation({
     })
 
     if (pageId === 'settingsPage') onDiagnosticsPageShown()
+    if (pageId === 'statsPage') onStatsPageSelected()
     logger.info(`页面切换到：${pageId}`)
   }
 

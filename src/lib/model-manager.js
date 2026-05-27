@@ -1,6 +1,7 @@
 import { getErrorMessage } from './diagnostics-ui.js'
 
 const LOCAL_SCRIPT_PATHS = {
+  faceMesh: '../node_modules/@mediapipe/face_mesh/face_mesh.js',
   holistic: '../node_modules/@mediapipe/holistic/holistic.js',
   tf: '../node_modules/@tensorflow/tfjs/dist/tf.min.js',
   tfWebgl: '../node_modules/@tensorflow/tfjs-backend-webgl/dist/tf-backend-webgl.min.js',
@@ -23,6 +24,7 @@ export function createModelManager({
     holistic: null,
     objectDetector: null,
     modelsLoaded: false,
+    faceLoadPromise: null,
     poseUnavailable: false,
     holisticUnavailable: false,
     objectUnavailable: false,
@@ -62,34 +64,42 @@ export function createModelManager({
   }
 
   async function loadFaceMesh() {
+    if (state.faceMesh) return state.faceMesh
+    if (state.faceLoadPromise) return state.faceLoadPromise
     setDiagnosticStatus('faceMesh', 'loading', '人脸模型加载中')
-    try {
-      if (!win.FaceMesh) {
-        throw new Error('FaceMesh is not available on window. Ensure MediaPipe FaceMesh script is loaded before renderer.js.')
+    state.faceLoadPromise = (async () => {
+      try {
+        if (!win.FaceMesh) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.faceMesh), 'FaceMesh script loading')
+        if (!win.FaceMesh) {
+          throw new Error('FaceMesh script did not expose window.FaceMesh')
+        }
+        state.faceMesh = new win.FaceMesh({
+          locateFile: (file) => new URL(`../node_modules/@mediapipe/face_mesh/${file}`, win.location.href).toString()
+        })
+
+        state.faceMesh.setOptions({
+          maxNumFaces: 1,
+          refineLandmarks: true,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        })
+
+        state.faceMesh.onResults(onFaceResults)
+        await withTimeout(state.faceMesh.initialize(), 'FaceMesh initialization')
+        state.modelsLoaded = true
+        setDiagnosticStatus('faceMesh', 'ready', '人脸模型已加载')
+        return state.faceMesh
+      } catch (err) {
+        state.faceMesh = null
+        state.modelsLoaded = false
+        setDiagnosticStatus('faceMesh', 'unavailable', `人脸模型加载失败：${getErrorMessage(err)}`)
+        log.warn && log.warn('[FACE] FaceMesh unavailable; presence and blink detection disabled', err)
+        return null
+      } finally {
+        state.faceLoadPromise = null
       }
-      state.faceMesh = new win.FaceMesh({
-        locateFile: (file) => new URL(`../node_modules/@mediapipe/face_mesh/${file}`, win.location.href).toString()
-      })
-
-      state.faceMesh.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      })
-
-      state.faceMesh.onResults(onFaceResults)
-      await withTimeout(state.faceMesh.initialize(), 'FaceMesh initialization')
-      state.modelsLoaded = true
-      setDiagnosticStatus('faceMesh', 'ready', '人脸模型已加载')
-      return state.faceMesh
-    } catch (err) {
-      state.faceMesh = null
-      state.modelsLoaded = false
-      setDiagnosticStatus('faceMesh', 'unavailable', `人脸模型加载失败：${getErrorMessage(err)}`)
-      log.warn && log.warn('[FACE] FaceMesh unavailable; presence and blink detection disabled', err)
-      return null
-    }
+    })()
+    return state.faceLoadPromise
   }
 
   async function ensureObjectDetectorLoaded() {

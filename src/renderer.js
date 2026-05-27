@@ -292,6 +292,7 @@ let delayEndTime = null
 let delayTimer = null
 let detectionActive = false
 let detectionTimerId = null
+let coreModelsLoadPromise = null
 let modelsLoaded = false
 let poseDetector = null
 let poseDetectorUnavailable = false
@@ -580,6 +581,45 @@ async function ensurePoseModelLoaded () {
   return result
 }
 
+async function ensureCoreDetectionModelsLoaded () {
+  if (faceMesh && (poseDetector || poseDetectorUnavailable)) {
+    return { faceMesh, poseDetector }
+  }
+  if (coreModelsLoadPromise) return coreModelsLoadPromise
+
+  coreModelsLoadPromise = (async () => {
+    setDiagnosticStatus('faceMesh', faceMesh ? 'ready' : 'loading', faceMesh ? '人脸模型已加载' : '人脸模型加载中')
+    if (!poseDetector && !poseDetectorUnavailable) {
+      setDiagnosticStatus('pose', 'loading', '姿态模型加载中')
+    }
+
+    const faceLoad = faceMesh ? Promise.resolve(faceMesh) : loadModels()
+    const poseLoad = poseDetector || poseDetectorUnavailable
+      ? Promise.resolve(poseDetector)
+      : ensurePoseModelLoaded()
+
+    void poseLoad.then(syncModelState).catch(err => {
+      logger.warn('Pose model background warmup failed', err)
+      syncModelState()
+    })
+
+    await faceLoad
+    syncModelState()
+
+    if (faceMesh) {
+      resetBlinkTimer()
+      clearSittingTimer()
+      lastDrinkTime = Date.now()
+    }
+
+    return { faceMesh, poseDetector }
+  })().finally(() => {
+    coreModelsLoadPromise = null
+  })
+
+  return coreModelsLoadPromise
+}
+
 function attachEvents () {
   btnStart.addEventListener('click', async () => {
     try {
@@ -856,6 +896,9 @@ const navigationController = createNavigation({
     showCheckbox: false
   }).then(result => result.response === 1),
   onSettingsPageSelected: populateSettingsForm,
+  onStatsPageSelected: () => {
+    void initStatsPage()
+  },
   onDiagnosticsPageShown: updateDiagnosticsDetailsUI
 })
 const showPage = navigationController.showPage
@@ -868,7 +911,7 @@ const cameraController = createCameraController({
   getCurrentMode: () => currentMode,
   startDetectionLoop,
   stopDetectionLoop,
-  ensurePoseModelLoaded,
+  ensureCoreModelsLoaded: ensureCoreDetectionModelsLoaded,
   ensureHolisticModelLoaded,
   ensureObjectDetectorLoaded,
   shouldUseObjectDetector,
@@ -1061,18 +1104,21 @@ async function onFaceResults(results) {
   updateBlinkStatus()
 
   // 基于脸框判断是否坐着（占位）
-  const faceBox = getFaceBoundingBox(landmarks)
-  const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
-  const thresholdPx = overlay.height * ratioThreshold
-  const isSitting = faceBox.height > thresholdPx
-  logHotPath('debug', 'face sitting detection', {
-    faceHeight: faceBox.height,
-    overlayHeight: overlay.height,
-    ratioThreshold,
-    thresholdPx,
-    isSitting
-  })
-  updateSitting(isSitting)
+  const shouldUseFaceSittingFallback = !poseDetector && !modelManager.state.poseLoadPromise
+  if (shouldUseFaceSittingFallback) {
+    const faceBox = getFaceBoundingBox(landmarks)
+    const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
+    const thresholdPx = overlay.height * ratioThreshold
+    const isSitting = faceBox.height > thresholdPx
+    logHotPath('debug', 'face sitting detection', {
+      faceHeight: faceBox.height,
+      overlayHeight: overlay.height,
+      ratioThreshold,
+      thresholdPx,
+      isSitting
+    })
+    updateSitting(isSitting)
+  }
 
   // Update work time
   updateWorkTime()
@@ -1083,8 +1129,14 @@ async function onFaceResults(results) {
 
 function startDetectionLoop () {
   if (!modelsLoaded || !faceMesh) {
-    setDiagnosticStatus('faceMesh', 'unavailable', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型不可用')
-    limitedLogger.warn('face-mesh-unavailable-loop-start', 30 * 1000, 'FaceMesh unavailable; starting degraded detection loop')
+    setDiagnosticStatus('faceMesh', 'loading', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型加载中')
+    void ensureCoreDetectionModelsLoaded().then(({ faceMesh: loadedFaceMesh } = {}) => {
+      if (loadedFaceMesh && currentMode === 'detect' && video?.readyState >= 2 && !detectionActive) {
+        startDetectionLoop()
+      }
+    })
+    limitedLogger.info('face-mesh-loading-loop-start', 30 * 1000, 'FaceMesh not ready; delaying detection loop start')
+    return
   }
   if (detectionActive) {
     limitedLogger.info('detection-loop-already-active', 5 * 1000, 'detection loop already active, skipping start')
@@ -2560,26 +2612,13 @@ async function setup () {
   currentMode = settings.mode || DEFAULTS.mode
   await initI18n('zh-CN')
   await loadPackageInfo()
-  await loadModels()
-  await ensurePoseModelLoaded()
-  // attempt to initialize face-api (models served from local model server)
-  try {
-    if (window.faceapi && window.electronAPI?.getModelServerUrl) {
-      const modelServerUrl = await window.electronAPI.getModelServerUrl()
-      const faceApiModelsUrl = `${modelServerUrl}/assets/models/face-api`
-      const ok = await faceLock.initFaceApi(faceApiModelsUrl)
-      logger.info('[FACE-LOCK] faceapi init:', ok, 'modelsUrl:', faceApiModelsUrl)
-    }
-  } catch (err) {
-    logger.warn('faceapi init attempt failed', err)
-  }
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   await loadPrimaryFaceFromStore()
   attachEvents()
   await loadDrinkActionTemplates()
   if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
-    await ensureHolisticModelLoaded()
+    void ensureHolisticModelLoaded()
   }
   initializeConfirmDialog()
   attachRendererIpcHandlers({
@@ -2615,7 +2654,9 @@ async function setup () {
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
   if (typeof showPage === 'function') showPage('mainPage')
-  await autoStartCamera()
+  void autoStartCamera().catch(err => {
+    logger.warn('Auto camera start failed', err)
+  })
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
@@ -2700,5 +2741,4 @@ window.testSitReminder = function() {
   logger.info('[TEST] Called updateSitting(true)')
 }
 
-initStatsPage()
 setup()

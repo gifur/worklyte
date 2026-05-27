@@ -1,6 +1,75 @@
 import logger from '../lib/logger.js'
 import { formatDuration } from '../lib/time-format.js'
 
+const STATS_RESOURCE_PATHS = {
+  flatpickrCss: '../node_modules/flatpickr/dist/flatpickr.min.css',
+  flatpickrScript: '../node_modules/flatpickr/dist/flatpickr.min.js',
+  chartScript: '../node_modules/chart.js/dist/chart.umd.min.js'
+}
+
+const loadedResourceUrls = new Set()
+const loadingResourcePromises = new Map()
+
+function resolveLocalResource(src) {
+  return new URL(src, window.location.href).toString()
+}
+
+function loadStylesheet(src) {
+  const href = resolveLocalResource(src)
+  if (loadedResourceUrls.has(href) || Array.from(document.styleSheets).some(sheet => sheet.href === href)) {
+    loadedResourceUrls.add(href)
+    return Promise.resolve()
+  }
+  if (loadingResourcePromises.has(href)) return loadingResourcePromises.get(href)
+  const promise = new Promise((resolve, reject) => {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    link.onload = () => {
+      loadedResourceUrls.add(href)
+      resolve()
+    }
+    link.onerror = () => reject(new Error(`Failed to load stylesheet: ${src}`))
+    document.head.appendChild(link)
+  }).finally(() => {
+    loadingResourcePromises.delete(href)
+  })
+  loadingResourcePromises.set(href, promise)
+  return promise
+}
+
+function loadScript(src) {
+  const resolvedSrc = resolveLocalResource(src)
+  if (loadedResourceUrls.has(resolvedSrc) || Array.from(document.scripts).some(script => script.src === resolvedSrc)) {
+    loadedResourceUrls.add(resolvedSrc)
+    return Promise.resolve()
+  }
+  if (loadingResourcePromises.has(resolvedSrc)) return loadingResourcePromises.get(resolvedSrc)
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = resolvedSrc
+    script.async = true
+    script.onload = () => {
+      loadedResourceUrls.add(resolvedSrc)
+      resolve()
+    }
+    script.onerror = () => reject(new Error(`Failed to load script: ${src}`))
+    document.head.appendChild(script)
+  }).finally(() => {
+    loadingResourcePromises.delete(resolvedSrc)
+  })
+  loadingResourcePromises.set(resolvedSrc, promise)
+  return promise
+}
+
+async function loadStatsResources() {
+  await Promise.all([
+    loadStylesheet(STATS_RESOURCE_PATHS.flatpickrCss),
+    loadScript(STATS_RESOURCE_PATHS.flatpickrScript),
+    loadScript(STATS_RESOURCE_PATHS.chartScript)
+  ])
+}
+
 function formatLocalDate(date) {
   const d = new Date(date)
   const year = d.getFullYear()
@@ -89,6 +158,8 @@ export function createStatsPage({
   resetDailyTotals = () => {}
 }) {
   let statsChart = null
+  let initialized = false
+  let initPromise = null
 
   async function loadDailyStatsForDate(date) {
     return statsApi.loadDailyStatsForDate(date)
@@ -328,37 +399,55 @@ export function createStatsPage({
     }
   }
 
-  function initStatsPage() {
+  async function initStatsPage() {
     if (!elements.dateRangeInput || !elements.periodSelect) return
-
-    if (window.flatpickr) {
-      window.flatpickr(elements.dateRangeInput, {
-        mode: 'single',
-        dateFormat: 'Y-m-d',
-        defaultDate: new Date(),
-        locale: {
-          firstDayOfWeek: 1,
-          weekdays: {
-            shorthand: ['日', '一', '二', '三', '四', '五', '六'],
-            longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-          },
-          months: {
-            shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
-            longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
-          }
-        }
-      })
-    } else {
-      logger.warn('Flatpickr not loaded, date picker will not be available')
+    if (initialized) {
+      await refreshStats()
+      return
     }
+    if (initPromise) return initPromise
 
-    elements.periodSelect?.addEventListener('change', refreshStats)
-    elements.refreshStatsBtn?.addEventListener('click', refreshStats)
-    elements.resetAllStatsBtn?.addEventListener('click', resetAllStats)
-    elements.dateRangeInput?.addEventListener('change', refreshStats)
+    initPromise = (async () => {
+      try {
+        await loadStatsResources()
+      } catch (err) {
+        logger.warn('Failed to load stats page resources', err)
+      }
 
-    initStatsChart()
-    refreshStats()
+      if (window.flatpickr) {
+        window.flatpickr(elements.dateRangeInput, {
+          mode: 'single',
+          dateFormat: 'Y-m-d',
+          defaultDate: new Date(),
+          locale: {
+            firstDayOfWeek: 1,
+            weekdays: {
+              shorthand: ['日', '一', '二', '三', '四', '五', '六'],
+              longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+            },
+            months: {
+              shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+              longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
+            }
+          }
+        })
+      } else {
+        logger.warn('Flatpickr not loaded, date picker will not be available')
+      }
+
+      elements.periodSelect?.addEventListener('change', refreshStats)
+      elements.refreshStatsBtn?.addEventListener('click', refreshStats)
+      elements.resetAllStatsBtn?.addEventListener('click', resetAllStats)
+      elements.dateRangeInput?.addEventListener('change', refreshStats)
+
+      initStatsChart()
+      initialized = true
+      await refreshStats()
+    })().finally(() => {
+      initPromise = null
+    })
+
+    return initPromise
   }
 
   return {
