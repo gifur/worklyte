@@ -1,4 +1,3 @@
-import initI18n from './i18n.js'
 import * as stats from './lib/stats.js'
 import DrinkDetector from './lib/drink-detector.js'
 import { evaluateSittingFromPose } from './lib/sitting-detector.js'
@@ -204,10 +203,6 @@ function setStatusText(element, text) {
   if (element) {
     element.textContent = text
   }
-}
-
-function t(key, fallback) {
-  return window.i18next?.t ? window.i18next.t(key) : fallback
 }
 
 function checkDelayEnd() {
@@ -1387,7 +1382,7 @@ function updateBlinkStatus () {
   }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     logger.info(`[BLINK] Triggering blink reminder`)
-    notifyReminder('Worklyte', t('reminder.blink', '请记得眨眼'), 'blink')
+    notifyReminder('Worklyte', '请记得眨眼', 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
@@ -1429,9 +1424,9 @@ function updateSitting (isSitting) {
         sitReminderActive = true
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
-        notifyReminder('Worklyte', t('reminder.sit', '坐得有点久了，请起身活动下'), 'sit', [
+        notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
           {
-            label: t('reminder.sit.resetAction', '重置到下一次'),
+            label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -1443,9 +1438,9 @@ function updateSitting (isSitting) {
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering repeated sit reminder`)
-        notifyReminder('Worklyte', t('reminder.sit.repeat', '还坐着呀，请起身活动下'), 'sit', [
+        notifyReminder('Worklyte', '还坐着呀，请起身活动下', 'sit', [
           {
-            label: t('reminder.sit.resetAction', '重置到下一次'),
+            label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -2359,7 +2354,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
     logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-    notifyReminder('Worklyte', t('reminder.drink', '请记得喝水'), 'drink')
+    notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
   }
 }
@@ -2610,7 +2605,6 @@ async function setup () {
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
   currentMode = settings.mode || DEFAULTS.mode
-  await initI18n('zh-CN')
   await loadPackageInfo()
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
@@ -2676,7 +2670,7 @@ async function setup () {
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
-      notifyReminder('Worklyte', t('app.started', '程序已启动'))
+      notifyReminder('Worklyte', '程序已启动')
       logger.info('App started in minimized mode, showing notification')
     } else {
       logger.info('App started normally, no startup notification')
