@@ -123,7 +123,7 @@ const dailyStatsCache = createDailyStatsCache({
 })
 const worktimeTracker = createWorktimeTracker()
 let workStatsPersistTimer = null
-let workStatsPersistInFlight = false
+let workStatsPersistInFlight = null
 let lastFloatingDataSentAt = 0
 let floatingDataTimer = null
 
@@ -607,20 +607,20 @@ function formatLocalDate(date) {
 }
 
 async function persistWorkStats(date = formatLocalDate(new Date())) {
-  if (workStatsPersistInFlight) return
-  workStatsPersistInFlight = true
-  try {
+  if (workStatsPersistInFlight) return workStatsPersistInFlight
+  workStatsPersistInFlight = (async () => {
     const worktime = worktimeTracker.getSnapshot()
     await dailyStatsCache.updateDailyStats(date, current => ({
       ...current,
       workTime: worktime.dailyWorkTime,
       overtime: worktime.dailyOvertime
     }))
-  } catch (err) {
+  })().catch(err => {
     logger.warn('Failed to persist work stats', err)
-  } finally {
-    workStatsPersistInFlight = false
-  }
+  }).finally(() => {
+    workStatsPersistInFlight = null
+  })
+  return workStatsPersistInFlight
 }
 
 function scheduleWorkStatsPersist(force = false) {
@@ -2900,7 +2900,8 @@ async function setup () {
     },
     openCloseDialog,
     applyDelay,
-    setMode
+    setMode,
+    flushPerformanceWrites
   })
   resizeCanvas(640, 480)
   populateSettingsForm()

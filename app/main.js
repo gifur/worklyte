@@ -54,6 +54,8 @@ let floatWindow = null
 let dndManager = null
 let appIsQuiting = false
 let closeFlowInProgress = false
+let quitFlowInProgress = false
+let rendererPerformanceFlushed = false
 let currentRendererMode = 'detect'
 let currentRendererModeState = { mode: 'detect' }
 
@@ -123,6 +125,37 @@ function saveFloatingWindowPosition() {
   store.set('floatingWindowX', x)
   store.set('floatingWindowY', y)
   logger.info('Saved floating window position:', { x, y })
+}
+
+async function flushRendererPerformanceWrites() {
+  const flushed = await requestRendererResponse({
+    ipcMain,
+    window: mainWindow,
+    requestChannel: 'flush-performance-writes',
+    responseChannel: 'flush-performance-writes-result',
+    timeoutMs: 2000,
+    defaultValue: false,
+    logger
+  })
+  if (flushed) {
+    logger.info('Renderer performance writes flushed before quit')
+  } else {
+    logger.warn('Renderer performance writes were not confirmed before quit')
+  }
+  return flushed
+}
+
+async function quitApplication() {
+  if (quitFlowInProgress) return
+  quitFlowInProgress = true
+  try {
+    await flushRendererPerformanceWrites()
+    rendererPerformanceFlushed = true
+  } finally {
+    appIsQuiting = true
+    quitFlowInProgress = false
+    app.quit()
+  }
 }
 
 // Auto-launch setup
@@ -207,8 +240,7 @@ function createWindow() {
               updateFloatingWindowVisibility(store.get('showFloatingBall'))
               logger.info('User chose to minimize to tray on close')
           } else if (dontAsk && closeAction === 'quit') {
-              appIsQuiting = true
-              app.quit()
+              await quitApplication()
               logger.info('User chose to quit on close')
           } else {
               // First time or not remembered, show custom close dialog in renderer
@@ -230,8 +262,7 @@ function createWindow() {
                       store.set('dontAskCloseAction', true)
                       logger.info('User chose to quit and remember')
                   }
-                  appIsQuiting = true
-                  app.quit()
+                  await quitApplication()
               } else if (choice.response === 1) { // 最小化到托盘
                   if (choice.checkboxChecked) {
                       store.set('closeAction', 'minimize')
@@ -367,8 +398,7 @@ function buildTrayMenu() {
     { label: '恢复检测', enabled: isRestoreDetectionEnabled(), click: restoreDetection },
     { type: 'separator' },
     { label: '退出 Worklyte', click: () => {
-      appIsQuiting = true
-      app.quit()
+      void quitApplication()
     } }
   ])
 }
@@ -467,8 +497,15 @@ app.whenReady().then(async () => {
     });
 });
 
-app.on('before-quit', () => {
-  appIsQuiting = true
+app.on('before-quit', (event) => {
+  if (rendererPerformanceFlushed || !mainWindow || mainWindow.isDestroyed()) {
+    appIsQuiting = true
+    return
+  }
+  event.preventDefault()
+  if (!quitFlowInProgress) {
+    void quitApplication()
+  }
 })
 
 app.on('will-quit', () => {

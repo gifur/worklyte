@@ -5,7 +5,8 @@ export function attachRendererIpcHandlers({
   showUnsavedDialog,
   openCloseDialog,
   applyDelay,
-  setMode
+  setMode,
+  flushPerformanceWrites
 }) {
   if (!electronAPI) return
 
@@ -53,6 +54,22 @@ export function attachRendererIpcHandlers({
     electronAPI.onRestoreDetection((payload = {}) => {
       logger.info('Received restore detection request from main process')
       setMode('detect', payload.source === 'system' ? 'systemRestore' : 'restore')
+    })
+  }
+
+  if (electronAPI.onFlushPerformanceWrites) {
+    electronAPI.onFlushPerformanceWrites(async (request = {}) => {
+      logger.info('Received flush-performance-writes request from main process')
+      let result = false
+      try {
+        if (flushPerformanceWrites) {
+          await flushPerformanceWrites()
+          result = true
+        }
+      } catch (err) {
+        logger.warn?.('Failed to flush performance writes', err)
+      }
+      electronAPI.sendFlushPerformanceWritesResult(request.requestId, result)
     })
   }
 }

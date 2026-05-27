@@ -13,6 +13,7 @@ class DndManager extends EventEmitter {
     this.monitorDnd = settings.get('monitorDnd')
     this.timer = null
     this.isOnDnd = false
+    this._pollGeneration = 0
 
     this._unsupDEErrorShown = false
     this._errorLogged = {}
@@ -38,6 +39,7 @@ class DndManager extends EventEmitter {
   stop () {
     this.monitorDnd = false
     this.isOnDnd = false
+    this._pollGeneration += 1
     clearTimeout(this.timer)
     this.timer = null
     if (this.__sessionBus) {
@@ -205,8 +207,19 @@ class DndManager extends EventEmitter {
   }
 
   _checkDnd () {
-    this.timer = setInterval(async () => {
-      const doNotDisturb = await this._doNotDisturb()
+    const generation = ++this._pollGeneration
+    const poll = async () => {
+      if (!this.monitorDnd || generation !== this._pollGeneration) return
+
+      let doNotDisturb = false
+      try {
+        doNotDisturb = await this._doNotDisturb()
+      } catch (e) {
+        this._logErrorOnce('poll', e)
+      }
+
+      if (!this.monitorDnd || generation !== this._pollGeneration) return
+
       if (!this.isOnDnd && doNotDisturb) {
         this.isOnDnd = true
         this.emit('dndStarted')
@@ -215,7 +228,11 @@ class DndManager extends EventEmitter {
         this.isOnDnd = false
         this.emit('dndFinished')
       }
-    }, 1000)
+
+      this.timer = setTimeout(poll, 1000)
+    }
+
+    this.timer = setTimeout(poll, 1000)
   }
 }
 

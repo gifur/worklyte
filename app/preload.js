@@ -107,6 +107,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onPostponeDetection: (callback) => {
     ipcRenderer.on('postpone-detection', (_event, option) => callback(option))
   },
+  onFlushPerformanceWrites: (callback) => {
+    ipcRenderer.on('flush-performance-writes', (_event, payload = {}) => callback(payload))
+  },
+  sendFlushPerformanceWritesResult: (requestId, result) => {
+    ipcRenderer.send('flush-performance-writes-result', { requestId, result })
+  },
   sendUnsavedResult: (requestId, hasUnsaved) => {
     ipcRenderer.send('unsaved-result', { requestId, result: hasUnsaved })
   },

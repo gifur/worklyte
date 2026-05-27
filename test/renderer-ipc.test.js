@@ -13,13 +13,17 @@ function createHarness() {
     sendCloseDialogResult: vi.fn(),
     onEnterDndMode: vi.fn(callback => { callbacks.enterDndMode = callback }),
     onRestoreDetection: vi.fn(callback => { callbacks.restoreDetection = callback }),
-    onPostponeDetection: vi.fn(callback => { callbacks.postponeDetection = callback })
+    onPostponeDetection: vi.fn(callback => { callbacks.postponeDetection = callback }),
+    onFlushPerformanceWrites: vi.fn(callback => { callbacks.flushPerformanceWrites = callback }),
+    sendFlushPerformanceWritesResult: vi.fn()
   }
   const logger = {
-    info: vi.fn()
+    info: vi.fn(),
+    warn: vi.fn()
   }
   const applyDelay = vi.fn()
   const setMode = vi.fn()
+  const flushPerformanceWrites = vi.fn(async () => true)
   attachRendererIpcHandlers({
     electronAPI,
     logger,
@@ -27,9 +31,10 @@ function createHarness() {
     showUnsavedDialog: async () => 'save',
     openCloseDialog: async () => ({ response: 1, checkboxChecked: true }),
     applyDelay,
-    setMode
+    setMode,
+    flushPerformanceWrites
   })
-  return { callbacks, electronAPI, applyDelay, setMode }
+  return { callbacks, electronAPI, applyDelay, setMode, flushPerformanceWrites }
 }
 
 describe('renderer IPC handlers', () => {
@@ -78,5 +83,14 @@ describe('renderer IPC handlers', () => {
     callbacks.postponeDetection('midnight')
 
     expect(applyDelay).toHaveBeenCalledWith('midnight')
+  })
+
+  it('flushes pending performance writes for main-process quit requests', async () => {
+    const { callbacks, electronAPI, flushPerformanceWrites } = createHarness()
+
+    await callbacks.flushPerformanceWrites({ requestId: 'flush-1' })
+
+    expect(flushPerformanceWrites).toHaveBeenCalled()
+    expect(electronAPI.sendFlushPerformanceWritesResult).toHaveBeenCalledWith('flush-1', true)
   })
 })
