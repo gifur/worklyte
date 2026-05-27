@@ -46,6 +46,42 @@ function getYearRange(date) {
   return { start, end }
 }
 
+function createDetailWeekday(day) {
+  const cell = document.createElement('div')
+  cell.className = 'detail-weekday'
+  cell.textContent = day
+  return cell
+}
+
+function createDetailPlaceholder() {
+  const cell = document.createElement('div')
+  cell.className = 'detail-card placeholder'
+  return cell
+}
+
+function createDetailBadge(text) {
+  const badge = document.createElement('span')
+  badge.className = 'detail-badge'
+  badge.textContent = text
+  return badge
+}
+
+function createDetailCard(dateStr, details) {
+  const card = document.createElement('article')
+  card.className = `detail-card${details.length === 0 ? ' empty-day' : ''}`
+
+  const dateEl = document.createElement('div')
+  dateEl.className = 'detail-date'
+  dateEl.textContent = dateStr
+
+  const itemsEl = document.createElement('div')
+  itemsEl.className = 'detail-items'
+  itemsEl.replaceChildren(...details.map(createDetailBadge))
+
+  card.append(dateEl, itemsEl)
+  return card
+}
+
 export function createStatsPage({
   elements,
   statsApi,
@@ -238,14 +274,14 @@ export function createStatsPage({
 
     const cells = []
     const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-    cells.push(...weekdays.map(day => `<div class="detail-weekday">${day}</div>`))
+    cells.push(...weekdays.map(createDetailWeekday))
 
     const current = new Date(startDate)
     const end = new Date(endDate)
     const firstDay = new Date(startDate)
     const offset = (firstDay.getDay() + 6) % 7
     for (let i = 0; i < offset; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
+      cells.push(createDetailPlaceholder())
     }
 
     let renderedDays = 0
@@ -254,20 +290,13 @@ export function createStatsPage({
       const stats = await loadDailyStatsForDate(dateStr)
       const details = []
 
-      if (stats.blinkReminders) details.push(`<span class="detail-badge">眨眼 ${stats.blinkReminders}</span>`)
-      if (stats.sitReminders) details.push(`<span class="detail-badge">久坐 ${stats.sitReminders}</span>`)
-      if (stats.drinkReminders) details.push(`<span class="detail-badge">喝水 ${stats.drinkReminders}</span>`)
-      if (stats.workTime) details.push(`<span class="detail-badge">工作 ${stats.workTime.toFixed(0)}m</span>`)
-      if (stats.overtime) details.push(`<span class="detail-badge">加班 ${stats.overtime.toFixed(0)}m</span>`)
+      if (stats.blinkReminders) details.push(`眨眼 ${stats.blinkReminders}`)
+      if (stats.sitReminders) details.push(`久坐 ${stats.sitReminders}`)
+      if (stats.drinkReminders) details.push(`喝水 ${stats.drinkReminders}`)
+      if (stats.workTime) details.push(`工作 ${stats.workTime.toFixed(0)}m`)
+      if (stats.overtime) details.push(`加班 ${stats.overtime.toFixed(0)}m`)
 
-      cells.push(`
-        <article class="detail-card${details.length === 0 ? ' empty-day' : ''}">
-          <div class="detail-date">${dateStr}</div>
-          <div class="detail-items">
-            ${details.join('')}
-          </div>
-        </article>
-      `)
+      cells.push(createDetailCard(dateStr, details))
 
       renderedDays += 1
       current.setDate(current.getDate() + 1)
@@ -275,10 +304,10 @@ export function createStatsPage({
 
     const remainder = (7 - (cells.length % 7)) % 7
     for (let i = 0; i < remainder; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
+      cells.push(createDetailPlaceholder())
     }
 
-    elements.detailsGrid.innerHTML = cells.join('')
+    elements.detailsGrid.replaceChildren(...cells)
     logger.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks, period=${period}`)
   }
 
