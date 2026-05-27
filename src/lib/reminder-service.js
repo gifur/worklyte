@@ -2,12 +2,15 @@ import logger from './logger.js'
 
 export function createReminderService({
   win = window,
-  statsApi
+  statsApi,
+  shouldMuteReminder = () => false,
+  shouldRecordReminder = () => true
 }) {
   async function notifyReminder(title, message, type = null, actions = []) {
     const externalActions = actions.map(action => action.label)
-    logger.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
-    if (win.electronAPI?.showNotification) {
+    const muted = shouldMuteReminder({ title, message, type, actions })
+    logger.info(`[NOTIFY] ${muted ? 'Muting' : 'Showing'} ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
+    if (!muted && win.electronAPI?.showNotification) {
       try {
         const result = await win.electronAPI.showNotification(title, message, { actions: externalActions })
         logger.info('[NOTIFY] External notification result:', result)
@@ -34,7 +37,7 @@ export function createReminderService({
       }
     }
 
-    if (type) {
+    if (type && shouldRecordReminder({ title, message, type, actions, muted })) {
       const today = statsApi.formatLocalDate(new Date())
       try {
         const dailyStats = await statsApi.loadDailyStatsForDate(today)

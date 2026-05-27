@@ -202,7 +202,7 @@ function sendFloatingData(force = false) {
 function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
   modeStatus.textContent = getModeDisplayText()
-  toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
+  toggleModeBtn.textContent = manualDndActive ? '切换到检测' : '切换到勿扰'
 }
 
 function setStatusText(element, text) {
@@ -213,6 +213,22 @@ function setStatusText(element, text) {
 
 function isDelayActive(now = Date.now()) {
   return !!delayEndTime && now < delayEndTime
+}
+
+function isDetectionPaused(now = Date.now()) {
+  return isDelayActive(now)
+}
+
+function areRemindersMuted(now = Date.now()) {
+  return manualDndActive || (settings.monitorDnd && systemDndActive) || isDelayActive(now)
+}
+
+function shouldRecordReminderStats(now = Date.now()) {
+  return !isDelayActive(now)
+}
+
+function isStatsPaused(now = Date.now()) {
+  return isDelayActive(now)
 }
 
 function clearDelayMode() {
@@ -236,7 +252,7 @@ function formatDelayRemaining(now = Date.now()) {
 }
 
 function getEffectiveMode(now = Date.now()) {
-  return manualDndActive || (settings.monitorDnd && systemDndActive) || isDelayActive(now) ? 'dnd' : 'detect'
+  return isDetectionPaused(now) ? 'dnd' : 'detect'
 }
 
 function getModeDisplayText(now = Date.now()) {
@@ -267,16 +283,14 @@ function publishModeState() {
 function refreshEffectiveMode(reason = '') {
   const previousMode = currentMode
   currentMode = getEffectiveMode()
-  currentDndSource = currentMode === 'dnd'
-    ? manualDndActive ? 'manual' : systemDndActive ? 'system' : isDelayActive() ? 'delay' : null
-    : null
+  currentDndSource = currentMode === 'dnd' && isDelayActive() ? 'delay' : null
 
   updateModeUI()
   logger.info(`effective mode is ${currentMode}${reason ? ` (${reason})` : ''}`)
   publishModeState()
 
   if (currentMode === previousMode) {
-    if (currentMode === 'dnd') {
+    if (isDetectionPaused()) {
       const label = getModeDisplayText()
       setStatusText(statusBlink, `${label} 已暂停`)
       setStatusText(statusSit, `${label} 已暂停`)
@@ -320,7 +334,7 @@ function checkDelayEnd() {
     delayEndTime = null
     clearInterval(delayTimer)
     delayTimer = null
-    notifyReminder('Worklyte', '延后结束，恢复检测模式')
+    showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
     detectionScheduler.markUserOperation(now)
     motionActivityTracker.markActive(now)
     refreshEffectiveMode('delayEnd')
@@ -373,7 +387,7 @@ function applyDelay(minutesOrMidnight) {
   }
   delayTimer = setInterval(checkDelayEnd, 10000)
   refreshEffectiveMode('delay')
-  notifyReminder('Worklyte', `已延后检测 ${label}`)
+  showTimedStatusMessage(`已延后检测 ${label}`, 'positive', 1800)
 }
 
 const DEFAULTS = DEFAULT_SETTINGS
@@ -855,7 +869,7 @@ function attachEvents () {
 
   if (toggleModeBtn) {
     toggleModeBtn.addEventListener('click', () => {
-      setMode(currentMode === 'dnd' ? 'detect' : 'dnd', 'manual')
+      setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
     })
   }
 
@@ -1055,7 +1069,9 @@ const initStatsPage = statsPageController.initStatsPage
 
 const reminderService = createReminderService({
   win: window,
-  statsApi: dailyStatsCache
+  statsApi: dailyStatsCache,
+  shouldMuteReminder: () => areRemindersMuted(),
+  shouldRecordReminder: () => shouldRecordReminderStats()
 })
 const notifyReminder = reminderService.notifyReminder
 
@@ -2927,7 +2943,7 @@ async function updateWorkTime() {
 
   const elapsedMin = worktimeTracker.consumeElapsedMinutes(now)
 
-  if (isPresent) {
+  if (isPresent && !isStatsPaused(now)) {
     if (isWorkTime()) {
       worktimeTracker.addWork(elapsedMin)
       worktime = worktimeTracker.getSnapshot()
