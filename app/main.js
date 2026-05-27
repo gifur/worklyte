@@ -36,6 +36,9 @@ const modelServer = createModelServer({
   assetsPath: path.join(__dirname, '../assets'),
   logger
 })
+const activeNotifications = new Map()
+let nextNotificationId = 0
+const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
 
 function getModelServerUrl () {
   return modelServer.getUrl()
@@ -600,51 +603,61 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 })
 
 // IPC for notifications from renderer
-ipcMain.handle('show-notification', async (_event, { title, body, options = {} }) => {
-  return new Promise(resolve => {
-    logger.info('[MAIN] Creating notification:', { title, body, actions: options.actions })
+ipcMain.handle('show-notification', async (ipcEvent, { title, body, options = {} }) => {
+  try {
+    const actions = Array.isArray(options.actions) ? options.actions : []
+    const notificationId = options.notificationId || `main-${Date.now()}-${++nextNotificationId}`
+    logger.info('[MAIN] Creating notification:', { notificationId, title, body, actions })
     const notification = new Notification({
       title,
       body,
       icon: path.join(app.getAppPath(), 'assets/app-icons/icon.ico'),
-      actions: options.actions ? options.actions.map(label => ({ type: 'button', text: label })) : []
+      actions: actions.map(label => ({ type: 'button', text: label }))
     })
 
-    logger.info('[MAIN] show-notification request', { title, body, actions: options.actions })
+    logger.info('[MAIN] show-notification request', { notificationId, title, body, actions })
 
-    // Set timeout for notification interaction
-    const timeoutId = setTimeout(() => {
-      logger.info('[MAIN] notification timeout - no user interaction')
-      resolve({ success: true, action: 'timeout' })
-    }, 15000) // 15 seconds timeout
+    const cleanup = () => {
+      const active = activeNotifications.get(notificationId)
+      if (active) clearTimeout(active.cleanupTimer)
+      activeNotifications.delete(notificationId)
+    }
+
+    const cleanupTimer = setTimeout(() => {
+      logger.info('[MAIN] notification action callback expired', { notificationId })
+      activeNotifications.delete(notificationId)
+    }, NOTIFICATION_ACTION_TTL_MS)
+    activeNotifications.set(notificationId, { notification, cleanupTimer })
 
     notification.on('click', () => {
-      clearTimeout(timeoutId)
-      logger.info('[MAIN] notification clicked')
-      resolve({ success: true, action: 'click' })
+      logger.info('[MAIN] notification clicked', { notificationId })
     })
 
     notification.on('close', () => {
-      clearTimeout(timeoutId)
-      logger.info('[MAIN] notification closed')
-      resolve({ success: true, action: 'close' })
+      logger.info('[MAIN] notification closed', { notificationId })
+      if (!actions.length) cleanup()
     })
 
-    notification.on('action', (event, index) => {
-      clearTimeout(timeoutId)
-      const actionLabel = options.actions ? options.actions[index] : undefined
-      logger.info('[MAIN] notification action clicked', { index, actionLabel, availableActions: options.actions })
+    notification.on('action', (_event, index) => {
+      const actionLabel = actions[index]
+      logger.info('[MAIN] notification action clicked', { notificationId, index, actionLabel, availableActions: actions })
       if (actionLabel !== undefined) {
-        resolve({ success: true, action: actionLabel })
+        if (!ipcEvent.sender.isDestroyed()) {
+          ipcEvent.sender.send('notification-action', { notificationId, action: actionLabel })
+        }
+        cleanup()
       } else {
-        logger.error('[MAIN] Invalid action index:', index, 'available actions:', options.actions)
-        resolve({ success: false, action: null })
+        logger.error('[MAIN] Invalid action index:', index, 'available actions:', actions)
       }
     })
 
     notification.show()
-    logger.info('[MAIN] Notification shown')
-  })
+    logger.info('[MAIN] Notification shown', { notificationId })
+    return { success: true, notificationId }
+  } catch (err) {
+    logger.warn('[MAIN] Notification failed:', err)
+    return { success: false, error: err.message }
+  }
 });
 
 registerRuntimeStoreIpc({

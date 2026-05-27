@@ -234,8 +234,12 @@ function isStatsPaused(now = Date.now()) {
 function clearDelayMode() {
   delayEndTime = null
   if (delayTimer) {
-    clearInterval(delayTimer)
+    clearTimeout(delayTimer)
     delayTimer = null
+  }
+  if (delayRefreshTimer) {
+    clearInterval(delayRefreshTimer)
+    delayRefreshTimer = null
   }
 }
 
@@ -331,9 +335,7 @@ function checkDelayEnd() {
   const now = Date.now()
   if (now >= delayEndTime) {
     logger.info('delay ended, restoring detect mode')
-    delayEndTime = null
-    clearInterval(delayTimer)
-    delayTimer = null
+    clearDelayMode()
     showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
     detectionScheduler.markUserOperation(now)
     motionActivityTracker.markActive(now)
@@ -382,10 +384,18 @@ function applyDelay(minutesOrMidnight) {
   }
   logger.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
-  if (delayTimer) {
-    clearInterval(delayTimer)
-  }
-  delayTimer = setInterval(checkDelayEnd, 10000)
+  if (delayTimer) clearTimeout(delayTimer)
+  if (delayRefreshTimer) clearInterval(delayRefreshTimer)
+  delayTimer = setTimeout(checkDelayEnd, delayMs)
+  delayRefreshTimer = setInterval(() => {
+    if (!isDelayActive()) {
+      checkDelayEnd()
+      return
+    }
+    updateModeUI()
+    publishModeState()
+    sendFloatingData(true)
+  }, 60000)
   refreshEffectiveMode('delay')
   showTimedStatusMessage(`已延后检测 ${label}`, 'positive', 1800)
 }
@@ -399,6 +409,7 @@ let manualDndActive = false
 let systemDndActive = false
 let delayEndTime = null
 let delayTimer = null
+let delayRefreshTimer = null
 let detectionActive = false
 let detectionTimerId = null
 let coreModelsLoadPromise = null
@@ -943,7 +954,12 @@ function attachEvents () {
 
   if (delayButton && delayModeSelect) {
     delayButton.addEventListener('click', () => {
-      const minutes = Number(delayModeSelect.value)
+      const option = delayModeSelect.value
+      if (option === 'midnight') {
+        applyDelay(option)
+        return
+      }
+      const minutes = Number(option)
       if (Number.isFinite(minutes) && minutes > 0) {
         applyDelay(minutes)
       }

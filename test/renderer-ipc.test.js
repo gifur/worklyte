@@ -71,4 +71,12 @@ describe('renderer IPC handlers', () => {
 
     expect(applyDelay).toHaveBeenCalledWith(30)
   })
+
+  it('forwards next-day postpone requests as midnight', () => {
+    const { callbacks, applyDelay } = createHarness()
+
+    callbacks.postponeDetection('midnight')
+
+    expect(applyDelay).toHaveBeenCalledWith('midnight')
+  })
 })

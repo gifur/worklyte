@@ -83,6 +83,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showNotification: async (title, body, options = {}) => {
     return ipcRenderer.invoke('show-notification', { title, body, options })
   },
+  onNotificationAction: (callback) => {
+    ipcRenderer.on('notification-action', (_event, payload = {}) => callback(payload))
+  },
   onShowCloseDialog: (callback) => {
     ipcRenderer.on('show-close-dialog', (_event, payload = {}) => callback(payload))
   },

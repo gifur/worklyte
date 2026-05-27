@@ -1,38 +1,80 @@
 import logger from './logger.js'
 
+const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
+
 export function createReminderService({
   win = window,
   statsApi,
   shouldMuteReminder = () => false,
   shouldRecordReminder = () => true
 }) {
+  let nextNotificationId = 0
+  const pendingActions = new Map()
+
+  function executeAction(notificationId, actionLabel, fallbackActions = []) {
+    const pending = notificationId ? pendingActions.get(notificationId) : null
+    const actions = pending?.actions || fallbackActions
+    const matchedAction = actions.find(a => a.label === actionLabel)
+
+    if (pending) {
+      clearTimeout(pending.cleanupTimer)
+      pendingActions.delete(notificationId)
+    }
+
+    if (matchedAction?.callback) {
+      logger.info('[NOTIFY] Executing action callback for:', actionLabel)
+      try {
+        matchedAction.callback()
+        logger.info('[NOTIFY] Action callback executed successfully')
+      } catch (error) {
+        logger.error('[NOTIFY] Action callback failed:', error)
+      }
+    } else {
+      logger.warn('[NOTIFY] No matching action found for:', actionLabel, 'available actions:', actions.map(a => a.label))
+    }
+  }
+
+  if (win.electronAPI?.onNotificationAction) {
+    win.electronAPI.onNotificationAction(({ notificationId, action }) => {
+      logger.info('[NOTIFY] Notification action event:', { notificationId, action })
+      executeAction(notificationId, action)
+    })
+  }
+
   async function notifyReminder(title, message, type = null, actions = []) {
     const externalActions = actions.map(action => action.label)
+    const notificationId = actions.length ? `reminder-${Date.now()}-${++nextNotificationId}` : null
     const muted = shouldMuteReminder({ title, message, type, actions })
     logger.info(`[NOTIFY] ${muted ? 'Muting' : 'Showing'} ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
     if (!muted && win.electronAPI?.showNotification) {
       try {
-        const result = await win.electronAPI.showNotification(title, message, { actions: externalActions })
+        if (notificationId) {
+          const cleanupTimer = setTimeout(() => {
+            pendingActions.delete(notificationId)
+          }, NOTIFICATION_ACTION_TTL_MS)
+          pendingActions.set(notificationId, { actions, cleanupTimer })
+        }
+
+        const result = await win.electronAPI.showNotification(title, message, {
+          actions: externalActions,
+          notificationId
+        })
         logger.info('[NOTIFY] External notification result:', result)
         if (result?.success && result?.action) {
           logger.info('[NOTIFY] External notification result:', result)
           logger.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))
-          const matchedAction = actions.find(a => a.label === result.action)
-          if (matchedAction?.callback) {
-            logger.info('[NOTIFY] Executing action callback for:', result.action)
-            try {
-              matchedAction.callback()
-              logger.info('[NOTIFY] Action callback executed successfully')
-            } catch (error) {
-              logger.error('[NOTIFY] Action callback failed:', error)
-            }
-          } else {
-            logger.warn('[NOTIFY] No matching action found for:', result.action, 'available actions:', actions.map(a => a.label))
+          if (externalActions.includes(result.action)) {
+            executeAction(result.notificationId || notificationId, result.action, actions)
           }
         } else {
           logger.info('[NOTIFY] No action taken by user or notification failed')
         }
       } catch (err) {
+        if (notificationId) {
+          const pending = pendingActions.get(notificationId)
+          if (pending) clearTimeout(pending.cleanupTimer)
+          pendingActions.delete(notificationId)
+        }
         logger.warn('[NOTIFY] External notification failed:', err)
       }
     }
