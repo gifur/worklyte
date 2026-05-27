@@ -159,16 +159,19 @@ function clearOverlay() {
 
 function buildFloatingDataPayload() {
   const worktime = worktimeTracker.getSnapshot()
-  const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
-  const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
-  const drinkMinutes = currentMode === 'detect' ? (Date.now() - lastDrinkTime) / 60000 : 0
+  const shouldShowPersonalTimers = currentMode === 'detect' && isPresent
+  const blinkSeconds = shouldShowPersonalTimers ? (Date.now() - lastBlinkTime) / 1000 : 0
+  const sittingMinutes = shouldShowPersonalTimers && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
+  const drinkMinutes = shouldShowPersonalTimers ? (Date.now() - lastDrinkTime) / 60000 : 0
   return {
     blinkSeconds,
     sittingMinutes,
     drinkMinutes,
     workTime: worktime.dailyWorkTime,
     overtime: worktime.dailyOvertime,
-    mode: currentMode
+    mode: currentMode,
+    present: isPresent,
+    personalTimersPaused: !shouldShowPersonalTimers
   }
 }
 
