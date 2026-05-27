@@ -1,4 +1,3 @@
-import initI18n from './i18n.js'
 import * as stats from './lib/stats.js'
 import DrinkDetector from './lib/drink-detector.js'
 import { evaluateSittingFromPose } from './lib/sitting-detector.js'
@@ -27,6 +26,8 @@ import { createDailyStatsCache } from './lib/daily-stats-cache.js'
 import { createRateLimitedLogger } from './lib/rate-limited-logger.js'
 import { attachRendererIpcHandlers } from './lib/renderer-ipc.js'
 import { createWorktimeTracker } from './lib/worktime-tracker.js'
+import { createMotionActivityTracker } from './lib/motion-activity-tracker.js'
+import { createDetectionScheduler } from './lib/detection-scheduler.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -158,16 +159,20 @@ function clearOverlay() {
 
 function buildFloatingDataPayload() {
   const worktime = worktimeTracker.getSnapshot()
-  const blinkSeconds = currentMode === 'detect' ? (Date.now() - lastBlinkTime) / 1000 : 0
-  const sittingMinutes = currentMode === 'detect' && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
-  const drinkMinutes = currentMode === 'detect' ? (Date.now() - lastDrinkTime) / 60000 : 0
+  const shouldShowPersonalTimers = currentMode === 'detect' && isPresent
+  const blinkSeconds = shouldShowPersonalTimers ? (Date.now() - lastBlinkTime) / 1000 : 0
+  const sittingMinutes = shouldShowPersonalTimers && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
+  const drinkMinutes = shouldShowPersonalTimers ? (Date.now() - lastDrinkTime) / 60000 : 0
   return {
     blinkSeconds,
     sittingMinutes,
     drinkMinutes,
     workTime: worktime.dailyWorkTime,
     overtime: worktime.dailyOvertime,
-    mode: currentMode
+    mode: currentMode,
+    modeLabel: getModeDisplayText(),
+    present: isPresent,
+    personalTimersPaused: !shouldShowPersonalTimers
   }
 }
 
@@ -196,8 +201,8 @@ function sendFloatingData(force = false) {
 
 function updateModeUI() {
   if (!modeStatus || !toggleModeBtn) return
-  modeStatus.textContent = currentMode === 'dnd' ? '勿扰' : '检测'
-  toggleModeBtn.textContent = currentMode === 'dnd' ? '切换到检测' : '切换到勿扰'
+  modeStatus.textContent = getModeDisplayText()
+  toggleModeBtn.textContent = manualDndActive ? '切换到检测' : '切换到勿扰'
 }
 
 function setStatusText(element, text) {
@@ -206,49 +211,111 @@ function setStatusText(element, text) {
   }
 }
 
-function t(key, fallback) {
-  return window.i18next?.t ? window.i18next.t(key) : fallback
+function isDelayActive(now = Date.now()) {
+  return !!delayEndTime && now < delayEndTime
 }
 
-function checkDelayEnd() {
-  if (!delayEndTime) return
-  if (Date.now() >= delayEndTime) {
-  logger.info('delay ended, restoring detect mode')
-    delayEndTime = null
+function isDetectionPaused(now = Date.now()) {
+  return isDelayActive(now)
+}
+
+function areRemindersMuted(now = Date.now()) {
+  return manualDndActive || (settings.monitorDnd && systemDndActive) || isDelayActive(now)
+}
+
+function shouldRecordReminderStats(now = Date.now()) {
+  return !isDelayActive(now)
+}
+
+function isStatsPaused(now = Date.now()) {
+  return isDelayActive(now)
+}
+
+function clearDelayMode() {
+  delayEndTime = null
+  if (delayTimer) {
     clearInterval(delayTimer)
     delayTimer = null
-    notifyReminder('Worklyte', '延后结束，恢复检测模式')
-    setMode('detect', 'delayEnd')
   }
 }
 
-function setMode(mode, reason = '') {
-  if (mode === currentMode) {
-    if (mode === 'detect' && !detectionActive) {
-      logger.info('mode remains detect but detection loop was inactive; restoring detection and resetting blink timer')
+function formatDelayRemaining(now = Date.now()) {
+  if (!isDelayActive(now)) return ''
+  const remainingMs = delayEndTime - now
+  const remainingMinutes = Math.max(1, Math.ceil(remainingMs / 60000))
+  if (remainingMinutes >= 60) {
+    const hours = Math.floor(remainingMinutes / 60)
+    const minutes = remainingMinutes % 60
+    return minutes ? `${hours}小时${minutes}分钟` : `${hours}小时`
+  }
+  return `${remainingMinutes}分钟`
+}
+
+function getEffectiveMode(now = Date.now()) {
+  return isDetectionPaused(now) ? 'dnd' : 'detect'
+}
+
+function getModeDisplayText(now = Date.now()) {
+  const parts = []
+  if (manualDndActive) parts.push('勿扰')
+  if (settings.monitorDnd && systemDndActive) parts.push('系统勿扰')
+  if (isDelayActive(now)) parts.push(`延后剩余 ${formatDelayRemaining(now)}`)
+  return parts.length ? parts.join(' · ') : '检测'
+}
+
+function getModeState() {
+  return {
+    mode: currentMode,
+    label: getModeDisplayText(),
+    manualDndActive,
+    systemDndActive: !!(settings.monitorDnd && systemDndActive),
+    delayActive: isDelayActive(),
+    delayEndTime
+  }
+}
+
+function publishModeState() {
+  if (window.electronAPI?.notifyModeUpdate) {
+    window.electronAPI.notifyModeUpdate(getModeState())
+  }
+}
+
+function refreshEffectiveMode(reason = '') {
+  const previousMode = currentMode
+  currentMode = getEffectiveMode()
+  currentDndSource = currentMode === 'dnd' && isDelayActive() ? 'delay' : null
+
+  updateModeUI()
+  logger.info(`effective mode is ${currentMode}${reason ? ` (${reason})` : ''}`)
+  publishModeState()
+
+  if (currentMode === previousMode) {
+    if (isDetectionPaused()) {
+      const label = getModeDisplayText()
+      setStatusText(statusBlink, `${label} 已暂停`)
+      setStatusText(statusSit, `${label} 已暂停`)
+      setStatusText(statusFocus, `${label} 已暂停`)
+    }
+    if (currentMode === 'detect' && !detectionActive) {
+      logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
     }
-    if (window.electronAPI?.notifyModeUpdate) {
-      window.electronAPI.notifyModeUpdate(currentMode)
-    }
+    sendFloatingData(true)
     return
   }
-  currentMode = mode
-  updateModeUI()
-  logger.info(`mode changed to ${mode}${reason ? ` (${reason})` : ''}`)
-  if (window.electronAPI?.notifyModeUpdate) {
-    window.electronAPI.notifyModeUpdate(currentMode)
-  }
 
-  if (mode === 'dnd') {
+  if (currentMode === 'dnd') {
     stopDetectionLoop()
     resetBlinkTimer()
-    setStatusText(statusBlink, '勿扰模式 已暂停')
-    setStatusText(statusSit, '勿扰模式 已暂停')
-    setStatusText(statusFocus, '勿扰模式 已暂停')
+    const label = getModeDisplayText()
+    setStatusText(statusBlink, `${label} 已暂停`)
+    setStatusText(statusSit, `${label} 已暂停`)
+    setStatusText(statusFocus, `${label} 已暂停`)
   } else {
-    stopDetectionLoop() // Ensure clean state
+    detectionScheduler.markUserOperation(Date.now())
+    motionActivityTracker.markActive(Date.now())
+    stopDetectionLoop()
     logger.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
     setStatusText(statusBlink, '正在检测...')
@@ -257,6 +324,41 @@ function setMode(mode, reason = '') {
     startDetectionLoop()
   }
   sendFloatingData(true)
+}
+
+function checkDelayEnd() {
+  if (!delayEndTime) return
+  const now = Date.now()
+  if (now >= delayEndTime) {
+    logger.info('delay ended, restoring detect mode')
+    delayEndTime = null
+    clearInterval(delayTimer)
+    delayTimer = null
+    showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
+    detectionScheduler.markUserOperation(now)
+    motionActivityTracker.markActive(now)
+    refreshEffectiveMode('delayEnd')
+  } else {
+    updateModeUI()
+    sendFloatingData(true)
+  }
+}
+
+function setMode(mode, reason = '') {
+  if (reason === 'system') {
+    systemDndActive = mode === 'dnd'
+  } else if (reason === 'systemRestore') {
+    systemDndActive = false
+  } else if (reason === 'restore') {
+    manualDndActive = false
+    clearDelayMode()
+  } else if (reason === 'delay') {
+    // applyDelay owns delayEndTime; no manual DND state is changed here.
+  } else {
+    manualDndActive = mode === 'dnd'
+    if (mode === 'detect') clearDelayMode()
+  }
+  refreshEffectiveMode(reason || 'manual')
 }
 
 function applyDelay(minutesOrMidnight) {
@@ -274,14 +376,18 @@ function applyDelay(minutesOrMidnight) {
     delayMs = minutes * 60000
     label = `${minutes} 分钟`
   }
+  if (!Number.isFinite(delayMs) || delayMs <= 0) {
+    logger.warn('invalid delay mode duration:', minutesOrMidnight)
+    return
+  }
   logger.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
   if (delayTimer) {
     clearInterval(delayTimer)
   }
   delayTimer = setInterval(checkDelayEnd, 10000)
-  setMode('dnd', 'delay')
-  notifyReminder('Worklyte', `已延后检测 ${label}`)
+  refreshEffectiveMode('delay')
+  showTimedStatusMessage(`已延后检测 ${label}`, 'positive', 1800)
 }
 
 const DEFAULTS = DEFAULT_SETTINGS
@@ -289,11 +395,14 @@ const DEFAULTS = DEFAULT_SETTINGS
 let settings = {}
 let appliedRuntimeSettings = null
 let currentMode = 'detect'
+let currentDndSource = null
+let manualDndActive = false
+let systemDndActive = false
 let delayEndTime = null
 let delayTimer = null
 let detectionActive = false
 let detectionTimerId = null
-let detectionLoopGeneration = 0
+let coreModelsLoadPromise = null
 let modelsLoaded = false
 let poseDetector = null
 let poseDetectorUnavailable = false
@@ -305,6 +414,7 @@ let currentFaceLandmarks = null
 let currentHolisticResults = null
 let currentObjectDetections = []
 let lastPoseResults = null
+let lastRawHasFace = false
 let drinkActionTemplates = []
 let detectionFrameIndex = 0
 let lastPoseDetectionAt = 0
@@ -315,6 +425,10 @@ const motionSampleCanvas = document.createElement('canvas')
 const motionSampleCtx = motionSampleCanvas.getContext('2d', { willReadFrequently: true })
 const appearanceSampleCanvas = document.createElement('canvas')
 const appearanceSampleCtx = appearanceSampleCanvas.getContext('2d', { willReadFrequently: true })
+
+const motionActivityTracker = createMotionActivityTracker()
+const detectionScheduler = createDetectionScheduler()
+let currentDetectionSchedule = null
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: {
@@ -399,7 +513,7 @@ function updateDiagnosticsDetailsUI() {
     ['喝水模板模型', snapshot.holistic],
     ['检测循环', {
       status: detectionActive ? 'ready' : 'unknown',
-      message: `模式：${currentMode}；视频：${video?.readyState >= 2 ? '就绪' : '未就绪'}；间隔：${settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs}ms`
+      message: `模式：${currentMode}；调度：${currentDetectionSchedule?.mode || 'normal'}；原因：${currentDetectionSchedule?.reason || 'initial'}；视频：${video?.readyState >= 2 ? '就绪' : '未就绪'}；间隔：${settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs}ms`
     }],
     ['喝水模板', {
       status: groups.hasPositive ? 'ready' : 'unknown',
@@ -437,13 +551,12 @@ async function loadSettings () {
 
 async function saveSettings () {
   try {
-    const previousSettings = appliedRuntimeSettings || DEFAULTS
-    settings = normalizeSettings({ ...settings, mode: currentMode }, DEFAULTS)
+    settings = normalizeSettings({ ...settings, mode: manualDndActive ? 'dnd' : 'detect' }, DEFAULTS)
     if (window.electronAPI && window.electronAPI.setSettings) {
       const savedSettings = await window.electronAPI.setSettings(settings)
       settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
-    applyRuntimeSettings(previousSettings, settings, 'save')
+    refreshEffectiveMode('settings')
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
@@ -667,22 +780,86 @@ function updatePrimaryStatusUI() {
     if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。'
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
+  } else if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '当前用户锁定数据来自旧版几何匹配，请重新登记当前用户以启用更准确的人脸识别。'
+    primaryLockEnabled = false
+    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   } else {
     const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。如识别不稳定，可点击“停用锁定”恢复普通有人/无人检测。`
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`
     primaryLockEnabled = true
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
+}
+
+async function getFaceApiModelBaseUrl() {
+  if (!window.electronAPI?.getModelServerUrl) return null
+  if (!faceApiModelBaseUrlPromise) {
+    faceApiModelBaseUrlPromise = window.electronAPI.getModelServerUrl()
+      .then(modelServerUrl => `${modelServerUrl}/assets/models/face-api`)
+      .catch(err => {
+        faceApiModelBaseUrlPromise = null
+        throw err
+      })
+  }
+  return faceApiModelBaseUrlPromise
+}
+
+async function createPrimaryFaceDescriptorFromVideo() {
+  const modelBaseUrl = await getFaceApiModelBaseUrl()
+  if (!modelBaseUrl) return null
+  return faceLock.createFaceApiDescriptor(video, modelBaseUrl, {
+    win: window,
+    timeoutMs: MODEL_LOAD_TIMEOUT_MS
+  })
+}
+
+function triggerPrimaryFaceMatchCheck(now, intervalMs = PRIMARY_FACE_API_CHECK_INTERVAL_MS) {
+  if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+    primaryMatch = false
+    lastPrimaryFaceDistance = Infinity
+    return false
+  }
+  if (primaryFaceCheckInFlight) return primaryMatch
+  if (now - lastPrimaryFaceCheckAt < intervalMs) return primaryMatch
+
+  lastPrimaryFaceCheckAt = now
+  primaryFaceCheckInFlight = (async () => {
+    const cand = await createPrimaryFaceDescriptorFromVideo()
+    if (!cand) {
+      primaryMatch = false
+      lastPrimaryFaceDistance = Infinity
+      return false
+    }
+    const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
+    lastPrimaryFaceDistance = dist
+    primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
+    logHotPath('debug', '[FACE-LOCK] face-api primary match distance', dist, 'matched?', primaryMatch)
+    return primaryMatch
+  })().catch(err => {
+    logger.warn('Face-lock face-api compare failed', err)
+    primaryMatch = false
+    lastPrimaryFaceDistance = Infinity
+    return false
+  }).finally(() => {
+    primaryFaceCheckInFlight = null
+  })
+
+  return primaryMatch
 }
 
 async function loadPrimaryFaceFromStore() {
   try {
     const pf = await faceLock.getPrimaryFace()
     primaryFace = pf
+    primaryMatch = false
+    lastPrimaryFaceCheckAt = 0
     updatePrimaryStatusUI()
   } catch (err) {
     logger.warn('Failed to load primary face from store', err)
     primaryFace = null
+    primaryMatch = false
+    lastPrimaryFaceCheckAt = 0
     updatePrimaryStatusUI()
   }
 }
@@ -705,9 +882,50 @@ async function ensurePoseModelLoaded () {
   return result
 }
 
+async function ensureCoreDetectionModelsLoaded () {
+  if (faceMesh && (poseDetector || poseDetectorUnavailable)) {
+    return { faceMesh, poseDetector }
+  }
+  if (coreModelsLoadPromise) return coreModelsLoadPromise
+
+  coreModelsLoadPromise = (async () => {
+    setDiagnosticStatus('faceMesh', faceMesh ? 'ready' : 'loading', faceMesh ? '人脸模型已加载' : '人脸模型加载中')
+    if (!poseDetector && !poseDetectorUnavailable) {
+      setDiagnosticStatus('pose', 'loading', '姿态模型加载中')
+    }
+
+    const faceLoad = faceMesh ? Promise.resolve(faceMesh) : loadModels()
+    const poseLoad = poseDetector || poseDetectorUnavailable
+      ? Promise.resolve(poseDetector)
+      : ensurePoseModelLoaded()
+
+    void poseLoad.then(syncModelState).catch(err => {
+      logger.warn('Pose model background warmup failed', err)
+      syncModelState()
+    })
+
+    await faceLoad
+    syncModelState()
+
+    if (faceMesh) {
+      resetBlinkTimer()
+      clearSittingTimer()
+      lastDrinkTime = Date.now()
+    }
+
+    return { faceMesh, poseDetector }
+  })().finally(() => {
+    coreModelsLoadPromise = null
+  })
+
+  return coreModelsLoadPromise
+}
+
 function attachEvents () {
   btnStart.addEventListener('click', async () => {
     try {
+      detectionScheduler.markUserOperation(Date.now())
+      motionActivityTracker.markActive(Date.now())
       await startCamera()
     } catch (err) {
       logger.warn('Manual camera start failed', err)
@@ -743,9 +961,10 @@ function attachEvents () {
         settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
         applyRuntimeSettings(previousSettings, settings, 'reset')
         logger.info('Settings object updated to:', settings)
+        manualDndActive = settings.mode === 'dnd'
+        refreshEffectiveMode('settings-reset')
         populateSettingsForm()
         updateAutoStartStatus()
-        updateModeUI()
         showTimedStatusMessage('已还原到默认设置')
         logger.info('Settings restored to defaults, UI updated')
       } else {
@@ -768,7 +987,7 @@ function attachEvents () {
 
   if (toggleModeBtn) {
     toggleModeBtn.addEventListener('click', () => {
-      setMode(currentMode === 'dnd' ? 'detect' : 'dnd', 'manual')
+      setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
     })
   }
 
@@ -790,14 +1009,27 @@ function attachEvents () {
       return
     }
     try {
-      const desc = faceLock.createDescriptorFromLandmarks(currentFaceLandmarks, overlay)
-      await faceLock.savePrimaryFace(desc)
+      detectionScheduler.markUserOperation(Date.now())
+      motionActivityTracker.markActive(Date.now())
+      showStatusMessage('正在加载人脸识别模型，请稍候...', 'positive')
+      const desc = await createPrimaryFaceDescriptorFromVideo()
+      if (!desc) {
+        showTimedStatusMessage('未能完成人脸登记，请正对摄像头后重试', 'error', 3500)
+        return
+      }
+      await faceLock.savePrimaryFace(desc, {
+        descriptorType: faceLock.FACE_API_DESCRIPTOR_TYPE,
+        model: 'face-api.ssdMobilenetv1.faceRecognitionNet',
+        threshold: primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
+      })
       primaryFace = await faceLock.getPrimaryFace()
+      primaryMatch = true
+      lastPrimaryFaceCheckAt = Date.now()
       updatePrimaryStatusUI()
-      showTimedStatusMessage('使用用户已注册')
+      showTimedStatusMessage('当前用户登记成功，已启用当前用户锁定', 'positive', 4000)
     } catch (err) {
       logger.warn('Failed to register primary face', err)
-      showTimedStatusMessage('注册失败，请重试')
+      showTimedStatusMessage('注册失败，请重试', 'error', 3500)
     }
   }
 
@@ -809,6 +1041,8 @@ function attachEvents () {
       if (ok) {
         primaryFace = null
         primaryMatch = false
+        lastPrimaryFaceCheckAt = 0
+        lastPrimaryFaceDistance = Infinity
         updatePrimaryStatusUI()
         showTimedStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
       } else {
@@ -881,6 +1115,11 @@ let primaryLockEnabled = false
 let primaryMatch = false
 const PRIMARY_DEFAULT_THRESHOLD = DEFAULTS.primaryMatchThreshold
 let primaryMatchThreshold = PRIMARY_DEFAULT_THRESHOLD
+const PRIMARY_FACE_API_CHECK_INTERVAL_MS = 1000
+let faceApiModelBaseUrlPromise = null
+let primaryFaceCheckInFlight = null
+let lastPrimaryFaceCheckAt = 0
+let lastPrimaryFaceDistance = Infinity
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
 function toPixelPoint(p) {
@@ -948,7 +1187,9 @@ const initStatsPage = statsPageController.initStatsPage
 
 const reminderService = createReminderService({
   win: window,
-  statsApi: dailyStatsCache
+  statsApi: dailyStatsCache,
+  shouldMuteReminder: () => areRemindersMuted(),
+  shouldRecordReminder: () => shouldRecordReminderStats()
 })
 const notifyReminder = reminderService.notifyReminder
 
@@ -977,6 +1218,9 @@ const navigationController = createNavigation({
     showCheckbox: false
   }).then(result => result.response === 1),
   onSettingsPageSelected: populateSettingsForm,
+  onStatsPageSelected: () => {
+    void initStatsPage()
+  },
   onDiagnosticsPageShown: updateDiagnosticsDetailsUI
 })
 const showPage = navigationController.showPage
@@ -989,7 +1233,7 @@ const cameraController = createCameraController({
   getCurrentMode: () => currentMode,
   startDetectionLoop,
   stopDetectionLoop,
-  ensurePoseModelLoaded,
+  ensureCoreModelsLoaded: ensureCoreDetectionModelsLoaded,
   ensureHolisticModelLoaded,
   ensureObjectDetectorLoaded,
   shouldUseObjectDetector,
@@ -1011,22 +1255,24 @@ async function onFaceResults(results) {
   const now = Date.now()
   const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
   const rawHasFace = !!landmarks
+  lastRawHasFace = rawHasFace
+  if (rawHasFace) {
+    motionActivityTracker.update(landmarks, {
+      now,
+      frame: { width: overlay.width, height: overlay.height }
+    })
+  }
 
   // If a primary face is registered, try to match against it and only consider
   // the user present when the primary face matches. Otherwise, default to raw presence.
   let hasFace = rawHasFace
   if (rawHasFace && primaryFace && primaryFace.descriptor) {
     try {
-      let cand = null
-      if (faceLock.isFaceApiAvailable()) {
-        // prefer face-api descriptor from media element
-        cand = await faceLock.createDescriptorFromMedia(video)
+      if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+        hasFace = true
+      } else {
+        hasFace = triggerPrimaryFaceMatchCheck(now, currentDetectionSchedule?.faceApiIntervalMs || PRIMARY_FACE_API_CHECK_INTERVAL_MS)
       }
-      if (!cand) cand = faceLock.createDescriptorFromLandmarks(landmarks, overlay)
-      const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
-      primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
-      logHotPath('debug', '[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
-      hasFace = primaryMatch
     } catch (err) {
       logger.warn('Face-lock compare failed', err)
       hasFace = false
@@ -1182,18 +1428,21 @@ async function onFaceResults(results) {
   updateBlinkStatus()
 
   // 基于脸框判断是否坐着（占位）
-  const faceBox = getFaceBoundingBox(landmarks)
-  const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
-  const thresholdPx = overlay.height * ratioThreshold
-  const isSitting = faceBox.height > thresholdPx
-  logHotPath('debug', 'face sitting detection', {
-    faceHeight: faceBox.height,
-    overlayHeight: overlay.height,
-    ratioThreshold,
-    thresholdPx,
-    isSitting
-  })
-  updateSitting(isSitting)
+  const shouldUseFaceSittingFallback = !poseDetector && !modelManager.state.poseLoadPromise
+  if (shouldUseFaceSittingFallback) {
+    const faceBox = getFaceBoundingBox(landmarks)
+    const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
+    const thresholdPx = overlay.height * ratioThreshold
+    const isSitting = faceBox.height > thresholdPx
+    logHotPath('debug', 'face sitting detection', {
+      faceHeight: faceBox.height,
+      overlayHeight: overlay.height,
+      ratioThreshold,
+      thresholdPx,
+      isSitting
+    })
+    updateSitting(isSitting)
+  }
 
   // Update work time
   updateWorkTime()
@@ -1204,8 +1453,14 @@ async function onFaceResults(results) {
 
 function startDetectionLoop () {
   if (!modelsLoaded || !faceMesh) {
-    setDiagnosticStatus('faceMesh', 'unavailable', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型不可用')
-    limitedLogger.warn('face-mesh-unavailable-loop-start', 30 * 1000, 'FaceMesh unavailable; starting degraded detection loop')
+    setDiagnosticStatus('faceMesh', 'loading', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型加载中')
+    void ensureCoreDetectionModelsLoaded().then(({ faceMesh: loadedFaceMesh } = {}) => {
+      if (loadedFaceMesh && currentMode === 'detect' && video?.readyState >= 2 && !detectionActive) {
+        startDetectionLoop()
+      }
+    })
+    limitedLogger.info('face-mesh-loading-loop-start', 30 * 1000, 'FaceMesh not ready; delaying detection loop start')
+    return
   }
   if (detectionActive) {
     limitedLogger.info('detection-loop-already-active', 5 * 1000, 'detection loop already active, skipping start')
@@ -1248,25 +1503,19 @@ function startDetectionLoop () {
       const detectionIntervalMs = Math.max(1, Number(settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs))
       const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride))
       const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride))
-      const poseIntervalMs = Math.max(
+      const basePoseIntervalMs = Math.max(
         detectionIntervalMs,
         poseStride * detectionIntervalMs,
         Number(settings.poseDetectionIntervalMs || DEFAULTS.poseDetectionIntervalMs || (poseStride * detectionIntervalMs))
       )
-      const objectIntervalMs = Math.max(
+      const baseObjectIntervalMs = Math.max(
         detectionIntervalMs,
         objectStride * detectionIntervalMs,
         Number(settings.objectDetectionIntervalMs || DEFAULTS.objectDetectionIntervalMs || (objectStride * detectionIntervalMs))
       )
-      const holisticIntervalMs = drinkTrainingActive
+      const baseHolisticIntervalMs = drinkTrainingActive
         ? detectionIntervalMs
         : Math.max(detectionIntervalMs, Number(settings.holisticDetectionIntervalMs || DEFAULTS.holisticDetectionIntervalMs || detectionIntervalMs))
-      const needsHolistic = drinkTrainingActive || drinkActionTemplates.length > 0
-      const needsObjectDetector = shouldUseObjectDetector()
-
-      if (!poseDetector && !modelManager.state.poseLoadPromise && !poseDetectorUnavailable) void ensurePoseModelLoaded()
-      if (needsHolistic && !holistic && !modelManager.state.holisticLoadPromise && !holisticUnavailable) void ensureHolisticModelLoaded()
-      if (needsObjectDetector && !objectDetector && !modelManager.state.objectLoadPromise && !objectDetectorUnavailable) void ensureObjectDetectorLoaded()
 
       if (faceMesh) {
         try {
@@ -1279,6 +1528,41 @@ function startDetectionLoop () {
       } else {
         currentFaceLandmarks = null
       }
+
+      const motionSnapshot = motionActivityTracker.getSnapshot(tickStartedAt)
+      currentDetectionSchedule = detectionScheduler.update({
+        at: tickStartedAt,
+        baseIntervals: {
+          poseIntervalMs: basePoseIntervalMs,
+          objectIntervalMs: baseObjectIntervalMs,
+          holisticIntervalMs: baseHolisticIntervalMs,
+          faceApiIntervalMs: PRIMARY_FACE_API_CHECK_INTERVAL_MS
+        },
+        currentMode,
+        appDndActive: manualDndActive,
+        systemDndActive,
+        monitorDnd: settings.monitorDnd,
+        postponeActive: isDelayActive(tickStartedAt),
+        drinkTrainingActive,
+        rawHasFace: lastRawHasFace,
+        isPresent,
+        presenceStateStabilization: settings.presenceStateStabilization,
+        primaryLockEnabled,
+        primaryMatch,
+        motionActive: motionSnapshot.active,
+        motionQuietMs: motionSnapshot.quietMs
+      })
+      logHotPath('debug', '[SCHEDULER]', currentDetectionSchedule.mode, currentDetectionSchedule.reason)
+
+      const poseIntervalMs = currentDetectionSchedule.poseIntervalMs
+      const objectIntervalMs = currentDetectionSchedule.objectIntervalMs
+      const holisticIntervalMs = drinkTrainingActive ? detectionIntervalMs : currentDetectionSchedule.holisticIntervalMs
+      const needsHolistic = (drinkTrainingActive || drinkActionTemplates.length > 0) && (drinkTrainingActive || currentDetectionSchedule.allowHolistic)
+      const needsObjectDetector = shouldUseObjectDetector() && currentDetectionSchedule.allowObject
+
+      if (currentDetectionSchedule.allowPose && !poseDetector && !modelManager.state.poseLoadPromise && !poseDetectorUnavailable) void ensurePoseModelLoaded()
+      if (needsHolistic && !holistic && !modelManager.state.holisticLoadPromise && !holisticUnavailable) void ensureHolisticModelLoaded()
+      if (needsObjectDetector && !objectDetector && !modelManager.state.objectLoadPromise && !objectDetectorUnavailable) void ensureObjectDetectorLoaded()
 
       // object detection
       let detections = []
@@ -1306,7 +1590,7 @@ function startDetectionLoop () {
 
       // pose detection (MoveNet)
       let poses = []
-      const shouldRunPoseDetection = poseDetector && (
+      const shouldRunPoseDetection = currentDetectionSchedule.allowPose && poseDetector && (
         tickStartedAt - lastPoseDetectionAt >= poseIntervalMs ||
         !lastPoseResults
       )
@@ -1319,7 +1603,7 @@ function startDetectionLoop () {
           lastPoseDetectionAt = tickStartedAt
           limitedLogger.warn('pose-detect-error', 10 * 1000, 'pose detect error', err)
         }
-      } else if (lastPoseResults) {
+      } else if (currentDetectionSchedule.allowPose && lastPoseResults) {
         poses = [lastPoseResults]
       }
 
@@ -1458,7 +1742,7 @@ function updateBlinkStatus () {
   }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     logger.info(`[BLINK] Triggering blink reminder`)
-    notifyReminder('Worklyte', t('reminder.blink', '请记得眨眼'), 'blink')
+    notifyReminder('Worklyte', '请记得眨眼', 'blink')
     lastBlinkTime = Date.now()
   }
   sendFloatingData()
@@ -1500,9 +1784,9 @@ function updateSitting (isSitting) {
         sitReminderActive = true
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering sit reminder: elapsed=${elapsedMin.toFixed(2)}m, threshold=${threshold}m`)
-        notifyReminder('Worklyte', t('reminder.sit', '坐得有点久了，请起身活动下'), 'sit', [
+        notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
           {
-            label: t('reminder.sit.resetAction', '重置到下一次'),
+            label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -1514,9 +1798,9 @@ function updateSitting (isSitting) {
       } else if (sitReminderActive && now - lastSitReminderAt >= 60000) {
         lastSitReminderAt = now
         logger.info(`[SITTING] Triggering repeated sit reminder`)
-        notifyReminder('Worklyte', t('reminder.sit.repeat', '还坐着呀，请起身活动下'), 'sit', [
+        notifyReminder('Worklyte', '还坐着呀，请起身活动下', 'sit', [
           {
-            label: t('reminder.sit.resetAction', '重置到下一次'),
+            label: '重置到下一次',
             class: 'primary',
             callback: () => {
               resetSittingTimer()
@@ -2160,6 +2444,8 @@ async function trainDrinkActionTemplate() {
     return
   }
   if (drinkTrainingTimers.length > 0) return
+  detectionScheduler.markUserOperation(Date.now())
+  motionActivityTracker.markActive(Date.now())
   showStatusMessage('正在加载喝水动作学习模型...')
   const holisticModel = await ensureHolisticModelLoaded()
   if (!holisticModel) {
@@ -2431,7 +2717,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
     logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-    notifyReminder('Worklyte', t('reminder.drink', '请记得喝水'), 'drink')
+    notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
   }
 }
@@ -2681,30 +2967,18 @@ async function setup () {
   }
   // lastDrinkTime is not persisted across launches; initialize from current time like blink tracking.
   lastDrinkTime = Date.now()
-  currentMode = settings.mode || DEFAULTS.mode
-  applyRuntimeSettings(DEFAULTS, settings, 'initial-load')
-  await initI18n('zh-CN')
+  manualDndActive = (settings.mode || DEFAULTS.mode) === 'dnd'
+  currentMode = manualDndActive ? 'dnd' : 'detect'
+  updateModeUI()
+  publishModeState()
   await loadPackageInfo()
-  await loadModels()
-  await ensurePoseModelLoaded()
-  // attempt to initialize face-api (models served from local model server)
-  try {
-    if (window.faceapi && window.electronAPI?.getModelServerUrl) {
-      const modelServerUrl = await window.electronAPI.getModelServerUrl()
-      const faceApiModelsUrl = `${modelServerUrl}/assets/models/face-api`
-      const ok = await faceLock.initFaceApi(faceApiModelsUrl)
-      logger.info('[FACE-LOCK] faceapi init:', ok, 'modelsUrl:', faceApiModelsUrl)
-    }
-  } catch (err) {
-    logger.warn('faceapi init attempt failed', err)
-  }
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   await loadPrimaryFaceFromStore()
   attachEvents()
   await loadDrinkActionTemplates()
   if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
-    await ensureHolisticModelLoaded()
+    void ensureHolisticModelLoaded()
   }
   initializeConfirmDialog()
   attachRendererIpcHandlers({
@@ -2740,7 +3014,9 @@ async function setup () {
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
   if (typeof showPage === 'function') showPage('mainPage')
-  await autoStartCamera()
+  void autoStartCamera().catch(err => {
+    logger.warn('Auto camera start failed', err)
+  })
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
@@ -2760,7 +3036,7 @@ async function setup () {
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
-      notifyReminder('Worklyte', t('app.started', '程序已启动'))
+      notifyReminder('Worklyte', '程序已启动')
       logger.info('App started in minimized mode, showing notification')
     } else {
       logger.info('App started normally, no startup notification')
@@ -2788,7 +3064,7 @@ async function updateWorkTime() {
 
   const elapsedMin = worktimeTracker.consumeElapsedMinutes(now)
 
-  if (isPresent) {
+  if (isPresent && !isStatsPaused(now)) {
     if (isWorkTime()) {
       worktimeTracker.addWork(elapsedMin)
       worktime = worktimeTracker.getSnapshot()
@@ -2825,5 +3101,4 @@ window.testSitReminder = function() {
   logger.info('[TEST] Called updateSitting(true)')
 }
 
-initStatsPage()
 setup()

@@ -19,11 +19,14 @@ floatCard.addEventListener('dblclick', async (event) => {
   await window.electronAPI.showMainWindow()
 })
 
-window.electronAPI.onFloatingData(({ blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode }) => {
-  blinkTimeEl.textContent = formatDuration(blinkSeconds, 's')
-  sitTimeEl.textContent = formatDuration(sittingMinutes, 'm')
+window.electronAPI.onFloatingData(({ blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode, modeLabel, present, personalTimersPaused }) => {
+  const personalValue = value => personalTimersPaused ? '暂停' : value
+  blinkTimeEl.textContent = personalValue(formatDuration(blinkSeconds, 's'))
+  sitTimeEl.textContent = personalValue(formatDuration(sittingMinutes, 'm'))
   workTimeEl.textContent = formatDuration(workTime, 'm')
-  drinkTimeEl.textContent = formatDuration(drinkMinutes, 'm')
+  drinkTimeEl.textContent = personalValue(formatDuration(drinkMinutes, 'm'))
   overtimeEl.textContent = formatDuration(overtime, 'm')
-  floatModeEl.textContent = `模式：${mode === 'dnd' ? '勿扰' : '检测'}`
+  const modeText = modeLabel || (mode === 'dnd' ? '勿扰' : '检测')
+  const presenceText = present ? '有人' : '无人'
+  floatModeEl.textContent = `${modeText} · ${presenceText}`
 })

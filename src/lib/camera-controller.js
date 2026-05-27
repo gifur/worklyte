@@ -8,7 +8,7 @@ export function createCameraController({
   getCurrentMode,
   startDetectionLoop,
   stopDetectionLoop,
-  ensurePoseModelLoaded,
+  ensureCoreModelsLoaded = async () => ({}),
   ensureHolisticModelLoaded,
   ensureObjectDetectorLoaded,
   shouldUseObjectDetector,
@@ -106,8 +106,11 @@ export function createCameraController({
       setDiagnosticStatus('camera', 'ready', '摄像头已启动')
       video.style.display = toggleVideo.checked ? 'block' : 'none'
       if (getCurrentMode() === 'detect') {
-        startDetectionLoop()
-        void ensurePoseModelLoaded()
+        void ensureCoreModelsLoaded().then(({ faceMesh } = {}) => {
+          if (faceMesh && getCurrentMode() === 'detect' && video.srcObject) {
+            startDetectionLoop()
+          }
+        })
         if (hasDrinkActionTemplates() || isDrinkTrainingActive()) void ensureHolisticModelLoaded()
         if (shouldUseObjectDetector()) void ensureObjectDetectorLoaded()
       }

@@ -1,6 +1,75 @@
 import logger from '../lib/logger.js'
 import { formatDuration } from '../lib/time-format.js'
 
+const STATS_RESOURCE_PATHS = {
+  flatpickrCss: '../node_modules/flatpickr/dist/flatpickr.min.css',
+  flatpickrScript: '../node_modules/flatpickr/dist/flatpickr.min.js',
+  chartScript: '../node_modules/chart.js/dist/chart.umd.min.js'
+}
+
+const loadedResourceUrls = new Set()
+const loadingResourcePromises = new Map()
+
+function resolveLocalResource(src) {
+  return new URL(src, window.location.href).toString()
+}
+
+function loadStylesheet(src) {
+  const href = resolveLocalResource(src)
+  if (loadedResourceUrls.has(href) || Array.from(document.styleSheets).some(sheet => sheet.href === href)) {
+    loadedResourceUrls.add(href)
+    return Promise.resolve()
+  }
+  if (loadingResourcePromises.has(href)) return loadingResourcePromises.get(href)
+  const promise = new Promise((resolve, reject) => {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    link.onload = () => {
+      loadedResourceUrls.add(href)
+      resolve()
+    }
+    link.onerror = () => reject(new Error(`Failed to load stylesheet: ${src}`))
+    document.head.appendChild(link)
+  }).finally(() => {
+    loadingResourcePromises.delete(href)
+  })
+  loadingResourcePromises.set(href, promise)
+  return promise
+}
+
+function loadScript(src) {
+  const resolvedSrc = resolveLocalResource(src)
+  if (loadedResourceUrls.has(resolvedSrc) || Array.from(document.scripts).some(script => script.src === resolvedSrc)) {
+    loadedResourceUrls.add(resolvedSrc)
+    return Promise.resolve()
+  }
+  if (loadingResourcePromises.has(resolvedSrc)) return loadingResourcePromises.get(resolvedSrc)
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = resolvedSrc
+    script.async = true
+    script.onload = () => {
+      loadedResourceUrls.add(resolvedSrc)
+      resolve()
+    }
+    script.onerror = () => reject(new Error(`Failed to load script: ${src}`))
+    document.head.appendChild(script)
+  }).finally(() => {
+    loadingResourcePromises.delete(resolvedSrc)
+  })
+  loadingResourcePromises.set(resolvedSrc, promise)
+  return promise
+}
+
+async function loadStatsResources() {
+  await Promise.all([
+    loadStylesheet(STATS_RESOURCE_PATHS.flatpickrCss),
+    loadScript(STATS_RESOURCE_PATHS.flatpickrScript),
+    loadScript(STATS_RESOURCE_PATHS.chartScript)
+  ])
+}
+
 function formatLocalDate(date) {
   const d = new Date(date)
   const year = d.getFullYear()
@@ -46,6 +115,42 @@ function getYearRange(date) {
   return { start, end }
 }
 
+function createDetailWeekday(day) {
+  const cell = document.createElement('div')
+  cell.className = 'detail-weekday'
+  cell.textContent = day
+  return cell
+}
+
+function createDetailPlaceholder() {
+  const cell = document.createElement('div')
+  cell.className = 'detail-card placeholder'
+  return cell
+}
+
+function createDetailBadge(text) {
+  const badge = document.createElement('span')
+  badge.className = 'detail-badge'
+  badge.textContent = text
+  return badge
+}
+
+function createDetailCard(dateStr, details) {
+  const card = document.createElement('article')
+  card.className = `detail-card${details.length === 0 ? ' empty-day' : ''}`
+
+  const dateEl = document.createElement('div')
+  dateEl.className = 'detail-date'
+  dateEl.textContent = dateStr
+
+  const itemsEl = document.createElement('div')
+  itemsEl.className = 'detail-items'
+  itemsEl.replaceChildren(...details.map(createDetailBadge))
+
+  card.append(dateEl, itemsEl)
+  return card
+}
+
 export function createStatsPage({
   elements,
   statsApi,
@@ -53,6 +158,8 @@ export function createStatsPage({
   resetDailyTotals = () => {}
 }) {
   let statsChart = null
+  let initialized = false
+  let initPromise = null
 
   async function loadDailyStatsForDate(date) {
     return statsApi.loadDailyStatsForDate(date)
@@ -238,14 +345,14 @@ export function createStatsPage({
 
     const cells = []
     const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-    cells.push(...weekdays.map(day => `<div class="detail-weekday">${day}</div>`))
+    cells.push(...weekdays.map(createDetailWeekday))
 
     const current = new Date(startDate)
     const end = new Date(endDate)
     const firstDay = new Date(startDate)
     const offset = (firstDay.getDay() + 6) % 7
     for (let i = 0; i < offset; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
+      cells.push(createDetailPlaceholder())
     }
 
     let renderedDays = 0
@@ -254,20 +361,13 @@ export function createStatsPage({
       const stats = await loadDailyStatsForDate(dateStr)
       const details = []
 
-      if (stats.blinkReminders) details.push(`<span class="detail-badge">眨眼 ${stats.blinkReminders}</span>`)
-      if (stats.sitReminders) details.push(`<span class="detail-badge">久坐 ${stats.sitReminders}</span>`)
-      if (stats.drinkReminders) details.push(`<span class="detail-badge">喝水 ${stats.drinkReminders}</span>`)
-      if (stats.workTime) details.push(`<span class="detail-badge">工作 ${stats.workTime.toFixed(0)}m</span>`)
-      if (stats.overtime) details.push(`<span class="detail-badge">加班 ${stats.overtime.toFixed(0)}m</span>`)
+      if (stats.blinkReminders) details.push(`眨眼 ${stats.blinkReminders}`)
+      if (stats.sitReminders) details.push(`久坐 ${stats.sitReminders}`)
+      if (stats.drinkReminders) details.push(`喝水 ${stats.drinkReminders}`)
+      if (stats.workTime) details.push(`工作 ${stats.workTime.toFixed(0)}m`)
+      if (stats.overtime) details.push(`加班 ${stats.overtime.toFixed(0)}m`)
 
-      cells.push(`
-        <article class="detail-card${details.length === 0 ? ' empty-day' : ''}">
-          <div class="detail-date">${dateStr}</div>
-          <div class="detail-items">
-            ${details.join('')}
-          </div>
-        </article>
-      `)
+      cells.push(createDetailCard(dateStr, details))
 
       renderedDays += 1
       current.setDate(current.getDate() + 1)
@@ -275,10 +375,10 @@ export function createStatsPage({
 
     const remainder = (7 - (cells.length % 7)) % 7
     for (let i = 0; i < remainder; i += 1) {
-      cells.push('<div class="detail-card placeholder"></div>')
+      cells.push(createDetailPlaceholder())
     }
 
-    elements.detailsGrid.innerHTML = cells.join('')
+    elements.detailsGrid.replaceChildren(...cells)
     logger.info(`Rendered stats calendar for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)} with ${renderedDays} day blocks, period=${period}`)
   }
 
@@ -299,37 +399,55 @@ export function createStatsPage({
     }
   }
 
-  function initStatsPage() {
+  async function initStatsPage() {
     if (!elements.dateRangeInput || !elements.periodSelect) return
-
-    if (window.flatpickr) {
-      window.flatpickr(elements.dateRangeInput, {
-        mode: 'single',
-        dateFormat: 'Y-m-d',
-        defaultDate: new Date(),
-        locale: {
-          firstDayOfWeek: 1,
-          weekdays: {
-            shorthand: ['日', '一', '二', '三', '四', '五', '六'],
-            longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-          },
-          months: {
-            shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
-            longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
-          }
-        }
-      })
-    } else {
-      logger.warn('Flatpickr not loaded, date picker will not be available')
+    if (initialized) {
+      await refreshStats()
+      return
     }
+    if (initPromise) return initPromise
 
-    elements.periodSelect?.addEventListener('change', refreshStats)
-    elements.refreshStatsBtn?.addEventListener('click', refreshStats)
-    elements.resetAllStatsBtn?.addEventListener('click', resetAllStats)
-    elements.dateRangeInput?.addEventListener('change', refreshStats)
+    initPromise = (async () => {
+      try {
+        await loadStatsResources()
+      } catch (err) {
+        logger.warn('Failed to load stats page resources', err)
+      }
 
-    initStatsChart()
-    refreshStats()
+      if (window.flatpickr) {
+        window.flatpickr(elements.dateRangeInput, {
+          mode: 'single',
+          dateFormat: 'Y-m-d',
+          defaultDate: new Date(),
+          locale: {
+            firstDayOfWeek: 1,
+            weekdays: {
+              shorthand: ['日', '一', '二', '三', '四', '五', '六'],
+              longhand: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+            },
+            months: {
+              shorthand: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+              longhand: ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
+            }
+          }
+        })
+      } else {
+        logger.warn('Flatpickr not loaded, date picker will not be available')
+      }
+
+      elements.periodSelect?.addEventListener('change', refreshStats)
+      elements.refreshStatsBtn?.addEventListener('click', refreshStats)
+      elements.resetAllStatsBtn?.addEventListener('click', resetAllStats)
+      elements.dateRangeInput?.addEventListener('change', refreshStats)
+
+      initStatsChart()
+      initialized = true
+      await refreshStats()
+    })().finally(() => {
+      initPromise = null
+    })
+
+    return initPromise
   }
 
   return {

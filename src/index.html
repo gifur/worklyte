@@ -11,6 +11,8 @@
       img-src 'self' data: blob:;
       connect-src 'self' http://127.0.0.1:3141;
       font-src 'self';
+      frame-src 'self' about:;
+      child-src 'self' about:;
   ">
   <title>Worklyte</title>
   <link rel="stylesheet" href="./styles.css" />
@@ -23,7 +25,7 @@
         <div class="brand">
           <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="app-logo" />
           <div>
-            <h1 data-i18n="app.title">Worklyte</h1>
+            <h1>Worklyte</h1>
             <p class="subtitle">轻工作，慢健康</p>
           </div>
         </div>
@@ -338,16 +340,6 @@
     </div>
   </div>
 
-  <script src="../node_modules/i18next/dist/umd/i18next.min.js"></script>
-  <link rel="stylesheet" href="../node_modules/flatpickr/dist/flatpickr.min.css">
-  <script src="../node_modules/flatpickr/dist/flatpickr.min.js"></script>
-  <script src="../node_modules/chart.js/dist/chart.umd.min.js"></script>
-  <script src="../node_modules/@mediapipe/face_mesh/face_mesh.js"></script>
-  <script src="../node_modules/@mediapipe/holistic/holistic.js"></script>
-  <script src="../node_modules/@tensorflow/tfjs/dist/tf.min.js"></script>
-  <script src="../node_modules/@tensorflow/tfjs-backend-webgl/dist/tf-backend-webgl.min.js"></script>
-  <script src="../node_modules/@tensorflow-models/coco-ssd/dist/coco-ssd.min.js"></script>
-  <script src="../node_modules/@tensorflow-models/pose-detection/dist/pose-detection.min.js"></script>
   <script type="module" src="./renderer.js"></script>
 </body>
 </html>

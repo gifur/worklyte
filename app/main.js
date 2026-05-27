@@ -12,6 +12,7 @@ import { registerCspForSession } from './csp.js'
 import { createModelServer, getPortOwnerHint, MODEL_SERVER_PORT } from './modelServer.js'
 import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAccessPolicy.js'
 import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
+import { requestRendererResponse } from './rendererRequest.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
@@ -49,8 +50,9 @@ let tray = null
 let floatWindow = null
 let dndManager = null
 let appIsQuiting = false
+let closeFlowInProgress = false
 let currentRendererMode = 'detect'
-const activeNotifications = new Map()
+let currentRendererModeState = { mode: 'detect' }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
@@ -150,88 +152,98 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../src/index.html'));
     mainWindow.setMenuBarVisibility(false)
     mainWindow.on('close', async (event) => {
-        if (!appIsQuiting) {
-            event.preventDefault()
-            // Check for unsaved settings changes
-            let hasUnsaved = false
-            if (mainWindow && mainWindow.webContents) {
-              try {
-                mainWindow.webContents.send('check-unsaved')
-                hasUnsaved = await new Promise(resolve => {
-                  ipcMain.once('unsaved-result', (_event, result) => {
-                    resolve(result)
-                  })
-                  // Timeout after 1 second
-                  setTimeout(() => resolve(false), 1000)
-                })
-                logger.info('Checked unsaved settings:', hasUnsaved)
-              } catch (err) {
-                logger.warn('Failed to check unsaved settings:', err)
-              }
-            }
-            if (hasUnsaved) {
-              // Show unsaved changes dialog
-              mainWindow.webContents.send('show-unsaved-dialog')
-              const saveChoice = await new Promise(resolve => {
-                ipcMain.once('unsaved-dialog-result', (_event, result) => {
-                  resolve(result)
-                })
+        if (appIsQuiting) return
+        event.preventDefault()
+        if (closeFlowInProgress) {
+          logger.info('Close flow already in progress; ignoring duplicate close request')
+          return
+        }
+
+        closeFlowInProgress = true
+        try {
+          // Check for unsaved settings changes
+          let hasUnsaved = false
+          if (mainWindow && mainWindow.webContents) {
+            try {
+              hasUnsaved = await requestRendererResponse({
+                ipcMain,
+                window: mainWindow,
+                requestChannel: 'check-unsaved',
+                responseChannel: 'unsaved-result',
+                timeoutMs: 1000,
+                defaultValue: false,
+                logger
               })
-              logger.info('User chose for unsaved settings:', saveChoice)
-              if (saveChoice === 'save') {
-                // Wait for save to complete
-                await new Promise(resolve => {
-                  ipcMain.once('settings-saved', () => resolve())
-                  setTimeout(() => resolve(), 2000) // Timeout
-                })
-              } else if (saveChoice === 'cancel') {
-                return // Cancel close
+              logger.info('Checked unsaved settings:', hasUnsaved)
+            } catch (err) {
+              logger.warn('Failed to check unsaved settings:', err)
+            }
+          }
+          if (hasUnsaved) {
+            // Show unsaved changes dialog
+            const saveChoice = await requestRendererResponse({
+              ipcMain,
+              window: mainWindow,
+              requestChannel: 'show-unsaved-dialog',
+              responseChannel: 'unsaved-dialog-result',
+              timeoutMs: 30000,
+              defaultValue: 'cancel',
+              logger
+            })
+            logger.info('User chose for unsaved settings:', saveChoice)
+            if (saveChoice === 'cancel') {
+              return // Cancel close
+            }
+            // If 'discard' or timeout, proceed
+          }
+          const closeAction = store.get('closeAction') || DEFAULT_SETTINGS.closeAction
+          const dontAsk = store.get('dontAskCloseAction') || false
+
+          if (dontAsk && closeAction === 'minimize') {
+              mainWindow.hide()
+              updateFloatingWindowVisibility(store.get('showFloatingBall'))
+              logger.info('User chose to minimize to tray on close')
+          } else if (dontAsk && closeAction === 'quit') {
+              appIsQuiting = true
+              app.quit()
+              logger.info('User chose to quit on close')
+          } else {
+              // First time or not remembered, show custom close dialog in renderer
+              logger.info('Sending close dialog request to renderer')
+              const choice = await requestRendererResponse({
+                ipcMain,
+                window: mainWindow,
+                requestChannel: 'show-close-dialog',
+                responseChannel: 'close-dialog-result',
+                timeoutMs: 30000,
+                defaultValue: { response: 2, checkboxChecked: false },
+                logger
+              })
+              logger.info('Close dialog result received:', choice)
+
+              if (choice.response === 0) { // 关闭程序
+                  if (choice.checkboxChecked) {
+                      store.set('closeAction', 'quit')
+                      store.set('dontAskCloseAction', true)
+                      logger.info('User chose to quit and remember')
+                  }
+                  appIsQuiting = true
+                  app.quit()
+              } else if (choice.response === 1) { // 最小化到托盘
+                  if (choice.checkboxChecked) {
+                      store.set('closeAction', 'minimize')
+                      store.set('dontAskCloseAction', true)
+                      logger.info('User chose to minimize and remember')
+                  }
+                  mainWindow.hide()
+                  updateFloatingWindowVisibility(store.get('showFloatingBall'))
+              } else {
+                  // 取消，不做任何事
+                  logger.info('User cancelled close action')
               }
-              // If 'discard' or timeout, proceed
-            }
-            const closeAction = store.get('closeAction') || DEFAULT_SETTINGS.closeAction
-            const dontAsk = store.get('dontAskCloseAction') || false
-
-            if (dontAsk && closeAction === 'minimize') {
-                mainWindow.hide()
-                updateFloatingWindowVisibility(store.get('showFloatingBall'))
-                logger.info('User chose to minimize to tray on close')
-            } else if (dontAsk && closeAction === 'quit') {
-                appIsQuiting = true
-                app.quit()
-                logger.info('User chose to quit on close')
-            } else {
-                // First time or not remembered, show custom close dialog in renderer
-                logger.info('Sending close dialog request to renderer')
-                mainWindow.webContents.send('show-close-dialog')
-                const choice = await new Promise(resolve => {
-                  ipcMain.once('close-dialog-result', (_event, result) => {
-                    resolve(result)
-                  })
-                })
-                logger.info('Close dialog result received:', choice)
-
-                if (choice.response === 0) { // 关闭程序
-                    if (choice.checkboxChecked) {
-                        store.set('closeAction', 'quit')
-                        store.set('dontAskCloseAction', true)
-                        logger.info('User chose to quit and remember')
-                    }
-                    appIsQuiting = true
-                    app.quit()
-                } else if (choice.response === 1) { // 最小化到托盘
-                    if (choice.checkboxChecked) {
-                        store.set('closeAction', 'minimize')
-                        store.set('dontAskCloseAction', true)
-                        logger.info('User chose to minimize and remember')
-                    }
-                    mainWindow.hide()
-                    updateFloatingWindowVisibility(store.get('showFloatingBall'))
-                } else {
-                    // 取消，不做任何事
-                    logger.info('User cancelled close action')
-                }
-            }
+          }
+        } finally {
+          closeFlowInProgress = false
         }
     });
 
@@ -320,7 +332,10 @@ function postponeDetection(option) {
 }
 
 function isRestoreDetectionEnabled() {
-  return currentRendererMode === 'dnd'
+  return currentRendererMode === 'dnd' ||
+    !!currentRendererModeState.manualDndActive ||
+    !!currentRendererModeState.delayActive ||
+    !!currentRendererModeState.systemDndActive
 }
 
 function restoreDetection() {
@@ -328,13 +343,14 @@ function restoreDetection() {
     logger.warn('Cannot restore detection: main window not available')
     return
   }
-  mainWindow.webContents.send('restore-detection')
+  mainWindow.webContents.send('restore-detection', { source: 'tray' })
   logger.info('tray restore detection requested')
 }
 
 function buildTrayMenu() {
   return Menu.buildFromTemplate([
     { label: '打开 Worklyte', click: showMainWindow },
+    { label: `状态：${currentRendererModeState.label || (currentRendererMode === 'dnd' ? '勿扰' : '检测')}`, enabled: false },
     { label: getFloatingMenuLabel(), click: toggleFloatingWindowVisibility },
     {
       label: '延后检测',
@@ -413,7 +429,7 @@ app.whenReady().then(async () => {
       logger.info('[MAIN] DND started - hiding floating window and entering DND mode')
       updateFloatingWindowVisibility(false)
       if (mainWindow && mainWindow.webContents) {
-        mainWindow.webContents.send('enter-dnd-mode')
+        mainWindow.webContents.send('enter-dnd-mode', { source: 'system' })
       }
     })
     dndManager.on('dndFinished', () => {
@@ -421,7 +437,7 @@ app.whenReady().then(async () => {
       const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
       updateFloatingWindowVisibility(showFloat)
       if (mainWindow && mainWindow.webContents) {
-        mainWindow.webContents.send('restore-detection')
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
       }
     })
 
@@ -465,6 +481,7 @@ ipcMain.handle('get-settings', () => {
 })
 
 ipcMain.handle('set-settings', async (_event, settings) => {
+  const previousMonitorDnd = !!store.get('monitorDnd')
   const normalized = mergeAndNormalizeSettings({ ...store.store, ...(settings || {}) }, DEFAULT_SETTINGS)
   store.set(normalized)
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBall')) {
@@ -484,13 +501,35 @@ ipcMain.handle('set-settings', async (_event, settings) => {
       logger.warn('Auto-launch update failed (this is normal on some systems):', error.message)
     }
   }
+  if (Object.prototype.hasOwnProperty.call(settings || {}, 'monitorDnd') && dndManager && previousMonitorDnd !== normalized.monitorDnd) {
+    if (normalized.monitorDnd) {
+      dndManager.start()
+    } else {
+      dndManager.stop()
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
+      }
+    }
+    logger.info('DND monitoring updated via settings:', normalized.monitorDnd)
+  }
   return normalized
 })
 
 ipcMain.handle('reset-settings', async () => {
+  const previousMonitorDnd = !!store.get('monitorDnd')
   const normalized = normalizeSettings(DEFAULT_SETTINGS, DEFAULT_SETTINGS)
   store.set(normalized)
   rebuildTrayMenu()
+  if (dndManager && previousMonitorDnd !== normalized.monitorDnd) {
+    if (normalized.monitorDnd) {
+      dndManager.start()
+    } else {
+      dndManager.stop()
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('restore-detection', { source: 'system' })
+      }
+    }
+  }
   try {
     if (normalized.autoStartOnBoot) {
       await autoLauncher.enable()
@@ -527,10 +566,23 @@ ipcMain.handle('show-main-window', () => {
   showMainWindow()
 })
 
-ipcMain.on('mode-updated', (_event, mode) => {
-  currentRendererMode = mode || DEFAULT_SETTINGS.mode
+ipcMain.on('mode-updated', (_event, payload) => {
+  if (payload && typeof payload === 'object') {
+    currentRendererModeState = {
+      mode: payload.mode || DEFAULT_SETTINGS.mode,
+      label: payload.label || '',
+      manualDndActive: !!payload.manualDndActive,
+      systemDndActive: !!payload.systemDndActive,
+      delayActive: !!payload.delayActive,
+      delayEndTime: payload.delayEndTime || null
+    }
+    currentRendererMode = currentRendererModeState.mode
+  } else {
+    currentRendererMode = payload || DEFAULT_SETTINGS.mode
+    currentRendererModeState = { mode: currentRendererMode }
+  }
   rebuildTrayMenu()
-  logger.info('renderer mode updated:', currentRendererMode)
+  logger.info('renderer mode updated:', currentRendererModeState)
 })
 
 ipcMain.handle('close-floating-window', () => {

@@ -2,7 +2,9 @@ import logger from './logger.js'
 
 export function createReminderService({
   win = window,
-  statsApi
+  statsApi,
+  shouldMuteReminder = () => false,
+  shouldRecordReminder = () => true
 }) {
   let notificationSeq = 0
   const pendingActions = new Map()
@@ -51,16 +53,9 @@ export function createReminderService({
 
   async function notifyReminder(title, message, type = null, actions = []) {
     const externalActions = actions.map(action => action.label)
-    const notificationId = actions.length > 0 ? `notification-${Date.now()}-${notificationSeq++}` : undefined
-    logger.info(`[NOTIFY] Showing ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
-    if (notificationId && win.electronAPI?.onNotificationAction) {
-      const cleanupTimer = setTimeout(() => {
-        pendingActions.delete(notificationId)
-      }, 10 * 60 * 1000)
-      pendingActions.set(notificationId, { actions, cleanupTimer })
-    }
-
-    if (win.electronAPI?.showNotification) {
+    const muted = shouldMuteReminder({ title, message, type, actions })
+    logger.info(`[NOTIFY] ${muted ? 'Muting' : 'Showing'} ${type} reminder: "${title}" - "${message}" with actions:`, externalActions)
+    if (!muted && win.electronAPI?.showNotification) {
       try {
         const result = await win.electronAPI.showNotification(title, message, { actions: externalActions, notificationId })
         logger.info('[NOTIFY] External notification result:', result)
@@ -94,7 +89,19 @@ export function createReminderService({
       }
     }
 
-    await recordReminderStats(type)
+    if (type && shouldRecordReminder({ title, message, type, actions, muted })) {
+      const today = statsApi.formatLocalDate(new Date())
+      try {
+        const dailyStats = await statsApi.loadDailyStatsForDate(today)
+        if (type === 'blink') dailyStats.blinkReminders++
+        else if (type === 'sit') dailyStats.sitReminders++
+        else if (type === 'drink') dailyStats.drinkReminders++
+        await statsApi.saveDailyStats(today, dailyStats)
+        logger.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${dailyStats[type + 'Reminders']}`)
+      } catch (err) {
+        logger.warn('Failed to record reminder stats', err)
+      }
+    }
   }
 
   return {

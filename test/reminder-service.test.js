@@ -1,78 +1,76 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createReminderService } from '../src/lib/reminder-service.js'
 
-function createStatsApi() {
+function createStatsApi(initialStats = {}) {
   const dailyStats = {
     blinkReminders: 0,
     sitReminders: 0,
-    drinkReminders: 0
+    drinkReminders: 0,
+    workTime: 0,
+    overtime: 0,
+    ...initialStats
   }
 
   return {
-    dailyStats,
-    formatLocalDate: vi.fn(() => '2026-05-26'),
+    formatLocalDate: vi.fn(() => '2026-05-27'),
     loadDailyStatsForDate: vi.fn(async () => dailyStats),
-    saveDailyStats: vi.fn(async () => {})
+    saveDailyStats: vi.fn(async (_date, stats) => stats)
   }
 }
 
 describe('reminder service', () => {
-  it('executes notification action callbacks from async IPC events', async () => {
-    let actionHandler = null
-    const win = {
-      electronAPI: {
-        showNotification: vi.fn(async (_title, _message, options) => ({
-          success: true,
-          notificationId: options.notificationId
-        })),
-        onNotificationAction: vi.fn(callback => {
-          actionHandler = callback
-        })
-      }
-    }
-    const statsApi = createStatsApi()
-    const callback = vi.fn()
-    const service = createReminderService({ win, statsApi })
+  it('mutes popup notifications while still recording reminder stats', async () => {
+    const statsApi = createStatsApi({ drinkReminders: 2 })
+    const showNotification = vi.fn()
+    const service = createReminderService({
+      win: { electronAPI: { showNotification } },
+      statsApi,
+      shouldMuteReminder: () => true,
+      shouldRecordReminder: () => true
+    })
 
-    await service.notifyReminder('Worklyte', '久坐提醒', 'sit', [
-      { label: '重置到下一次', callback }
-    ])
+    await service.notifyReminder('Worklyte', '请记得喝水', 'drink')
 
-    expect(callback).not.toHaveBeenCalled()
-    expect(statsApi.dailyStats.sitReminders).toBe(1)
-    expect(win.electronAPI.showNotification).toHaveBeenCalledWith(
-      'Worklyte',
-      '久坐提醒',
-      expect.objectContaining({
-        actions: ['重置到下一次'],
-        notificationId: expect.any(String)
-      })
+    expect(showNotification).not.toHaveBeenCalled()
+    expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
+      '2026-05-27',
+      expect.objectContaining({ drinkReminders: 3 })
     )
-
-    const notificationId = win.electronAPI.showNotification.mock.calls[0][2].notificationId
-    actionHandler({ notificationId, action: '重置到下一次' })
-
-    expect(callback).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps legacy returned actions working for older notification bridges', async () => {
-    const win = {
-      electronAPI: {
-        showNotification: vi.fn(async () => ({
-          success: true,
-          action: '重置到下一次'
-        }))
-      }
-    }
+  it('skips reminder stats when recording is disabled', async () => {
+    const statsApi = createStatsApi({ sitReminders: 1 })
+    const showNotification = vi.fn()
+    const service = createReminderService({
+      win: { electronAPI: { showNotification } },
+      statsApi,
+      shouldMuteReminder: () => true,
+      shouldRecordReminder: () => false
+    })
+
+    await service.notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit')
+
+    expect(showNotification).not.toHaveBeenCalled()
+    expect(statsApi.loadDailyStatsForDate).not.toHaveBeenCalled()
+    expect(statsApi.saveDailyStats).not.toHaveBeenCalled()
+  })
+
+  it('shows popup notifications when reminders are not muted', async () => {
     const statsApi = createStatsApi()
-    const callback = vi.fn()
-    const service = createReminderService({ win, statsApi })
+    const showNotification = vi.fn(async () => ({ success: true }))
+    const service = createReminderService({
+      win: { electronAPI: { showNotification } },
+      statsApi,
+      shouldMuteReminder: () => false,
+      shouldRecordReminder: () => true
+    })
 
-    await service.notifyReminder('Worklyte', '久坐提醒', 'sit', [
-      { label: '重置到下一次', callback }
-    ])
+    await service.notifyReminder('Worklyte', '请记得眨眼', 'blink')
 
-    expect(callback).toHaveBeenCalledTimes(1)
-    expect(statsApi.dailyStats.sitReminders).toBe(1)
+    expect(showNotification).toHaveBeenCalledWith('Worklyte', '请记得眨眼', { actions: [] })
+    expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
+      '2026-05-27',
+      expect.objectContaining({ blinkReminders: 1 })
+    )
   })
 })

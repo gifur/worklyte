@@ -4,6 +4,11 @@
 
 import logger from './logger.js'
 
+export const FACE_API_DESCRIPTOR_TYPE = 'face-api'
+export const FACE_API_DESCRIPTOR_LENGTH = 128
+const DEFAULT_FACE_API_SCRIPT = '../assets/face-api.min.js'
+const DEFAULT_FACE_API_TIMEOUT_MS = 15000
+
 function pickLandmarkIndices() {
   // choose stable landmarks: nose tip(1), left eye center (33,133), right eye center (362,263),
   // left ear-ish (127), right ear-ish (356), chin (152)
@@ -45,32 +50,128 @@ export function createDescriptorFromLandmarks(landmarks, overlay) {
 }
 
 let _useFaceApi = false
+let _faceApiLoadPromise = null
+let _faceApiRuntime = null
 
-export async function initFaceApi(modelBaseUrl) {
-  if (!window.faceapi) return false
-  try {
-    // load required nets; prefer tiny face detector for speed if available
-    await window.faceapi.nets.ssdMobilenetv1.loadFromUri(modelBaseUrl)
-    await window.faceapi.nets.faceLandmark68Net.loadFromUri(modelBaseUrl)
-    await window.faceapi.nets.faceRecognitionNet.loadFromUri(modelBaseUrl)
-    _useFaceApi = true
-    return true
-  } catch (err) {
-    logger.warn('[face-lock] faceapi init failed', err)
-    _useFaceApi = false
-    return false
-  }
+function getWindow(win) {
+  return win || (typeof window !== 'undefined' ? window : null)
 }
 
-export function isFaceApiAvailable() {
-  return _useFaceApi && !!window.faceapi
+function loadLocalScript(win, src, baseHref = win.location.href) {
+  const resolvedSrc = new URL(src, baseHref).toString()
+  if (Array.from(win.document.scripts).some(script => script.src === resolvedSrc)) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const script = win.document.createElement('script')
+    script.src = resolvedSrc
+    script.async = false
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error(`Failed to load local script: ${src}`))
+    win.document.head.appendChild(script)
+  })
+}
+
+function createIsolatedRuntime(hostWin) {
+  if (_faceApiRuntime?.hostWin === hostWin && _faceApiRuntime?.win?.document) return _faceApiRuntime
+
+  const iframe = hostWin.document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.style.display = 'none'
+  iframe.tabIndex = -1
+  ;(hostWin.document.body || hostWin.document.documentElement).appendChild(iframe)
+
+  const runtimeWin = iframe.contentWindow
+  const runtimeDoc = runtimeWin.document
+  runtimeDoc.open()
+  runtimeDoc.write('<!doctype html><html><head></head><body></body></html>')
+  runtimeDoc.close()
+
+  _faceApiRuntime = {
+    hostWin,
+    win: runtimeWin,
+    document: runtimeDoc,
+    iframe,
+    canvas: null
+  }
+  return _faceApiRuntime
+}
+
+function getFaceApiRuntime(hostWin, options = {}) {
+  if (options.isolate === false) {
+    return {
+      hostWin,
+      win: hostWin,
+      document: hostWin.document,
+      iframe: null,
+      canvas: null
+    }
+  }
+  return createIsolatedRuntime(hostWin)
+}
+
+function withTimeout(win, promise, label, timeoutMs) {
+  let timeoutId = null
+  const timeout = new Promise((_, reject) => {
+    timeoutId = win.setTimeout(() => {
+      reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`))
+    }, timeoutMs)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timeoutId !== null) win.clearTimeout(timeoutId)
+  })
+}
+
+export async function initFaceApi(modelBaseUrl, options = {}) {
+  const hostWin = getWindow(options.win)
+  const scriptUrl = options.scriptUrl || DEFAULT_FACE_API_SCRIPT
+  const timeoutMs = options.timeoutMs || DEFAULT_FACE_API_TIMEOUT_MS
+  if (!hostWin || !modelBaseUrl) return false
+  const runtime = getFaceApiRuntime(hostWin, options)
+  const runtimeWin = runtime.win
+  if (_useFaceApi && runtimeWin.faceapi) return true
+  if (_faceApiLoadPromise) return _faceApiLoadPromise
+
+  _faceApiLoadPromise = (async () => {
+    try {
+      if (!runtimeWin.faceapi) {
+        await withTimeout(hostWin, loadLocalScript(runtimeWin, scriptUrl, hostWin.location.href), 'face-api script loading', timeoutMs)
+      }
+      if (!runtimeWin.faceapi) throw new Error('face-api script did not expose window.faceapi')
+
+      await withTimeout(hostWin, Promise.all([
+        runtimeWin.faceapi.nets.ssdMobilenetv1.loadFromUri(modelBaseUrl),
+        runtimeWin.faceapi.nets.faceLandmark68Net.loadFromUri(modelBaseUrl),
+        runtimeWin.faceapi.nets.faceRecognitionNet.loadFromUri(modelBaseUrl)
+      ]), 'face-api model loading', timeoutMs)
+
+      _useFaceApi = true
+      return true
+    } catch (err) {
+      logger.warn('[face-lock] faceapi init failed', err)
+      _useFaceApi = false
+      return false
+    } finally {
+      _faceApiLoadPromise = null
+    }
+  })()
+
+  return _faceApiLoadPromise
+}
+
+export function isFaceApiAvailable(win = getWindow()) {
+  const runtimeWin = _faceApiRuntime?.win || win
+  return _useFaceApi && !!runtimeWin?.faceapi
 }
 
 // Create descriptor via face-api from a media element (video/canvas/img)
-export async function createDescriptorFromMedia(mediaElement) {
-  if (!isFaceApiAvailable()) return null
+export async function createDescriptorFromMedia(mediaElement, options = {}) {
+  const hostWin = getWindow(options.win)
+  if (!hostWin) return null
+  const runtime = getFaceApiRuntime(hostWin, options)
+  const runtimeWin = runtime.win
+  if (!_useFaceApi || !runtimeWin?.faceapi) return null
   try {
-    const detection = await window.faceapi.detectSingleFace(mediaElement).withFaceLandmarks().withFaceDescriptor()
+    const input = createRuntimeMediaSnapshot(runtime, mediaElement)
+    const detection = await runtimeWin.faceapi.detectSingleFace(input).withFaceLandmarks().withFaceDescriptor()
     if (!detection || !detection.descriptor) return null
     // descriptor is Float32Array
     return Array.from(detection.descriptor)
@@ -78,6 +179,34 @@ export async function createDescriptorFromMedia(mediaElement) {
     logger.warn('[face-lock] createDescriptorFromMedia failed', err)
     return null
   }
+}
+
+function createRuntimeMediaSnapshot(runtime, mediaElement) {
+  const width = mediaElement?.videoWidth || mediaElement?.naturalWidth || mediaElement?.width || 0
+  const height = mediaElement?.videoHeight || mediaElement?.naturalHeight || mediaElement?.height || 0
+  if (!runtime.iframe || !width || !height) return mediaElement
+
+  const doc = runtime.document
+  const canvas = runtime.canvas || doc.createElement('canvas')
+  runtime.canvas = canvas
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(mediaElement, 0, 0, width, height)
+  return canvas
+}
+
+export async function createFaceApiDescriptor(mediaElement, modelBaseUrl, options = {}) {
+  const ready = await initFaceApi(modelBaseUrl, options)
+  if (!ready) return null
+  const descriptor = await createDescriptorFromMedia(mediaElement, options)
+  return Array.isArray(descriptor) && descriptor.length === FACE_API_DESCRIPTOR_LENGTH ? descriptor : null
+}
+
+export function isFaceApiDescriptorPayload(payload) {
+  return payload?.meta?.descriptorType === FACE_API_DESCRIPTOR_TYPE &&
+    Array.isArray(payload.descriptor) &&
+    payload.descriptor.length === FACE_API_DESCRIPTOR_LENGTH
 }
 
 export function compareDescriptors(d1, d2) {
@@ -118,7 +247,13 @@ export async function clearPrimaryFace() {
 }
 
 export default {
+  FACE_API_DESCRIPTOR_TYPE,
   createDescriptorFromLandmarks,
+  initFaceApi,
+  isFaceApiAvailable,
+  createDescriptorFromMedia,
+  createFaceApiDescriptor,
+  isFaceApiDescriptorPayload,
   compareDescriptors,
   savePrimaryFace,
   getPrimaryFace,
