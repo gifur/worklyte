@@ -538,22 +538,86 @@ function updatePrimaryStatusUI() {
     if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。'
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
+  } else if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '当前用户锁定数据来自旧版几何匹配，请重新登记当前用户以启用更准确的人脸识别。'
+    primaryLockEnabled = false
+    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   } else {
     const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。如识别不稳定，可点击“停用锁定”恢复普通有人/无人检测。`
+    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`
     primaryLockEnabled = true
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
+}
+
+async function getFaceApiModelBaseUrl() {
+  if (!window.electronAPI?.getModelServerUrl) return null
+  if (!faceApiModelBaseUrlPromise) {
+    faceApiModelBaseUrlPromise = window.electronAPI.getModelServerUrl()
+      .then(modelServerUrl => `${modelServerUrl}/assets/models/face-api`)
+      .catch(err => {
+        faceApiModelBaseUrlPromise = null
+        throw err
+      })
+  }
+  return faceApiModelBaseUrlPromise
+}
+
+async function createPrimaryFaceDescriptorFromVideo() {
+  const modelBaseUrl = await getFaceApiModelBaseUrl()
+  if (!modelBaseUrl) return null
+  return faceLock.createFaceApiDescriptor(video, modelBaseUrl, {
+    win: window,
+    timeoutMs: MODEL_LOAD_TIMEOUT_MS
+  })
+}
+
+function triggerPrimaryFaceMatchCheck(now) {
+  if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+    primaryMatch = false
+    lastPrimaryFaceDistance = Infinity
+    return false
+  }
+  if (primaryFaceCheckInFlight) return primaryMatch
+  if (now - lastPrimaryFaceCheckAt < PRIMARY_FACE_API_CHECK_INTERVAL_MS) return primaryMatch
+
+  lastPrimaryFaceCheckAt = now
+  primaryFaceCheckInFlight = (async () => {
+    const cand = await createPrimaryFaceDescriptorFromVideo()
+    if (!cand) {
+      primaryMatch = false
+      lastPrimaryFaceDistance = Infinity
+      return false
+    }
+    const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
+    lastPrimaryFaceDistance = dist
+    primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
+    logHotPath('debug', '[FACE-LOCK] face-api primary match distance', dist, 'matched?', primaryMatch)
+    return primaryMatch
+  })().catch(err => {
+    logger.warn('Face-lock face-api compare failed', err)
+    primaryMatch = false
+    lastPrimaryFaceDistance = Infinity
+    return false
+  }).finally(() => {
+    primaryFaceCheckInFlight = null
+  })
+
+  return primaryMatch
 }
 
 async function loadPrimaryFaceFromStore() {
   try {
     const pf = await faceLock.getPrimaryFace()
     primaryFace = pf
+    primaryMatch = false
+    lastPrimaryFaceCheckAt = 0
     updatePrimaryStatusUI()
   } catch (err) {
     logger.warn('Failed to load primary face from store', err)
     primaryFace = null
+    primaryMatch = false
+    lastPrimaryFaceCheckAt = 0
     updatePrimaryStatusUI()
   }
 }
@@ -704,14 +768,25 @@ function attachEvents () {
       return
     }
     try {
-      const desc = faceLock.createDescriptorFromLandmarks(currentFaceLandmarks, overlay)
-      await faceLock.savePrimaryFace(desc)
+      showStatusMessage('正在加载人脸识别模型，请稍候...', 'positive')
+      const desc = await createPrimaryFaceDescriptorFromVideo()
+      if (!desc) {
+        showTimedStatusMessage('未能完成人脸登记，请正对摄像头后重试', 'error', 3500)
+        return
+      }
+      await faceLock.savePrimaryFace(desc, {
+        descriptorType: faceLock.FACE_API_DESCRIPTOR_TYPE,
+        model: 'face-api.ssdMobilenetv1.faceRecognitionNet',
+        threshold: primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
+      })
       primaryFace = await faceLock.getPrimaryFace()
+      primaryMatch = true
+      lastPrimaryFaceCheckAt = Date.now()
       updatePrimaryStatusUI()
-      showTimedStatusMessage('使用用户已注册')
+      showTimedStatusMessage('当前用户登记成功，已启用当前用户锁定', 'positive', 4000)
     } catch (err) {
       logger.warn('Failed to register primary face', err)
-      showTimedStatusMessage('注册失败，请重试')
+      showTimedStatusMessage('注册失败，请重试', 'error', 3500)
     }
   }
 
@@ -723,6 +798,8 @@ function attachEvents () {
       if (ok) {
         primaryFace = null
         primaryMatch = false
+        lastPrimaryFaceCheckAt = 0
+        lastPrimaryFaceDistance = Infinity
         updatePrimaryStatusUI()
         showTimedStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
       } else {
@@ -795,6 +872,11 @@ let primaryLockEnabled = false
 let primaryMatch = false
 const PRIMARY_DEFAULT_THRESHOLD = DEFAULTS.primaryMatchThreshold
 let primaryMatchThreshold = PRIMARY_DEFAULT_THRESHOLD
+const PRIMARY_FACE_API_CHECK_INTERVAL_MS = 1000
+let faceApiModelBaseUrlPromise = null
+let primaryFaceCheckInFlight = null
+let lastPrimaryFaceCheckAt = 0
+let lastPrimaryFaceDistance = Infinity
 
 // Utility: normalize/convert a point to pixel coordinates relative to overlay
 function toPixelPoint(p) {
@@ -934,16 +1016,11 @@ async function onFaceResults(results) {
   let hasFace = rawHasFace
   if (rawHasFace && primaryFace && primaryFace.descriptor) {
     try {
-      let cand = null
-      if (faceLock.isFaceApiAvailable()) {
-        // prefer face-api descriptor from media element
-        cand = await faceLock.createDescriptorFromMedia(video)
+      if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
+        hasFace = true
+      } else {
+        hasFace = triggerPrimaryFaceMatchCheck(now)
       }
-      if (!cand) cand = faceLock.createDescriptorFromLandmarks(landmarks, overlay)
-      const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
-      primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
-      logHotPath('debug', '[FACE-LOCK] primary match distance', dist, 'matched?', primaryMatch)
-      hasFace = primaryMatch
     } catch (err) {
       logger.warn('Face-lock compare failed', err)
       hasFace = false
