@@ -49,6 +49,31 @@ describe('model server', () => {
     expect(response.body).toBe('{"model":true}')
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(response.headers.get('access-control-allow-origin')).toBe('*')
+    expect(response.headers.get('etag')).toBeTruthy()
+    expect(response.headers.get('last-modified')).toBeTruthy()
+  })
+
+  it('returns 304 when cached model assets are fresh', async () => {
+    server = createModelServer({
+      assetsPath: tempRoot,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      port: 0
+    })
+    await server.start()
+
+    const first = await fetch(`${server.getUrl()}/assets/models/movenet/model.json`)
+    const etag = first.headers.get('etag')
+    const lastModified = first.headers.get('last-modified')
+    const cached = await fetch(`${server.getUrl()}/assets/models/movenet/model.json`, {
+      headers: {
+        'If-None-Match': etag,
+        'If-Modified-Since': lastModified
+      }
+    })
+
+    expect(cached.status).toBe(304)
+    expect(await cached.text()).toBe('')
+    expect(cached.headers.get('etag')).toBe(etag)
   })
 
   it('supports HEAD requests for model assets', async () => {

@@ -28,6 +28,7 @@ import { attachRendererIpcHandlers } from './lib/renderer-ipc.js'
 import { createWorktimeTracker } from './lib/worktime-tracker.js'
 import { createMotionActivityTracker } from './lib/motion-activity-tracker.js'
 import { createDetectionScheduler } from './lib/detection-scheduler.js'
+import { getActivityPolicy } from './lib/activity-policy.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -212,23 +213,33 @@ function setStatusText(element, text) {
 }
 
 function isDelayActive(now = Date.now()) {
-  return !!delayEndTime && now < delayEndTime
+  return getCurrentActivityPolicy(now).delayActive
 }
 
 function isDetectionPaused(now = Date.now()) {
-  return isDelayActive(now)
+  return getCurrentActivityPolicy(now).detectionPaused
 }
 
 function areRemindersMuted(now = Date.now()) {
-  return manualDndActive || (settings.monitorDnd && systemDndActive) || isDelayActive(now)
+  return getCurrentActivityPolicy(now).remindersMuted
 }
 
 function shouldRecordReminderStats(now = Date.now()) {
-  return !isDelayActive(now)
+  return getCurrentActivityPolicy(now).recordReminderStats
 }
 
 function isStatsPaused(now = Date.now()) {
-  return isDelayActive(now)
+  return getCurrentActivityPolicy(now).statsPaused
+}
+
+function getCurrentActivityPolicy(now = Date.now()) {
+  return getActivityPolicy({
+    manualDndActive,
+    systemDndActive,
+    monitorDnd: settings.monitorDnd,
+    delayEndTime,
+    now
+  })
 }
 
 function clearDelayMode() {
@@ -256,7 +267,7 @@ function formatDelayRemaining(now = Date.now()) {
 }
 
 function getEffectiveMode(now = Date.now()) {
-  return isDetectionPaused(now) ? 'dnd' : 'detect'
+  return getCurrentActivityPolicy(now).effectiveMode
 }
 
 function getModeDisplayText(now = Date.now()) {

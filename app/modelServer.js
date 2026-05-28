@@ -29,7 +29,7 @@ function getContentType(filePath) {
 
 function isInsideDirectory(rootPath, filePath) {
   const relativePath = path.relative(rootPath, filePath)
-  return relativePath && !relativePath.startsWith('..') && !path.isAbsolute(relativePath)
+  return relativePath === '' || (!relativePath.startsWith('..') && !path.isAbsolute(relativePath))
 }
 
 function sendPlain(res, statusCode, message) {
@@ -38,6 +38,31 @@ function sendPlain(res, statusCode, message) {
     'Content-Length': Buffer.byteLength(message)
   })
   res.end(message)
+}
+
+function buildAssetHeaders(filePath, fileStat) {
+  const lastModified = fileStat.mtime.toUTCString()
+  const etag = `"${fileStat.size.toString(16)}-${Math.floor(fileStat.mtimeMs).toString(16)}"`
+  return {
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Content-Length': fileStat.size,
+    'Content-Type': getContentType(filePath),
+    ETag: etag,
+    'Last-Modified': lastModified
+  }
+}
+
+function isFreshRequest(req, headers) {
+  const ifNoneMatch = req.headers['if-none-match']
+  if (ifNoneMatch && ifNoneMatch.split(',').map(value => value.trim()).includes(headers.ETag)) {
+    return true
+  }
+
+  const ifModifiedSince = req.headers['if-modified-since']
+  if (!ifModifiedSince) return false
+  const since = Date.parse(ifModifiedSince)
+  const lastModified = Date.parse(headers['Last-Modified'])
+  return Number.isFinite(since) && Number.isFinite(lastModified) && lastModified <= since
 }
 
 export function createModelServer({
@@ -85,11 +110,18 @@ export function createModelServer({
         return
       }
 
-      res.writeHead(200, {
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'Content-Length': fileStat.size,
-        'Content-Type': getContentType(filePath)
-      })
+      const headers = buildAssetHeaders(filePath, fileStat)
+      if (isFreshRequest(req, headers)) {
+        res.writeHead(304, {
+          'Cache-Control': headers['Cache-Control'],
+          ETag: headers.ETag,
+          'Last-Modified': headers['Last-Modified']
+        })
+        res.end()
+        return
+      }
+
+      res.writeHead(200, headers)
 
       if (req.method === 'HEAD') {
         res.end()
