@@ -3,7 +3,9 @@ import { getErrorMessage } from './diagnostics-ui.js'
 const LOCAL_SCRIPT_PATHS = {
   faceMesh: '../node_modules/@mediapipe/face_mesh/face_mesh.js',
   holistic: '../node_modules/@mediapipe/holistic/holistic.js',
-  tf: '../node_modules/@tensorflow/tfjs/dist/tf.min.js',
+  tfCore: '../node_modules/@tensorflow/tfjs-core/dist/tf-core.min.js',
+  tfConverter: '../node_modules/@tensorflow/tfjs-converter/dist/tf-converter.min.js',
+  tfCpu: '../node_modules/@tensorflow/tfjs-backend-cpu/dist/tf-backend-cpu.min.js',
   tfWebgl: '../node_modules/@tensorflow/tfjs-backend-webgl/dist/tf-backend-webgl.min.js',
   cocoSsd: '../node_modules/@tensorflow-models/coco-ssd/dist/coco-ssd.min.js',
   poseDetection: '../node_modules/@tensorflow-models/pose-detection/dist/pose-detection.min.js'
@@ -30,7 +32,8 @@ export function createModelManager({
     objectUnavailable: false,
     poseLoadPromise: null,
     holisticLoadPromise: null,
-    objectLoadPromise: null
+    objectLoadPromise: null,
+    tfRuntimeLoadPromise: null
   }
 
   function loadLocalScript(src) {
@@ -61,6 +64,23 @@ export function createModelManager({
     return Promise.race([promise, timeout]).finally(() => {
       if (timeoutId !== null) win.clearTimeout(timeoutId)
     })
+  }
+
+  async function ensureTensorFlowRuntimeLoaded() {
+    if (state.tfRuntimeLoadPromise) return state.tfRuntimeLoadPromise
+    state.tfRuntimeLoadPromise = (async () => {
+      if (!win.tf) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfCore), 'TensorFlow.js core script loading')
+      await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfConverter), 'TensorFlow.js converter script loading')
+      await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfCpu), 'TensorFlow.js CPU backend loading')
+      await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfWebgl), 'TensorFlow.js WebGL backend loading')
+      await withTimeout(win.tf.ready(), 'TensorFlow.js ready')
+      await withTimeout(win.tf.setBackend('webgl'), 'TensorFlow.js WebGL backend setup')
+      await withTimeout(win.tf.ready(), 'TensorFlow.js WebGL ready')
+      return win.tf
+    })().finally(() => {
+      state.tfRuntimeLoadPromise = null
+    })
+    return state.tfRuntimeLoadPromise
   }
 
   async function loadFaceMesh() {
@@ -108,6 +128,7 @@ export function createModelManager({
     setDiagnosticStatus('object', 'loading', '杯具识别模型加载中')
     state.objectLoadPromise = (async () => {
       try {
+        await ensureTensorFlowRuntimeLoaded()
         if (!win.cocoSsd) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.cocoSsd), 'COCO-SSD script loading')
         if (!win.cocoSsd) throw new Error('COCO-SSD script did not expose window.cocoSsd')
         log.info && log.info('[OBJECT] Loading optional COCO-SSD object detector')
@@ -141,11 +162,7 @@ export function createModelManager({
     state.poseLoadPromise = (async () => {
       try {
         log.info && log.info('[POSE] Initializing TensorFlow backend for MoveNet pose detection')
-        if (!win.tf) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tf), 'TensorFlow.js script loading')
-        await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.tfWebgl), 'TensorFlow.js WebGL backend loading')
-        await withTimeout(win.tf.ready(), 'TensorFlow.js ready')
-        await withTimeout(win.tf.setBackend('webgl'), 'TensorFlow.js WebGL backend setup')
-        await withTimeout(win.tf.ready(), 'TensorFlow.js WebGL ready')
+        await ensureTensorFlowRuntimeLoaded()
         if (!win.poseDetection) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.poseDetection), 'Pose detection script loading')
         if (!win.poseDetection) throw new Error('Pose detection library not loaded')
         const modelServerUrl = await win.electronAPI.getModelServerUrl()
