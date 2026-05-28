@@ -61,7 +61,6 @@
       "src/**/*",
       "assets/app-icons/icon.ico",
       "assets/models/**/*",
-      "!assets/models/ssdlite-mobilenet-v2/tensorflowjs_model.pb",
       "assets/QRCode.png",
       "assets/face-api.min.js",
       "!**/*.map",

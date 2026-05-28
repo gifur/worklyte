@@ -821,6 +821,66 @@ async function ensureCoreDetectionModelsLoaded () {
   return coreModelsLoadPromise
 }
 
+async function runSmokeModelChecks() {
+  const checks = []
+
+  async function check(name, fn) {
+    const startedAt = Date.now()
+    try {
+      await fn()
+      checks.push({ name, ok: true, durationMs: Date.now() - startedAt })
+    } catch (err) {
+      checks.push({
+        name,
+        ok: false,
+        durationMs: Date.now() - startedAt,
+        message: getErrorMessage(err)
+      })
+    }
+  }
+
+  await check('model-server:movenet', async () => {
+    const modelServerUrl = await window.electronAPI.getModelServerUrl()
+    const response = await fetch(`${modelServerUrl}/assets/models/movenet/model.json`, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`MoveNet model manifest returned HTTP ${response.status}`)
+    await response.json()
+  })
+
+  await check('face-mesh', async () => {
+    const loadedFaceMesh = await loadModels()
+    if (!loadedFaceMesh) throw new Error('FaceMesh did not initialize')
+  })
+
+  await check('movenet', async () => {
+    const loadedPoseDetector = await ensurePoseModelLoaded()
+    if (!loadedPoseDetector) throw new Error('MoveNet did not initialize')
+  })
+
+  await check('coco-ssd', async () => {
+    const loadedObjectDetector = await ensureObjectDetectorLoaded()
+    if (!loadedObjectDetector) throw new Error('COCO-SSD did not initialize')
+  })
+
+  await check('holistic', async () => {
+    const loadedHolistic = await ensureHolisticModelLoaded()
+    if (!loadedHolistic) throw new Error('Holistic did not initialize')
+  })
+
+  await check('face-api', async () => {
+    const modelBaseUrl = await getFaceApiModelBaseUrl()
+    const ready = await faceLock.initFaceApi(modelBaseUrl, {
+      win: window,
+      timeoutMs: MODEL_LOAD_TIMEOUT_MS
+    })
+    if (!ready) throw new Error('face-api did not initialize')
+  })
+
+  return {
+    ok: checks.every(result => result.ok),
+    checks
+  }
+}
+
 function attachEvents () {
   btnStart.addEventListener('click', async () => {
     try {
@@ -3006,6 +3066,10 @@ window.testSitReminder = function() {
   // Trigger updateSitting with isSitting = true
   updateSitting(true)
   logger.info('[TEST] Called updateSitting(true)')
+}
+
+window.worklyteSmokeTest = {
+  runModelChecks: runSmokeModelChecks
 }
 
 setup()
