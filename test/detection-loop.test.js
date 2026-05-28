@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDetectionLoopController } from '../src/lib/detection-loop.js'
+
+const defaults = {
+  detectionIntervalMs: 100,
+  poseDetectionFrameStride: 1,
+  objectDetectionFrameStride: 1,
+  poseDetectionIntervalMs: 500,
+  objectDetectionIntervalMs: 500,
+  holisticDetectionIntervalMs: 500
+}
+
+function createDeps(overrides = {}) {
+  let currentFaceLandmarks = { face: true }
+  let at = 1000
+  let controller = null
+
+  const deps = {
+    video: { readyState: 2, paused: false },
+    defaults,
+    primaryFaceApiCheckIntervalMs: 1000,
+    getSettings: () => ({}),
+    getCurrentMode: () => 'detect',
+    getModelsLoaded: () => true,
+    getFaceMesh: () => deps.faceMesh,
+    getPoseDetector: () => deps.poseDetector,
+    getHolistic: () => deps.holistic,
+    getObjectDetector: () => deps.objectDetector,
+    getModelState: () => ({
+      poseLoadPromise: null,
+      holisticLoadPromise: null,
+      objectLoadPromise: null
+    }),
+    getPoseDetectorUnavailable: () => false,
+    getHolisticUnavailable: () => false,
+    getObjectDetectorUnavailable: () => false,
+    getDrinkTrainingActive: () => false,
+    getDrinkActionTemplatesCount: () => 1,
+    getLastRawHasFace: () => true,
+    getIsPresent: () => true,
+    getPrimaryLockEnabled: () => false,
+    getPrimaryMatch: () => false,
+    getSystemDndActive: () => false,
+    getManualDndActive: () => false,
+    getCurrentFaceLandmarks: () => currentFaceLandmarks,
+    setCurrentFaceLandmarks: value => {
+      currentFaceLandmarks = value
+    },
+    isDelayActive: () => false,
+    ensureCoreDetectionModelsLoaded: vi.fn(),
+    ensureVideoPlaying: vi.fn(async () => true),
+    ensurePoseModelLoaded: vi.fn(),
+    ensureHolisticModelLoaded: vi.fn(),
+    ensureObjectDetectorLoaded: vi.fn(),
+    shouldUseObjectDetector: () => true,
+    isOverlayEnabled: () => false,
+    clearOverlay: vi.fn(),
+    renderObjectDetections: vi.fn(),
+    renderPose: vi.fn(),
+    detectDrinking: vi.fn(),
+    detectSittingByPose: vi.fn(() => ({ sitting: false })),
+    detectFocusByPose: vi.fn(),
+    updateDrinkStatus: vi.fn(),
+    sendFloatingData: vi.fn(),
+    flushPerformanceWrites: vi.fn(async () => {}),
+    setDiagnosticStatus: vi.fn(),
+    getDiagnosticStatus: vi.fn(() => null),
+    getErrorMessage: err => err?.message || String(err),
+    motionActivityTracker: {
+      getSnapshot: vi.fn(() => ({ active: true, quietMs: 0 }))
+    },
+    detectionScheduler: {
+      update: vi.fn(() => ({
+        mode: 'normal',
+        reason: 'normal',
+        poseIntervalMs: 500,
+        objectIntervalMs: 500,
+        holisticIntervalMs: 500,
+        faceApiIntervalMs: 1000,
+        allowPose: true,
+        allowObject: true,
+        allowHolistic: true
+      }))
+    },
+    logger: {
+      info: vi.fn()
+    },
+    limitedLogger: {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn()
+    },
+    logHotPath: vi.fn(),
+    getVisibilityState: () => 'visible',
+    now: () => at,
+    faceMesh: {
+      send: vi.fn(async () => {})
+    },
+    poseDetector: {
+      estimatePoses: vi.fn(async () => [{ keypoints: [] }])
+    },
+    objectDetector: {
+      detect: vi.fn(async () => [{ class: 'cup' }])
+    },
+    holistic: {
+      send: vi.fn(async () => {
+        controller?.setHolisticResults({ hand: true })
+      })
+    },
+    advanceTime: ms => {
+      at += ms
+    },
+    ...overrides
+  }
+
+  controller = createDetectionLoopController(deps)
+  return { deps, controller }
+}
+
+describe('detection loop controller', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('starts the detection tick and records the current schedule', async () => {
+    const { deps, controller } = createDeps()
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(controller.isActive()).toBe(true)
+    expect(deps.faceMesh.send).toHaveBeenCalledTimes(1)
+    expect(deps.objectDetector.detect).toHaveBeenCalledTimes(1)
+    expect(deps.poseDetector.estimatePoses).toHaveBeenCalledTimes(1)
+    expect(deps.holistic.send).toHaveBeenCalledTimes(1)
+    expect(deps.detectDrinking).toHaveBeenCalledWith(
+      { keypoints: [] },
+      { face: true },
+      [{ class: 'cup' }],
+      { hand: true }
+    )
+    expect(controller.getSchedule()?.mode).toBe('normal')
+
+    controller.stop()
+  })
+
+  it('reuses cached pose and object results until scheduled intervals elapse', async () => {
+    const { deps, controller } = createDeps()
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+    deps.advanceTime(100)
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.faceMesh.send).toHaveBeenCalledTimes(2)
+    expect(deps.objectDetector.detect).toHaveBeenCalledTimes(1)
+    expect(deps.poseDetector.estimatePoses).toHaveBeenCalledTimes(1)
+    expect(deps.detectDrinking).toHaveBeenCalledTimes(2)
+
+    controller.stop()
+  })
+
+  it('clears pending work when stopped', async () => {
+    const { deps, controller } = createDeps()
+
+    controller.start()
+    controller.stop()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(controller.isActive()).toBe(false)
+    expect(deps.faceMesh.send).not.toHaveBeenCalled()
+    expect(deps.sendFloatingData).toHaveBeenCalledWith(true)
+    expect(deps.flushPerformanceWrites).toHaveBeenCalledTimes(1)
+  })
+})

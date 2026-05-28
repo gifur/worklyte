@@ -28,6 +28,7 @@ import { attachRendererIpcHandlers } from './lib/renderer-ipc.js'
 import { createWorktimeTracker } from './lib/worktime-tracker.js'
 import { createMotionActivityTracker } from './lib/motion-activity-tracker.js'
 import { createDetectionScheduler } from './lib/detection-scheduler.js'
+import { createDetectionLoopController } from './lib/detection-loop.js'
 import { getActivityPolicy } from './lib/activity-policy.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
@@ -311,7 +312,7 @@ function refreshEffectiveMode(reason = '') {
       setStatusText(statusSit, `${label} 已暂停`)
       setStatusText(statusFocus, `${label} 已暂停`)
     }
-    if (currentMode === 'detect' && !detectionActive) {
+    if (currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
@@ -421,8 +422,7 @@ let systemDndActive = false
 let delayEndTime = null
 let delayTimer = null
 let delayRefreshTimer = null
-let detectionActive = false
-let detectionTimerId = null
+let detectionLoop = null
 let coreModelsLoadPromise = null
 let modelsLoaded = false
 let poseDetector = null
@@ -432,15 +432,8 @@ let holistic = null
 let holisticUnavailable = false
 let objectDetector = null
 let currentFaceLandmarks = null
-let currentHolisticResults = null
-let currentObjectDetections = []
-let lastPoseResults = null
 let lastRawHasFace = false
 let drinkActionTemplates = []
-let detectionFrameIndex = 0
-let lastPoseDetectionAt = 0
-let lastObjectDetectionAt = 0
-let lastHolisticDetectionAt = 0
 let objectDetectorUnavailable = false
 const motionSampleCanvas = document.createElement('canvas')
 const motionSampleCtx = motionSampleCanvas.getContext('2d', { willReadFrequently: true })
@@ -449,7 +442,6 @@ const appearanceSampleCtx = appearanceSampleCanvas.getContext('2d', { willReadFr
 
 const motionActivityTracker = createMotionActivityTracker()
 const detectionScheduler = createDetectionScheduler()
-let currentDetectionSchedule = null
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: {
@@ -480,7 +472,7 @@ const modelManager = createModelManager({
   timeoutMs: MODEL_LOAD_TIMEOUT_MS,
   onFaceResults,
   onHolisticResults: (results) => {
-    currentHolisticResults = results
+    detectionLoop?.setHolisticResults(results)
   }
 })
 
@@ -494,6 +486,14 @@ function syncModelState() {
   objectDetector = modelManager.state.objectDetector
   objectDetectorUnavailable = modelManager.state.objectUnavailable
   updateDiagnosticsDetailsUI()
+}
+
+function isDetectionLoopActive() {
+  return !!detectionLoop?.isActive()
+}
+
+function getCurrentDetectionSchedule() {
+  return detectionLoop?.getSchedule() || null
 }
 
 function getDiagnosticStatusLabel(status) {
@@ -533,8 +533,8 @@ function updateDiagnosticsDetailsUI() {
     ['杯具识别', snapshot.object],
     ['喝水模板模型', snapshot.holistic],
     ['检测循环', {
-      status: detectionActive ? 'ready' : 'unknown',
-      message: `模式：${currentMode}；调度：${currentDetectionSchedule?.mode || 'normal'}；原因：${currentDetectionSchedule?.reason || 'initial'}；视频：${video?.readyState >= 2 ? '就绪' : '未就绪'}；间隔：${settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs}ms`
+      status: isDetectionLoopActive() ? 'ready' : 'unknown',
+      message: `模式：${currentMode}；调度：${getCurrentDetectionSchedule()?.mode || 'normal'}；原因：${getCurrentDetectionSchedule()?.reason || 'initial'}；视频：${video?.readyState >= 2 ? '就绪' : '未就绪'}；间隔：${settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs}ms`
     }],
     ['喝水模板', {
       status: groups.hasPositive ? 'ready' : 'unknown',
@@ -1220,6 +1220,60 @@ const startCamera = cameraController.startCamera
 const stopCamera = cameraController.stopCamera
 const resizeCanvas = cameraController.resizeCanvas
 
+detectionLoop = createDetectionLoopController({
+  video,
+  defaults: DEFAULTS,
+  primaryFaceApiCheckIntervalMs: PRIMARY_FACE_API_CHECK_INTERVAL_MS,
+  getSettings: () => settings,
+  getCurrentMode: () => currentMode,
+  getModelsLoaded: () => modelsLoaded,
+  getFaceMesh: () => faceMesh,
+  getPoseDetector: () => poseDetector,
+  getHolistic: () => holistic,
+  getObjectDetector: () => objectDetector,
+  getModelState: () => modelManager.state,
+  getPoseDetectorUnavailable: () => poseDetectorUnavailable,
+  getHolisticUnavailable: () => holisticUnavailable,
+  getObjectDetectorUnavailable: () => objectDetectorUnavailable,
+  getDrinkTrainingActive: () => drinkTrainingActive,
+  getDrinkActionTemplatesCount: () => drinkActionTemplates.length,
+  getLastRawHasFace: () => lastRawHasFace,
+  getIsPresent: () => isPresent,
+  getPrimaryLockEnabled: () => primaryLockEnabled,
+  getPrimaryMatch: () => primaryMatch,
+  getSystemDndActive: () => systemDndActive,
+  getManualDndActive: () => manualDndActive,
+  getCurrentFaceLandmarks: () => currentFaceLandmarks,
+  setCurrentFaceLandmarks: (landmarks) => {
+    currentFaceLandmarks = landmarks
+  },
+  isDelayActive,
+  ensureCoreDetectionModelsLoaded,
+  ensureVideoPlaying,
+  ensurePoseModelLoaded,
+  ensureHolisticModelLoaded,
+  ensureObjectDetectorLoaded,
+  shouldUseObjectDetector,
+  isOverlayEnabled,
+  clearOverlay,
+  renderObjectDetections,
+  renderPose,
+  detectDrinking,
+  detectSittingByPose,
+  detectFocusByPose,
+  updateDrinkStatus,
+  sendFloatingData,
+  flushPerformanceWrites,
+  setDiagnosticStatus,
+  getDiagnosticStatus: key => diagnosticsUI.getStatus(key),
+  getErrorMessage,
+  motionActivityTracker,
+  detectionScheduler,
+  logger,
+  limitedLogger,
+  logHotPath
+})
+
 async function onFaceResults(results) {
   const now = Date.now()
   const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
@@ -1240,7 +1294,7 @@ async function onFaceResults(results) {
       if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
         hasFace = true
       } else {
-        hasFace = triggerPrimaryFaceMatchCheck(now, currentDetectionSchedule?.faceApiIntervalMs || PRIMARY_FACE_API_CHECK_INTERVAL_MS)
+        hasFace = triggerPrimaryFaceMatchCheck(now, getCurrentDetectionSchedule()?.faceApiIntervalMs || PRIMARY_FACE_API_CHECK_INTERVAL_MS)
       }
     } catch (err) {
       logger.warn('Face-lock compare failed', err)
@@ -1421,225 +1475,12 @@ async function onFaceResults(results) {
 }
 
 function startDetectionLoop () {
-  if (!modelsLoaded || !faceMesh) {
-    setDiagnosticStatus('faceMesh', 'loading', diagnosticsUI.getStatus('faceMesh')?.message || '人脸模型加载中')
-    void ensureCoreDetectionModelsLoaded().then(({ faceMesh: loadedFaceMesh } = {}) => {
-      if (loadedFaceMesh && currentMode === 'detect' && video?.readyState >= 2 && !detectionActive) {
-        startDetectionLoop()
-      }
-    })
-    limitedLogger.info('face-mesh-loading-loop-start', 30 * 1000, 'FaceMesh not ready; delaying detection loop start')
-    return
-  }
-  if (detectionActive) {
-    limitedLogger.info('detection-loop-already-active', 5 * 1000, 'detection loop already active, skipping start')
-    return
-  }
-  if (detectionTimerId) {
-    clearTimeout(detectionTimerId)
-    detectionTimerId = null
-  }
-  detectionActive = true
-  logger.info('startDetectionLoop triggered')
-
-  const detectionCallback = async () => {
-    if (!detectionActive) return
-
-    if (document.visibilityState === 'hidden') {
-      logHotPath('debug', 'document hidden, continuing background detection')
-      logHotPath('debug', 'hidden-state detection keepalive tick')
-    }
-
-    try {
-      if (video.paused && currentMode === 'detect') {
-        const resumed = await ensureVideoPlaying()
-        if (resumed) {
-          limitedLogger.info('video-playback-resumed', 15 * 1000, 'video playback resumed during detection')
-        } else {
-          limitedLogger.warn('video-playback-restore-failed', 15 * 1000, 'video playback could not be restored during detection')
-        }
-      }
-
-      if (video.readyState < 2) {
-        logHotPath('debug', 'video not ready, retrying detection tick')
-        return
-      }
-
-      if (isOverlayEnabled()) clearOverlay()
-      detectionFrameIndex += 1
-      const tickStartedAt = Date.now()
-      const detectionIntervalMs = Math.max(1, Number(settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs))
-      const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || DEFAULTS.poseDetectionFrameStride))
-      const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || DEFAULTS.objectDetectionFrameStride))
-      const basePoseIntervalMs = Math.max(
-        detectionIntervalMs,
-        poseStride * detectionIntervalMs,
-        Number(settings.poseDetectionIntervalMs || DEFAULTS.poseDetectionIntervalMs || (poseStride * detectionIntervalMs))
-      )
-      const baseObjectIntervalMs = Math.max(
-        detectionIntervalMs,
-        objectStride * detectionIntervalMs,
-        Number(settings.objectDetectionIntervalMs || DEFAULTS.objectDetectionIntervalMs || (objectStride * detectionIntervalMs))
-      )
-      const baseHolisticIntervalMs = drinkTrainingActive
-        ? detectionIntervalMs
-        : Math.max(detectionIntervalMs, Number(settings.holisticDetectionIntervalMs || DEFAULTS.holisticDetectionIntervalMs || detectionIntervalMs))
-
-      if (faceMesh) {
-        try {
-          await faceMesh.send({ image: video })
-        } catch (err) {
-          setDiagnosticStatus('faceMesh', 'unavailable', `人脸检测运行失败：${getErrorMessage(err)}`)
-          limitedLogger.warn('face-mesh-send-error', 10 * 1000, 'faceMesh.send error', err)
-          currentFaceLandmarks = null
-        }
-      } else {
-        currentFaceLandmarks = null
-      }
-
-      const motionSnapshot = motionActivityTracker.getSnapshot(tickStartedAt)
-      currentDetectionSchedule = detectionScheduler.update({
-        at: tickStartedAt,
-        baseIntervals: {
-          poseIntervalMs: basePoseIntervalMs,
-          objectIntervalMs: baseObjectIntervalMs,
-          holisticIntervalMs: baseHolisticIntervalMs,
-          faceApiIntervalMs: PRIMARY_FACE_API_CHECK_INTERVAL_MS
-        },
-        currentMode,
-        appDndActive: manualDndActive,
-        systemDndActive,
-        monitorDnd: settings.monitorDnd,
-        postponeActive: isDelayActive(tickStartedAt),
-        drinkTrainingActive,
-        rawHasFace: lastRawHasFace,
-        isPresent,
-        presenceStateStabilization: settings.presenceStateStabilization,
-        primaryLockEnabled,
-        primaryMatch,
-        motionActive: motionSnapshot.active,
-        motionQuietMs: motionSnapshot.quietMs
-      })
-      logHotPath('debug', '[SCHEDULER]', currentDetectionSchedule.mode, currentDetectionSchedule.reason)
-
-      const poseIntervalMs = currentDetectionSchedule.poseIntervalMs
-      const objectIntervalMs = currentDetectionSchedule.objectIntervalMs
-      const holisticIntervalMs = drinkTrainingActive ? detectionIntervalMs : currentDetectionSchedule.holisticIntervalMs
-      const needsHolistic = (drinkTrainingActive || drinkActionTemplates.length > 0) && (drinkTrainingActive || currentDetectionSchedule.allowHolistic)
-      const needsObjectDetector = shouldUseObjectDetector() && currentDetectionSchedule.allowObject
-
-      if (currentDetectionSchedule.allowPose && !poseDetector && !modelManager.state.poseLoadPromise && !poseDetectorUnavailable) void ensurePoseModelLoaded()
-      if (needsHolistic && !holistic && !modelManager.state.holisticLoadPromise && !holisticUnavailable) void ensureHolisticModelLoaded()
-      if (needsObjectDetector && !objectDetector && !modelManager.state.objectLoadPromise && !objectDetectorUnavailable) void ensureObjectDetectorLoaded()
-
-      // object detection
-      let detections = []
-      const shouldRunObjectDetection = needsObjectDetector && objectDetector && (
-        tickStartedAt - lastObjectDetectionAt >= objectIntervalMs ||
-        currentObjectDetections.length === 0
-      )
-      if (shouldRunObjectDetection) {
-        try {
-          detections = await objectDetector.detect(video)
-          lastObjectDetectionAt = tickStartedAt
-          currentObjectDetections = detections
-          if (isOverlayEnabled()) renderObjectDetections(detections)
-        } catch (err) {
-          lastObjectDetectionAt = tickStartedAt
-          limitedLogger.warn('object-detection-error', 10 * 1000, 'object detection error', err)
-          currentObjectDetections = []
-        }
-      } else if (needsObjectDetector) {
-        detections = currentObjectDetections
-        if (objectDetector && isOverlayEnabled()) renderObjectDetections(detections)
-      } else {
-        currentObjectDetections = []
-      }
-
-      // pose detection (MoveNet)
-      let poses = []
-      const shouldRunPoseDetection = currentDetectionSchedule.allowPose && poseDetector && (
-        tickStartedAt - lastPoseDetectionAt >= poseIntervalMs ||
-        !lastPoseResults
-      )
-      if (shouldRunPoseDetection) {
-        try {
-          poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
-          lastPoseDetectionAt = tickStartedAt
-          lastPoseResults = poses && poses.length > 0 ? poses[0] : null
-        } catch (err) {
-          lastPoseDetectionAt = tickStartedAt
-          limitedLogger.warn('pose-detect-error', 10 * 1000, 'pose detect error', err)
-        }
-      } else if (currentDetectionSchedule.allowPose && lastPoseResults) {
-        poses = [lastPoseResults]
-      }
-
-      let holisticResultsForFrame = null
-      const shouldRunHolisticDetection = holistic && needsHolistic && (
-        tickStartedAt - lastHolisticDetectionAt >= holisticIntervalMs ||
-        !currentHolisticResults
-      )
-      if (shouldRunHolisticDetection) {
-        try {
-          await holistic.send({ image: video })
-          lastHolisticDetectionAt = tickStartedAt
-          holisticResultsForFrame = currentHolisticResults
-        } catch (err) {
-          lastHolisticDetectionAt = tickStartedAt
-          limitedLogger.warn('holistic-send-error', 10 * 1000, 'holistic.send error', err)
-          currentHolisticResults = null
-        }
-      } else if (holistic && needsHolistic) {
-        holisticResultsForFrame = currentHolisticResults
-      } else if (!needsHolistic) {
-        currentHolisticResults = null
-      }
-
-      // Drink action detection using FaceMesh + object detection + pose
-      if ((poses && poses.length > 0) || currentFaceLandmarks) {
-        const pose = poses && poses.length > 0 ? poses[0] : null
-        if (pose && isOverlayEnabled()) {
-          renderPose(pose)
-        }
-        detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
-        if (pose) {
-          const poseSittingResult = detectSittingByPose(pose)
-          logHotPath('debug', '[DETECT] Pose sitting result:', poseSittingResult)
-          detectFocusByPose(pose)
-        }
-      }
-      updateDrinkStatus()
-    } catch (err) {
-      limitedLogger.error('unexpected-detection-error', 10 * 1000, 'unexpected detection error', err)
-    } finally {
-      if (detectionActive) {
-        detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
-      }
-    }
-  }
-
-  detectionTimerId = setTimeout(detectionCallback, settings.detectionIntervalMs || DEFAULTS.detectionIntervalMs)
+  detectionLoop?.start()
 }
 
 function stopDetectionLoop () {
-  detectionActive = false
-  if (detectionTimerId) {
-    clearTimeout(detectionTimerId)
-    detectionTimerId = null
-  }
-  detectionFrameIndex = 0
-  lastPoseDetectionAt = 0
-  lastObjectDetectionAt = 0
-  lastHolisticDetectionAt = 0
-  lastPoseResults = null
-  currentObjectDetections = []
-  currentHolisticResults = null
-  sendFloatingData(true)
-  void flushPerformanceWrites()
-  logger.info('detection loop stopped')
+  detectionLoop?.stop()
 }
-
 function updatePresence (present) {
   statusPresence.textContent = `状态：${present ? '有人' : '无人'}`
 
@@ -2042,7 +1883,7 @@ function sampleMotionBox(box, previousSample) {
 async function ensureHolisticModelLoaded () {
   const result = await modelManager.ensureHolisticModelLoaded()
   syncModelState()
-  if (!result) currentHolisticResults = null
+  if (!result) detectionLoop?.setHolisticResults(null)
   return result
 }
 
@@ -2419,7 +2260,7 @@ async function trainDrinkActionTemplate() {
     showTimedStatusMessage('喝水动作学习模型不可用：请确认本地 Holistic 模型文件已下载完整', 'error', 3000)
     return
   }
-  if (!detectionActive || video.readyState < 2) {
+  if (!isDetectionLoopActive() || video.readyState < 2) {
     showTimedStatusMessage('请先开启摄像头，再学习喝水动作', 'positive', 2000)
     return
   }
@@ -2987,7 +2828,7 @@ async function setup () {
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
-    if (document.visibilityState === 'visible' && currentMode === 'detect' && !detectionActive) {
+    if (document.visibilityState === 'visible' && currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('restoring detection after visibility change')
       startDetectionLoop()
     }
@@ -2995,7 +2836,7 @@ async function setup () {
 
   window.addEventListener('focus', () => {
     logger.info('window focused')
-    if (currentMode === 'detect' && !detectionActive) {
+    if (currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('restoring detection after focus')
       startDetectionLoop()
     }
