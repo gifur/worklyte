@@ -4,7 +4,7 @@ import { evaluateSittingFromPixels } from '../src/lib/sitting-detector.js'
 describe('sitting-detector', () => {
   it('detects sitting by torso ratio', () => {
     const height = 480
-    // shoulder at y=100, hips at y=200 -> hipShoulderDist=100 torsoRatio=100/480~0.208 < 0.28 => sitting
+    // shoulder at y=100, hips at y=200 -> hipShoulderDist=100 torsoRatio=100/480~0.208 < 0.25 => sitting
     const points = {
       leftHip: { x: 100, y: 200 },
       rightHip: { x: 120, y: 200 },

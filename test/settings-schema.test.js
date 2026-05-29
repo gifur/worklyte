@@ -19,12 +19,16 @@ describe('settings schema', () => {
     const settings = normalizeSettings({
       blinkTimeoutSec: 999,
       floatingOpacity: 0,
-      focusConfirmFrames: 2.6
+      focusConfirmFrames: 2.6,
+      sitFaceHeightRatioThreshold: 0.05,
+      sitConfirmMs: 2500.6
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(120)
     expect(settings.floatingOpacity).toBe(0.1)
     expect(settings.focusConfirmFrames).toBe(3)
+    expect(settings.sitFaceHeightRatioThreshold).toBe(0.1)
+    expect(settings.sitConfirmMs).toBe(2501)
   })
 
   it('normalizes enum time color and nullable coordinate values', () => {
@@ -83,11 +87,18 @@ describe('settings schema', () => {
   it('merges stored settings with defaults before normalizing', () => {
     const settings = mergeAndNormalizeSettings({
       blinkTimeoutSec: 60,
-      showFloatingBall: false
+      showFloatingBall: false,
+      sitTorsoRatioThreshold: 0.24,
+      sitKneeHipRatioThreshold: 0.2,
+      sitReleaseMs: 7000
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(60)
     expect(settings.showFloatingBall).toBe(false)
     expect(settings.sitTimeoutMin).toBe(DEFAULT_SETTINGS.sitTimeoutMin)
+    expect(settings.sitFaceHeightRatioThreshold).toBe(0.18)
+    expect(settings.sitTorsoRatioThreshold).toBe(0.24)
+    expect(settings.sitKneeHipRatioThreshold).toBe(0.2)
+    expect(settings.sitReleaseMs).toBe(7000)
   })
 })

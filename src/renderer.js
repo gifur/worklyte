@@ -30,6 +30,7 @@ import { createMotionActivityTracker } from './lib/motion-activity-tracker.js'
 import { createDetectionScheduler } from './lib/detection-scheduler.js'
 import { createDetectionLoopController } from './lib/detection-loop.js'
 import { getActivityPolicy } from './lib/activity-policy.js'
+import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 
@@ -1054,6 +1055,13 @@ let sittingStart = null
 let sitReminderActive = false
 let lastSitReminderAt = null
 let lastPoseSitting = null
+let faceSittingSignal = false
+let poseSittingSignal = false
+let lastPoseSittingSignalAt = 0
+const sittingStabilizer = createSittingStateStabilizer({
+  confirmMs: DEFAULTS.sitConfirmMs,
+  releaseMs: DEFAULTS.sitReleaseMs
+})
 let focusStart = null
 let totalFocusMsToday = 0
 let lastDrinkTime = Date.now()
@@ -1322,6 +1330,7 @@ async function onFaceResults(results) {
 
   if (!shouldProcessFaceFrame) {
     currentFaceLandmarks = null
+    updateFaceSittingSignal(null, now)
     if (!hasFace && !settings.presenceStateStabilization) {
       const now = Date.now()
       if (now - lastFaceSeenTime > 1000) {
@@ -1450,22 +1459,7 @@ async function onFaceResults(results) {
 
   updateBlinkStatus()
 
-  // 基于脸框判断是否坐着（占位）
-  const shouldUseFaceSittingFallback = !poseDetector && !modelManager.state.poseLoadPromise
-  if (shouldUseFaceSittingFallback) {
-    const faceBox = getFaceBoundingBox(landmarks)
-    const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
-    const thresholdPx = overlay.height * ratioThreshold
-    const isSitting = faceBox.height > thresholdPx
-    logHotPath('debug', 'face sitting detection', {
-      faceHeight: faceBox.height,
-      overlayHeight: overlay.height,
-      ratioThreshold,
-      thresholdPx,
-      isSitting
-    })
-    updateSitting(isSitting)
-  }
+  updateFaceSittingSignal(landmarks, now)
 
   // Update work time
   updateWorkTime()
@@ -1519,9 +1513,9 @@ function updatePresence (present) {
     // Reset drink timer so reminders don't fire for absence period
     lastDrinkTime = Date.now()
     logger.info('[PRESENCE] Presence regained — reset lastDrinkTime')
-    // Reset sitting timer so we don't carry over absence period
-    resetSittingTimer()
-    logger.info('[PRESENCE] Presence regained — reset sitting timer')
+    // Clear sitting state; face/pose signals will restart it after stabilization.
+    clearSittingTimer()
+    logger.info('[PRESENCE] Presence regained — cleared sitting timer')
   }
 
   // Persist a simple presence marker for external inspection when absent
@@ -1556,7 +1550,78 @@ function updateBlinkStatus () {
   sendFloatingData()
 }
 
+function getSittingStabilizationOptions() {
+  return {
+    confirmMs: settings.sitConfirmMs ?? DEFAULTS.sitConfirmMs,
+    releaseMs: settings.sitReleaseMs ?? DEFAULTS.sitReleaseMs
+  }
+}
+
+function getPoseSittingSignalMaxAgeMs() {
+  const poseIntervalMs = Number(settings.poseDetectionIntervalMs || DEFAULTS.poseDetectionIntervalMs)
+  return Math.max(2000, poseIntervalMs * 3)
+}
+
+function resetSittingDetectionState() {
+  faceSittingSignal = false
+  poseSittingSignal = false
+  lastPoseSittingSignalAt = 0
+  lastPoseSitting = null
+  sittingStabilizer.reset(false)
+}
+
+function updateSittingFromSignals(now = Date.now()) {
+  const poseSignalFresh = lastPoseSittingSignalAt > 0 && now - lastPoseSittingSignalAt <= getPoseSittingSignalMaxAgeMs()
+  const rawSitting = isPresent && (faceSittingSignal || (poseSignalFresh && poseSittingSignal))
+  const stabilized = sittingStabilizer.update(rawSitting, now, getSittingStabilizationOptions())
+
+  logHotPath('debug', '[SITTING] Signal update', {
+    rawSitting,
+    stableSitting: stabilized.current,
+    committed: stabilized.committed,
+    pendingSitting: stabilized.pendingSitting,
+    elapsedMs: stabilized.elapsedMs,
+    requiredDelayMs: stabilized.requiredDelayMs,
+    faceSittingSignal,
+    poseSittingSignal,
+    poseSignalFresh
+  })
+
+  if (stabilized.committed) {
+    updateSitting(stabilized.nextSitting)
+  }
+
+  return stabilized.current
+}
+
+function updateFaceSittingSignal(landmarks, now = Date.now()) {
+  if (!isPresent || !landmarks) {
+    faceSittingSignal = false
+    return updateSittingFromSignals(now)
+  }
+
+  const faceBox = getFaceBoundingBox(landmarks)
+  const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
+  const faceHeightRatio = overlay.height > 0 ? faceBox.height / overlay.height : 0
+  faceSittingSignal = faceHeightRatio >= ratioThreshold
+  logHotPath('debug', '[SITTING] Face sitting signal', {
+    faceHeight: faceBox.height,
+    overlayHeight: overlay.height,
+    faceHeightRatio,
+    ratioThreshold,
+    faceSittingSignal
+  })
+  return updateSittingFromSignals(now)
+}
+
+function updatePoseSittingSignal(isSitting, now = Date.now()) {
+  poseSittingSignal = isPresent && !!isSitting
+  lastPoseSittingSignalAt = now
+  return updateSittingFromSignals(now)
+}
+
 function clearSittingTimer() {
+  resetSittingDetectionState()
   sittingStart = null
   sitReminderActive = false
   lastSitReminderAt = null
@@ -2539,14 +2604,18 @@ function detectSittingByPose (pose) {
     return null
   }
 
-  const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, { torsoRatioThreshold: settings.sitFaceHeightRatioThreshold || DEFAULTS.sitFaceHeightRatioThreshold })
+  const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, {
+    torsoRatioThreshold: settings.sitTorsoRatioThreshold || DEFAULTS.sitTorsoRatioThreshold,
+    kneeHipRatio: settings.sitKneeHipRatioThreshold || DEFAULTS.sitKneeHipRatioThreshold
+  })
   if (res == null || res.isSitting === null) {
     logHotPath('debug', '[POSE] Not enough keypoints for sitting detection (delegated)')
+    updatePoseSittingSignal(false)
     return null
   }
   lastPoseSitting = res.isSitting
   logHotPath('debug', '[POSE] Sitting detection (delegated)', res)
-  updateSitting(res.isSitting)
+  updatePoseSittingSignal(res.isSitting)
   return res.isSitting
 }
 

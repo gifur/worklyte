@@ -1,7 +1,11 @@
 export const DEFAULT_SETTINGS = Object.freeze({
   blinkTimeoutSec: 30,
   sitTimeoutMin: 30,
-  sitFaceHeightRatioThreshold: 0.25,
+  sitFaceHeightRatioThreshold: 0.18,
+  sitTorsoRatioThreshold: 0.25,
+  sitKneeHipRatioThreshold: 0.22,
+  sitConfirmMs: 3000,
+  sitReleaseMs: 5000,
   focusPixelThreshold: 30,
   yawThresholdDeg: 15,
   focusConfirmFrames: 3,

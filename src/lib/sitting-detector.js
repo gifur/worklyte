@@ -1,6 +1,6 @@
 // 纯函数：基于像素坐标判断是否坐着，便于单元测试
 export function evaluateSittingFromPixels(points, height, options = {}) {
-  const opts = Object.assign({ torsoRatioThreshold: 0.28, kneeHipRatio: 0.22 }, options)
+  const opts = Object.assign({ torsoRatioThreshold: 0.25, kneeHipRatio: 0.22 }, options)
   const { leftHip, rightHip, leftShoulder, rightShoulder, leftKnee, rightKnee } = points
   if (!leftHip || !rightHip || !leftShoulder || !rightShoulder) {
     return { isSitting: null, reason: 'missing_points' }

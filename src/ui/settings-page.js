@@ -29,6 +29,10 @@ export function createSettingsPage({
       blinkTimeoutSec: Number(form.elements['blinkTimeoutSec'].value),
       sitTimeoutMin: Number(form.elements['sitTimeoutMin'].value),
       sitFaceHeightRatioThreshold: Number(form.elements['sitFaceHeightRatioThreshold'].value),
+      sitTorsoRatioThreshold: Number(form.elements['sitTorsoRatioThreshold']?.value || settings.sitTorsoRatioThreshold),
+      sitKneeHipRatioThreshold: Number(form.elements['sitKneeHipRatioThreshold']?.value || settings.sitKneeHipRatioThreshold),
+      sitConfirmMs: Number(form.elements['sitConfirmMs']?.value || settings.sitConfirmMs),
+      sitReleaseMs: Number(form.elements['sitReleaseMs']?.value || settings.sitReleaseMs),
       workTimeMorningStart: form.elements['workTimeMorningStart'].value || defaults.workTimeMorningStart,
       workTimeMorningEnd: form.elements['workTimeMorningEnd'].value || defaults.workTimeMorningEnd,
       workTimeAfternoonStart: form.elements['workTimeAfternoonStart'].value || defaults.workTimeAfternoonStart,
@@ -61,6 +65,10 @@ export function createSettingsPage({
     form.elements['blinkTimeoutSec'].value = settings.blinkTimeoutSec
     form.elements['sitTimeoutMin'].value = settings.sitTimeoutMin
     form.elements['sitFaceHeightRatioThreshold'].value = settings.sitFaceHeightRatioThreshold
+    if (form.elements['sitTorsoRatioThreshold']) form.elements['sitTorsoRatioThreshold'].value = settings.sitTorsoRatioThreshold
+    if (form.elements['sitKneeHipRatioThreshold']) form.elements['sitKneeHipRatioThreshold'].value = settings.sitKneeHipRatioThreshold
+    if (form.elements['sitConfirmMs']) form.elements['sitConfirmMs'].value = settings.sitConfirmMs
+    if (form.elements['sitReleaseMs']) form.elements['sitReleaseMs'].value = settings.sitReleaseMs
     form.elements['workTimeMorningStart'].value = settings.workTimeMorningStart
     form.elements['workTimeMorningEnd'].value = settings.workTimeMorningEnd
     form.elements['workTimeAfternoonStart'].value = settings.workTimeAfternoonStart
