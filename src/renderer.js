@@ -1589,6 +1589,8 @@ function updateSittingFromSignals(now = Date.now()) {
 
   if (stabilized.committed) {
     updateSitting(stabilized.nextSitting)
+  } else if (stabilized.current) {
+    updateSitting(true)
   }
 
   return stabilized.current
