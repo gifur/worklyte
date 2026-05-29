@@ -9,6 +9,12 @@
     "start": "node ./scripts/start-electron.js",
     "start:no-gpu": "node ./scripts/start-electron.js -- --disable-gpu --disable-gpu-compositing",
     "install-deps": "npm install",
+    "tailwind:build": "tailwindcss -i ./src/styles.input.css -o ./src/styles.css --minify",
+    "tailwind:watch": "tailwindcss -i ./src/styles.input.css -o ./src/styles.css --watch",
+    "prestart": "npm run tailwind:build",
+    "prestart:no-gpu": "npm run tailwind:build",
+    "predev": "npm run tailwind:build",
+    "prebuild": "npm run tailwind:build",
     "dev": "cross-env NODE_ENV=development node ./scripts/start-electron.js --trace-warnings --trace-deprecation --enable-logging --remote-debugging-port=9222",
     "build": "electron-builder --win",
     "test": "vitest run",
@@ -28,9 +34,11 @@
   "icon": "build/icon.ico",
   "author": "润物无声/Movv <guifaliao@hotmail.com>",
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.0",
     "cross-env": "^10.1.0",
     "electron": "^41.4.0",
     "electron-builder": "^26.8.1",
+    "tailwindcss": "^4.3.0",
     "vitest": "^4.1.5"
   },
   "dependencies": {
