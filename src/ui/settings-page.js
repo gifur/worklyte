@@ -1,5 +1,7 @@
 export function createSettingsPage({
   form,
+  autoStartStatusEl,
+  restoreDefaultsBtn,
   defaults,
   getSettings,
   setSettings,
@@ -8,7 +10,7 @@ export function createSettingsPage({
   primaryDefaultThreshold
 }) {
   function updateAutoStartStatus() {
-    const statusEl = document.getElementById('autoStartStatus')
+    const statusEl = autoStartStatusEl
     if (!statusEl) return
 
     const settings = getSettings()
@@ -107,10 +109,21 @@ export function createSettingsPage({
     })
   }
 
+  function attachSubmit(handler) {
+    if (!form) return
+    form.addEventListener('submit', handler)
+  }
+
+  function attachRestoreDefaults(handler) {
+    restoreDefaultsBtn?.addEventListener('click', handler)
+  }
+
   return {
     applySettingsFromForm,
     populateSettingsForm,
     updateAutoStartStatus,
-    attachDirtyTracking
+    attachDirtyTracking,
+    attachSubmit,
+    attachRestoreDefaults
   }
 }

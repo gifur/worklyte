@@ -15,6 +15,7 @@ import { mergeAndNormalizeSettings, normalizeSettings } from './lib/settings-sch
 import { formatDuration } from './lib/time-format.js'
 import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
+import { createMainView } from './ui/main-view.js'
 import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog.js'
 import { createNavigation } from './ui/navigation.js'
 import { createSettingsPage } from './ui/settings-page.js'
@@ -51,6 +52,7 @@ const settingsPage = document.getElementById('settingsPage')
 const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
+const restoreDefaultsBtn = document.getElementById('restoreDefaults')
 const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
 const trainDrinkActionMainBtn = document.getElementById('trainDrinkActionMainBtn')
@@ -72,6 +74,7 @@ const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
 const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
 const diagnosticsDetailsEl = document.getElementById('diagnosticsDetails')
 const refreshDiagnosticsBtn = document.getElementById('refreshDiagnosticsBtn')
+const autoStartStatusEl = document.getElementById('autoStartStatus')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayModeSelect = document.getElementById('delayMode')
@@ -99,6 +102,35 @@ const confirmCheckboxLabel = document.getElementById('confirmCheckboxLabel')
 const confirmCheckbox = document.getElementById('confirmCheckbox')
 const confirmCheckboxText = document.getElementById('confirmCheckboxText')
 const confirmActions = document.getElementById('confirmActions')
+
+const mainView = createMainView({
+  elements: {
+    statusPresence,
+    statusBlink,
+    statusDrink,
+    statusSit,
+    statusFocus,
+    statusWorkTime,
+    statusActivity,
+    diagPresence,
+    diagBlink,
+    diagDrink,
+    diagSit,
+    diagFocus,
+    diagnosticsDetailsEl,
+    modeStatus,
+    toggleModeBtn,
+    delayModeSelect,
+    delayButton,
+    refreshDiagnosticsBtn,
+    primaryFaceStatusEl,
+    drinkTemplateStatusEl,
+    trainDrinkActionMainBtn,
+    aboutAuthorEl,
+    aboutVersionEl,
+    appVersionEl
+  }
+})
 
 const statusMessages = createStatusMessageController(statusMessage)
 const showStatusMessage = statusMessages.show
@@ -203,15 +235,14 @@ function sendFloatingData(force = false) {
 } 
 
 function updateModeUI() {
-  if (!modeStatus || !toggleModeBtn) return
-  modeStatus.textContent = getModeDisplayText()
-  toggleModeBtn.textContent = manualDndActive ? '切换到检测' : '切换到勿扰'
+  mainView.updateMode({
+    label: getModeDisplayText(),
+    manualDndActive
+  })
 }
 
-function setStatusText(element, text) {
-  if (element) {
-    element.textContent = text
-  }
+function setStatusText(key, text) {
+  mainView.setStatus(key, text)
 }
 
 function isDelayActive(now = Date.now()) {
@@ -309,9 +340,9 @@ function refreshEffectiveMode(reason = '') {
   if (currentMode === previousMode) {
     if (isDetectionPaused()) {
       const label = getModeDisplayText()
-      setStatusText(statusBlink, `${label} 已暂停`)
-      setStatusText(statusSit, `${label} 已暂停`)
-      setStatusText(statusFocus, `${label} 已暂停`)
+      setStatusText('blink', `${label} 已暂停`)
+      setStatusText('sit', `${label} 已暂停`)
+      setStatusText('focus', `${label} 已暂停`)
     }
     if (currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
@@ -326,18 +357,18 @@ function refreshEffectiveMode(reason = '') {
     stopDetectionLoop()
     resetBlinkTimer()
     const label = getModeDisplayText()
-    setStatusText(statusBlink, `${label} 已暂停`)
-    setStatusText(statusSit, `${label} 已暂停`)
-    setStatusText(statusFocus, `${label} 已暂停`)
+    setStatusText('blink', `${label} 已暂停`)
+    setStatusText('sit', `${label} 已暂停`)
+    setStatusText('focus', `${label} 已暂停`)
   } else {
     detectionScheduler.markUserOperation(Date.now())
     motionActivityTracker.markActive(Date.now())
     stopDetectionLoop()
     logger.info('switching to detect mode; resetting blink timer')
     resetBlinkTimer()
-    setStatusText(statusBlink, '正在检测...')
-    setStatusText(statusSit, '正在检测...')
-    setStatusText(statusFocus, '正在检测...')
+    setStatusText('blink', '正在检测...')
+    setStatusText('sit', '正在检测...')
+    setStatusText('focus', '正在检测...')
     startDetectionLoop()
   }
   sendFloatingData(true)
@@ -445,20 +476,8 @@ const motionActivityTracker = createMotionActivityTracker()
 const detectionScheduler = createDetectionScheduler()
 
 const diagnosticsUI = createDiagnosticsUI({
-  diagnosticEls: {
-    presence: diagPresence,
-    blink: diagBlink,
-    drink: diagDrink,
-    sit: diagSit,
-    focus: diagFocus
-  },
-  statusEls: {
-    presence: statusPresence,
-    blink: statusBlink,
-    drink: statusDrink,
-    sit: statusSit,
-    focus: statusFocus
-  }
+  diagnosticEls: mainView.diagnosticEls,
+  statusEls: mainView.statusEls
 })
 
 function setDiagnosticStatus(key, status, message = '') {
@@ -507,24 +526,7 @@ function getDiagnosticStatusLabel(status) {
   return labels[status] || status || '未知'
 }
 
-function createDiagnosticDetailItem(title, status, message) {
-  const item = document.createElement('div')
-  item.className = 'diagnostics-detail-item'
-  item.dataset.status = status || 'unknown'
-
-  const label = document.createElement('strong')
-  label.textContent = `${title}：${getDiagnosticStatusLabel(status)}`
-
-  const detail = document.createElement('span')
-  detail.textContent = message || '暂无详情'
-
-  item.appendChild(label)
-  item.appendChild(detail)
-  return item
-}
-
 function updateDiagnosticsDetailsUI() {
-  if (!diagnosticsDetailsEl) return
   const snapshot = diagnosticsUI.getSnapshot()
   const groups = getDrinkTemplateGroups()
   const items = [
@@ -551,9 +553,7 @@ function updateDiagnosticsDetailsUI() {
     }]
   ]
 
-  diagnosticsDetailsEl.replaceChildren(...items.map(([title, info]) => (
-    createDiagnosticDetailItem(title, info?.status, info?.message)
-  )))
+  mainView.renderDiagnosticsDetails(items, getDiagnosticStatusLabel)
 }
 
 async function loadSettings () {
@@ -666,9 +666,7 @@ function loadPackageInfo() {
   if (!window.electronAPI?.getPackageInfo) return
   window.electronAPI.getPackageInfo().then(info => {
     if (info) {
-      if (aboutAuthorEl) aboutAuthorEl.textContent = info.author || '未知'
-      if (aboutVersionEl) aboutVersionEl.textContent = info.version || '1.0.0'
-      if (appVersionEl) appVersionEl.textContent = info.version || '1.0.0'
+      mainView.setAboutInfo(info)
       logger.info('Loaded package info:', info)
     }
   }).catch(err => {
@@ -678,16 +676,16 @@ function loadPackageInfo() {
 
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。'
+    mainView.setPrimaryFaceStatus('可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。')
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
   } else if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = '当前用户锁定数据来自旧版几何匹配，请重新登记当前用户以启用更准确的人脸识别。'
+    mainView.setPrimaryFaceStatus('当前用户锁定数据来自旧版几何匹配，请重新登记当前用户以启用更准确的人脸识别。')
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   } else {
     const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
-    if (primaryFaceStatusEl) primaryFaceStatusEl.textContent = `当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`
+    mainView.setPrimaryFaceStatus(`当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`)
     primaryLockEnabled = true
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
@@ -899,11 +897,9 @@ function attachEvents () {
 
   navigationController.attachNavEvents()
   settingsPageController.attachDirtyTracking()
-  if (refreshDiagnosticsBtn) {
-    refreshDiagnosticsBtn.addEventListener('click', updateDiagnosticsDetailsUI)
-  }
+  mainView.attachRefreshDiagnostics(updateDiagnosticsDetailsUI)
 
-  settingsForm.addEventListener('submit', async (event) => {
+  settingsPageController.attachSubmit(async (event) => {
     event.preventDefault()
     applySettingsFromForm()
     await saveSettings()
@@ -916,27 +912,24 @@ function attachEvents () {
     showTimedStatusMessage('设置已保存')
   })
 
-  const restoreDefaultsBtn = document.getElementById('restoreDefaults')
-  if (restoreDefaultsBtn) {
-    restoreDefaultsBtn.addEventListener('click', async () => {
-      const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
-      if (confirmed) {
-        logger.info('User confirmed restoring settings to defaults')
-        const newSettings = await window.electronAPI.resetSettings()
-        logger.info('Reset settings returned:', newSettings)
-        settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
-        logger.info('Settings object updated to:', settings)
-        manualDndActive = settings.mode === 'dnd'
-        refreshEffectiveMode('settings-reset')
-        populateSettingsForm()
-        updateAutoStartStatus()
-        showTimedStatusMessage('已还原到默认设置')
-        logger.info('Settings restored to defaults, UI updated')
-      } else {
-        logger.info('User cancelled restoring settings to defaults')
-      }
-    })
-  }
+  settingsPageController.attachRestoreDefaults(async () => {
+    const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
+    if (confirmed) {
+      logger.info('User confirmed restoring settings to defaults')
+      const newSettings = await window.electronAPI.resetSettings()
+      logger.info('Reset settings returned:', newSettings)
+      settings = mergeAndNormalizeSettings(newSettings, DEFAULTS)
+      logger.info('Settings object updated to:', settings)
+      manualDndActive = settings.mode === 'dnd'
+      refreshEffectiveMode('settings-reset')
+      populateSettingsForm()
+      updateAutoStartStatus()
+      showTimedStatusMessage('已还原到默认设置')
+      logger.info('Settings restored to defaults, UI updated')
+    } else {
+      logger.info('User cancelled restoring settings to defaults')
+    }
+  })
 
   toggleVideo.addEventListener('change', () => {
     if (toggleVideo.checked) video.style.display = 'block'
@@ -950,11 +943,9 @@ function attachEvents () {
     })
   }
 
-  if (toggleModeBtn) {
-    toggleModeBtn.addEventListener('click', () => {
-      setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
-    })
-  }
+  mainView.attachModeToggle(() => {
+    setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
+  })
 
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({
@@ -1024,19 +1015,16 @@ function attachEvents () {
   if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
 
-  if (delayButton && delayModeSelect) {
-    delayButton.addEventListener('click', () => {
-      const option = delayModeSelect.value
-      if (option === 'midnight') {
-        applyDelay(option)
-        return
-      }
-      const minutes = Number(option)
-      if (Number.isFinite(minutes) && minutes > 0) {
-        applyDelay(minutes)
-      }
-    })
-  }
+  mainView.attachDelay(option => {
+    if (option === 'midnight') {
+      applyDelay(option)
+      return
+    }
+    const minutes = Number(option)
+    if (Number.isFinite(minutes) && minutes > 0) {
+      applyDelay(minutes)
+    }
+  })
 }
 
 // detection state
@@ -1124,6 +1112,8 @@ const presenceStabilizer = createPresenceStabilizer()
 
 const settingsPageController = createSettingsPage({
   form: settingsForm,
+  autoStartStatusEl,
+  restoreDefaultsBtn,
   defaults: DEFAULTS,
   getSettings: () => settings,
   setSettings: nextSettings => {
@@ -1476,7 +1466,7 @@ function stopDetectionLoop () {
   detectionLoop?.stop()
 }
 function updatePresence (present) {
-  statusPresence.textContent = `状态：${present ? '有人' : '无人'}`
+  mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
 
   const now = Date.now()
   // If no change, just update display and return
@@ -1538,9 +1528,9 @@ function updateBlinkStatus () {
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   logHotPath('debug', `[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
-    statusBlink.textContent = '刚刚有眨眼'
+    mainView.setBlinkStatus('刚刚有眨眼')
   } else {
-    statusBlink.textContent = `未眨眼：${formatDuration(sinceBlink, 's')}`
+    mainView.setBlinkStatus(`未眨眼：${formatDuration(sinceBlink, 's')}`)
   }
   if (sinceBlink > (settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec)) {
     logger.info(`[BLINK] Triggering blink reminder`)
@@ -1652,7 +1642,7 @@ function updateSitting (isSitting) {
     }
 
     const elapsedMin = (now - sittingStart) / 1000 / 60
-    statusSit.textContent = `久坐：${formatDuration(elapsedMin, 'm')}`
+    mainView.setSitStatus(`久坐：${formatDuration(elapsedMin, 'm')}`)
 
     if (currentMode === 'detect') {
       if (!sitReminderActive && elapsedMin >= threshold) {
@@ -1691,14 +1681,14 @@ function updateSitting (isSitting) {
     sittingStart = null
     sitReminderActive = false
     lastSitReminderAt = null
-    statusSit.textContent = '久坐：0秒'
+    mainView.setSitStatus('久坐：0秒')
   }
 
   sendFloatingData()
 }
 
 function updateFocus (isFocused) {
-  statusFocus.textContent = isFocused ? '注视中' : '未注视'
+  mainView.setFocusStatus(isFocused ? '注视中' : '未注视')
   if (!isFocused && currentMode === 'detect') {
     // 在检测模式下，未注视也可以继续跟踪状态
     logHotPath('debug', 'focus lost, continuing detection')
@@ -2080,7 +2070,7 @@ function updateDrinkTemplateStatusUI() {
   const text = groups.totalCount > 0
     ? `已学习喝水模板：正样本 ${groups.positiveCount} 个，防误判样本 ${groups.negativeCount} 个${latestText}`
     : '未学习喝水动作模板'
-  if (drinkTemplateStatusEl) drinkTemplateStatusEl.textContent = text
+  mainView.setDrinkTemplateStatus(text)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = groups.totalCount === 0 || drinkTrainingActive
 }
 
@@ -2212,7 +2202,7 @@ function clearDrinkTrainingTimers() {
 
 function setDrinkTrainingButton(label, disabled = false) {
   if (!trainDrinkActionMainBtn) return
-  trainDrinkActionMainBtn.textContent = label
+  mainView.setTrainDrinkActionLabel(label)
   trainDrinkActionMainBtn.disabled = disabled
   updateDrinkTemplateStatusUI()
 }
@@ -2800,21 +2790,18 @@ function isWorkTime() {
 
 function updateWorkTimeDisplay() {
   const worktime = worktimeTracker.getSnapshot()
-  statusWorkTime.textContent = `正常：${formatDuration(worktime.dailyWorkTime, 'm')}\n加班：${formatDuration(worktime.dailyOvertime, 'm')}`
-  statusWorkTime.style.whiteSpace = "pre-wrap"
+  mainView.setWorkTimeStatus(`正常：${formatDuration(worktime.dailyWorkTime, 'm')}\n加班：${formatDuration(worktime.dailyOvertime, 'm')}`)
 }
 
 function updateActivityDisplay() {
   const lastEnter = lastPresenceTime ? new Date(lastPresenceTime).toLocaleTimeString() : '-'
   const lastLeave = lastAbsenceTime ? new Date(lastAbsenceTime).toLocaleTimeString() : '-'
-  statusActivity.textContent = `最后进入：${lastEnter}\n最后离开：${lastLeave}`
-  statusActivity.style.whiteSpace = "pre-wrap"
+  mainView.setActivityStatus(`最后进入：${lastEnter}\n最后离开：${lastLeave}`)
 }
 
 function updateDrinkStatus() {
-  if (!statusDrink) return
   if (!isPresent) {
-    statusDrink.textContent = '无人：暂停'
+    mainView.setDrinkStatus('无人：暂停')
     return
   }
   const sinceLastDrink = (Date.now() - lastDrinkTime) / 1000
@@ -2827,11 +2814,10 @@ function updateDrinkStatus() {
     ? `\n模板：正 ${groups.positiveCount} 个，防误判 ${groups.negativeCount} 个${matchInfo}`
     : '\n模板：未学习'
   if (sinceLastDrink < 20) {
-    statusDrink.textContent = `刚刚喝过水${templateInfo}`
+    mainView.setDrinkStatus(`刚刚喝过水${templateInfo}`)
   } else {
-    statusDrink.textContent = `未喝水：${formatDuration(sinceDrinkMin, 'm')}${templateInfo}`
+    mainView.setDrinkStatus(`未喝水：${formatDuration(sinceDrinkMin, 'm')}${templateInfo}`)
   }
-  statusDrink.style.whiteSpace = 'pre-wrap'
 }
 
 async function setup () {
