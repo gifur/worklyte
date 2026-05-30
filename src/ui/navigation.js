@@ -34,7 +34,7 @@ export function createNavigation({
       nav.classList.toggle('active', page === pageId)
     })
 
-    if (pageId === 'settingsPage') onDiagnosticsPageShown()
+    if (pageId === 'diagnosticsPage') onDiagnosticsPageShown()
     if (pageId === 'statsPage') onStatsPageSelected()
     logger.info(`Page switched to: ${pageId}`)
     return true
@@ -68,6 +68,11 @@ export function createNavigation({
       navItems.settingsPage.addEventListener('click', () => {
         onSettingsPageSelected()
         showPage('settingsPage')
+      })
+    }
+    if (navItems.diagnosticsPage) {
+      navItems.diagnosticsPage.addEventListener('click', () => {
+        showPage('diagnosticsPage')
       })
     }
     if (navItems.statsPage) {

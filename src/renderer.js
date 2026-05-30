@@ -46,11 +46,13 @@ const toggleOverlay = document.getElementById('toggleOverlay')
 const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
 const backToMainBtn = document.getElementById('backToMainBtn')
 const navSettings = document.getElementById('navSettings')
+const navDiagnostics = document.getElementById('navDiagnostics')
 const navStats = document.getElementById('navStats')
 const navAbout = document.getElementById('navAbout')
 const mainPage = document.getElementById('mainPage')
 const secondaryPage = document.getElementById('secondaryPage')
 const settingsPage = document.getElementById('settingsPage')
+const diagnosticsPage = document.getElementById('diagnosticsPage')
 const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
@@ -1166,11 +1168,13 @@ const notifyReminder = reminderService.notifyReminder
 const navigationController = createNavigation({
   pages: {
     settingsPage,
+    diagnosticsPage,
     statsPage,
     aboutPage
   },
   navItems: {
     settingsPage: navSettings,
+    diagnosticsPage: navDiagnostics,
     statsPage: navStats,
     aboutPage: navAbout
   },

@@ -29,11 +29,13 @@ describe('navigation adapter', () => {
   it('switches active page and nav item without touching page business logic', async () => {
     const pages = {
       settingsPage: element('settingsPage'),
+      diagnosticsPage: element('diagnosticsPage'),
       statsPage: element('statsPage'),
       aboutPage: element('aboutPage')
     }
     const navItems = {
       settingsPage: element('navSettings'),
+      diagnosticsPage: element('navDiagnostics'),
       statsPage: element('navStats'),
       aboutPage: element('navAbout')
     }
@@ -53,14 +55,41 @@ describe('navigation adapter', () => {
     expect(onStatsPageSelected).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes diagnostics only when the diagnostics page is shown', async () => {
+    const pages = {
+      settingsPage: element('settingsPage'),
+      diagnosticsPage: element('diagnosticsPage')
+    }
+    const navItems = {
+      settingsPage: element('navSettings'),
+      diagnosticsPage: element('navDiagnostics')
+    }
+    const onDiagnosticsPageShown = vi.fn()
+    const navigation = createNavigation({
+      pages,
+      navItems,
+      settingsPage: pages.settingsPage,
+      onDiagnosticsPageShown
+    })
+
+    await navigation.showPage('settingsPage')
+    await navigation.showPage('diagnosticsPage')
+
+    expect(onDiagnosticsPageShown).toHaveBeenCalledTimes(1)
+    expect(pages.diagnosticsPage.classList.contains('active')).toBe(true)
+    expect(navItems.diagnosticsPage.classList.contains('active')).toBe(true)
+  })
+
   it('blocks leaving dirty settings when the discard confirmation is rejected', async () => {
     const pages = {
       settingsPage: element('settingsPage'),
+      diagnosticsPage: element('diagnosticsPage'),
       statsPage: element('statsPage')
     }
     pages.settingsPage.classList.add('active')
     const navItems = {
       settingsPage: element('navSettings'),
+      diagnosticsPage: element('navDiagnostics'),
       statsPage: element('navStats')
     }
     const confirmDiscardChanges = vi.fn(async () => false)
@@ -82,11 +111,13 @@ describe('navigation adapter', () => {
   it('wires nav click handlers to page switching callbacks', () => {
     const pages = {
       settingsPage: element('settingsPage'),
+      diagnosticsPage: element('diagnosticsPage'),
       statsPage: element('statsPage'),
       aboutPage: element('aboutPage')
     }
     const navItems = {
       settingsPage: element('navSettings'),
+      diagnosticsPage: element('navDiagnostics'),
       statsPage: element('navStats'),
       aboutPage: element('navAbout')
     }
@@ -103,6 +134,8 @@ describe('navigation adapter', () => {
 
     expect(onSettingsPageSelected).toHaveBeenCalledTimes(1)
     expect(pages.settingsPage.classList.contains('active')).toBe(true)
+    navItems.diagnosticsPage.listeners.click()
+    expect(pages.diagnosticsPage.classList.contains('active')).toBe(true)
   })
 
   it('opens secondary settings hub and returns to the main page', async () => {
@@ -113,11 +146,13 @@ describe('navigation adapter', () => {
     const backButton = element('backToMainBtn')
     const pages = {
       settingsPage: element('settingsPage'),
+      diagnosticsPage: element('diagnosticsPage'),
       statsPage: element('statsPage'),
       aboutPage: element('aboutPage')
     }
     const navItems = {
       settingsPage: element('navSettings'),
+      diagnosticsPage: element('navDiagnostics'),
       statsPage: element('navStats'),
       aboutPage: element('navAbout')
     }
