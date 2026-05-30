@@ -7,8 +7,16 @@ function createElementStub() {
     className: '',
     dataset: {},
     style: {},
+    attributes: {},
+    innerHTML: '',
     children: [],
     listeners: {},
+    setAttribute(name, value) {
+      this.attributes[name] = value
+    },
+    getAttribute(name) {
+      return this.attributes[name]
+    },
     appendChild(child) {
       this.children.push(child)
     },
@@ -37,11 +45,20 @@ describe('main view adapter', () => {
 
     view.updateMode({ label: '检测', manualDndActive: false })
     expect(modeStatus.textContent).toBe('检测')
-    expect(toggleModeBtn.textContent).toBe('切换到勿扰')
+    expect(toggleModeBtn.textContent).toBe('')
+    expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('切换到勿扰')
+    expect(toggleModeBtn.getAttribute('aria-label')).toBe('切换到勿扰')
+    expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('dnd')
+    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 1109 1024"')
 
     view.updateMode({ label: '勿扰', manualDndActive: true })
     expect(modeStatus.textContent).toBe('勿扰')
-    expect(toggleModeBtn.textContent).toBe('切换到检测')
+    expect(toggleModeBtn.textContent).toBe('')
+    expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('切换到检测')
+    expect(toggleModeBtn.getAttribute('aria-label')).toBe('切换到检测')
+    expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('detect')
+    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 1024 1024"')
+    expect(toggleModeBtn.innerHTML).toContain('M640 938.666667')
   })
 
   it('preserves pre-wrap formatting for multiline status fields', () => {

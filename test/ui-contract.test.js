@@ -90,6 +90,9 @@ describe('UI DOM contract', () => {
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
+    expect(indexHtml).toContain('mode-toggle-icon')
+    expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
     expect(hasId(indexHtml, 'delayMode')).toBe(false)
     expect(hasId(indexHtml, 'delayButton')).toBe(false)
     ;['--', 'delay-cycle-icon', 'M505.563429 49.298286'].forEach(text => expect(indexHtml).toContain(text))
