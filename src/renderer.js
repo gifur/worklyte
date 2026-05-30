@@ -36,7 +36,10 @@ import { getActivityPolicy } from './lib/activity-policy.js'
 import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
+const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
+const STARTUP_OVERLAY_POLL_MS = 100
 
+const startupOverlay = document.getElementById('startupOverlay')
 const video = document.getElementById('video')
 const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
@@ -91,6 +94,30 @@ const delayCycleLabel = document.getElementById('delayCycleLabel')
 const delayCountdownText = document.getElementById('delayCountdownText')
 
 topBarActions?.appendChild(openSettingsHubBtn)
+
+function hideStartupOverlay() {
+  if (!startupOverlay) return
+  startupOverlay.classList.add('startup-overlay-hidden')
+  startupOverlay.setAttribute('aria-hidden', 'true')
+  setTimeout(() => {
+    startupOverlay.remove()
+  }, 320)
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function waitForStartupDetectionReady({ timeoutMs = STARTUP_OVERLAY_MAX_WAIT_MS } = {}) {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    if (currentMode !== 'detect') return 'mode-not-detect'
+    if (!video?.srcObject) return 'camera-stopped'
+    if (isDetectionLoopActive()) return 'ready'
+    await wait(STARTUP_OVERLAY_POLL_MS)
+  }
+  return 'timeout'
+}
 
 // Stats page elements
 const dateRangeInput = document.getElementById('dateRange')
@@ -2926,9 +2953,6 @@ async function setup () {
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
-  void autoStartCamera().catch(err => {
-    logger.warn('Auto camera start failed', err)
-  })
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
@@ -2945,6 +2969,18 @@ async function setup () {
       startDetectionLoop()
     }
   })
+
+  const cameraStarted = await autoStartCamera().catch(err => {
+    logger.warn('Auto camera start failed', err)
+    return false
+  })
+  if (cameraStarted && currentMode === 'detect') {
+    const startupState = await waitForStartupDetectionReady()
+    if (startupState !== 'ready') {
+      logger.warn(`Startup overlay dismissed before detection loop became active: ${startupState}`)
+    }
+  }
+  hideStartupOverlay()
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
@@ -3018,3 +3054,7 @@ window.worklyteSmokeTest = {
 }
 
 setup()
+  .catch(err => {
+    logger.error('Setup failed', err)
+    hideStartupOverlay()
+  })

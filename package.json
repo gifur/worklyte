@@ -68,6 +68,7 @@
       "app/**/*",
       "src/**/*",
       "assets/app-icons/icon.ico",
+      "assets/app-icons/trayon.jpeg",
       "assets/models/**/*",
       "assets/QRCode.png",
       "assets/face-api.min.js",

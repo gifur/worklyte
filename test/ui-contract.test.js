@@ -23,6 +23,7 @@ describe('UI DOM contract', () => {
     const ids = [
       'video',
       'overlay',
+      'startupOverlay',
       'cameraSelect',
       'btnStart',
       'mainControlsMenuBtn',
