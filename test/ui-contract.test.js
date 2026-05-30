@@ -25,7 +25,6 @@ describe('UI DOM contract', () => {
       'overlay',
       'cameraSelect',
       'btnStart',
-      'btnStop',
       'toggleVideo',
       'toggleOverlay',
       'navSettings',
@@ -44,6 +43,7 @@ describe('UI DOM contract', () => {
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
+    expect(hasId(indexHtml, 'btnStop')).toBe(false)
     expect(indexHtml).toMatch(/<video\b[^>]*\bid=["']video["'][^>]*\bautoplay\b[^>]*\bplaysinline\b[^>]*\bmuted\b/)
     expect(indexHtml).toMatch(/<canvas\b[^>]*\bid=["']overlay["']/)
   })

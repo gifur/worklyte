@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCameraController } from '../src/lib/camera-controller.js'
+
+function createSelectStub() {
+  const options = []
+  return {
+    options,
+    value: '',
+    appendChild(option) {
+      options.push(option)
+    },
+    set innerHTML(value) {
+      options.length = 0
+    },
+    get innerHTML() {
+      return ''
+    }
+  }
+}
+
+function createVideoStub() {
+  return {
+    srcObject: null,
+    muted: false,
+    paused: true,
+    style: {},
+    setAttribute: vi.fn(),
+    play: vi.fn(async function play() {
+      this.paused = false
+    }),
+    pause: vi.fn(function pause() {
+      this.paused = true
+    })
+  }
+}
+
+function createController({ cameras = [], stream = null, onCameraStateChange = vi.fn() } = {}) {
+  const video = createVideoStub()
+  const cameraSelect = createSelectStub()
+  const mediaStream = stream || {
+    getTracks: () => [{ stop: vi.fn() }]
+  }
+
+  vi.stubGlobal('document', {
+    createElement: () => ({ value: '', textContent: '' })
+  })
+  vi.stubGlobal('window', {
+    electronAPI: {
+      listCameras: vi.fn().mockResolvedValue(cameras)
+    }
+  })
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getUserMedia: vi.fn().mockResolvedValue(mediaStream)
+    }
+  })
+
+  const controller = createCameraController({
+    video,
+    overlay: {},
+    cameraSelect,
+    toggleVideo: { checked: true },
+    getCurrentMode: () => 'dnd',
+    startDetectionLoop: vi.fn(),
+    stopDetectionLoop: vi.fn(),
+    onCameraStateChange
+  })
+
+  return { controller, video, cameraSelect, onCameraStateChange, mediaStream }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('camera controller UI state', () => {
+  it('reports unavailable toggle state when no cameras are listed', async () => {
+    const { controller, onCameraStateChange } = createController({ cameras: [] })
+
+    await controller.listCameras()
+
+    expect(onCameraStateChange).toHaveBeenLastCalledWith({
+      hasCameras: false,
+      isRunning: false
+    })
+  })
+
+  it('reports running state after start and stopped state after stop', async () => {
+    const track = { stop: vi.fn() }
+    const { controller, onCameraStateChange, video } = createController({
+      cameras: [{ deviceId: 'camera-1', label: 'Camera 1' }],
+      stream: { getTracks: () => [track] }
+    })
+
+    await controller.listCameras()
+    await controller.startCamera()
+
+    expect(video.srcObject).toBeTruthy()
+    expect(onCameraStateChange).toHaveBeenLastCalledWith({
+      hasCameras: true,
+      isRunning: true
+    })
+
+    controller.stopCamera()
+
+    expect(track.stop).toHaveBeenCalled()
+    expect(video.srcObject).toBeNull()
+    expect(onCameraStateChange).toHaveBeenLastCalledWith({
+      hasCameras: true,
+      isRunning: false
+    })
+  })
+})

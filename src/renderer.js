@@ -40,7 +40,6 @@ const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
-const btnStop = document.getElementById('btnStop')
 const toggleVideo = document.getElementById('toggleVideo')
 const toggleOverlay = document.getElementById('toggleOverlay')
 const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
@@ -886,6 +885,11 @@ async function runSmokeModelChecks() {
 
 function attachEvents () {
   btnStart.addEventListener('click', async () => {
+    if (btnStart.disabled) return
+    if (video.srcObject) {
+      stopCamera()
+      return
+    }
     try {
       detectionScheduler.markUserOperation(Date.now())
       motionActivityTracker.markActive(Date.now())
@@ -893,10 +897,6 @@ function attachEvents () {
     } catch (err) {
       logger.warn('Manual camera start failed', err)
     }
-  })
-
-  btnStop.addEventListener('click', () => {
-    stopCamera()
   })
 
   navigationController.attachNavEvents()
@@ -1218,6 +1218,7 @@ const cameraController = createCameraController({
   hideStatusMessage,
   notifyReminder,
   setDiagnosticStatus,
+  onCameraStateChange: updateCameraToggleButton,
   getErrorMessage
 })
 const autoStartCamera = cameraController.autoStartCamera
@@ -1225,6 +1226,19 @@ const ensureVideoPlaying = cameraController.ensureVideoPlaying
 const startCamera = cameraController.startCamera
 const stopCamera = cameraController.stopCamera
 const resizeCanvas = cameraController.resizeCanvas
+
+function updateCameraToggleButton({ hasCameras, isRunning } = {}) {
+  if (!btnStart) return
+  const cameraAvailable = hasCameras ?? Boolean(cameraSelect?.options?.length)
+  const cameraRunning = isRunning ?? Boolean(video.srcObject)
+
+  btnStart.disabled = !cameraAvailable
+  btnStart.textContent = cameraAvailable
+    ? (cameraRunning ? '关闭摄像头' : '开启摄像头')
+    : '未检测到摄像头'
+  btnStart.classList.toggle('secondary', cameraAvailable && cameraRunning)
+  btnStart.classList.toggle('primary', !cameraAvailable || !cameraRunning)
+}
 
 detectionLoop = createDetectionLoopController({
   video,

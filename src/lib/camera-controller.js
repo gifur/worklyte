@@ -18,8 +18,16 @@ export function createCameraController({
   hideStatusMessage = () => {},
   notifyReminder = () => {},
   setDiagnosticStatus = () => {},
+  onCameraStateChange = () => {},
   getErrorMessage = err => err?.message || String(err)
 }) {
+  function emitCameraState() {
+    onCameraStateChange({
+      hasCameras: Boolean(cameraSelect?.options?.length),
+      isRunning: Boolean(video.srcObject)
+    })
+  }
+
   async function listCameras() {
     const cams = await window.electronAPI.listCameras()
     cameraSelect.innerHTML = ''
@@ -29,6 +37,7 @@ export function createCameraController({
       opt.textContent = c.label || c.deviceId
       cameraSelect.appendChild(opt)
     })
+    emitCameraState()
     return cams
   }
 
@@ -104,6 +113,7 @@ export function createCameraController({
       video.setAttribute('autoplay', '')
       await video.play()
       setDiagnosticStatus('camera', 'ready', '摄像头已启动')
+      emitCameraState()
       video.style.display = toggleVideo.checked ? 'block' : 'none'
       if (getCurrentMode() === 'detect') {
         void ensureCoreModelsLoaded().then(({ faceMesh } = {}) => {
@@ -116,6 +126,7 @@ export function createCameraController({
       }
     } catch (err) {
       setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
+      emitCameraState()
       logger.error('Failed to open camera', err)
       throw err
     }
@@ -131,6 +142,7 @@ export function createCameraController({
     video.srcObject = null
     setDiagnosticStatus('camera', 'unknown', '摄像头已关闭')
     stopDetectionLoop()
+    emitCameraState()
   }
 
   function resizeCanvas(w, h) {
