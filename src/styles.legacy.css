@@ -1269,53 +1269,64 @@ button.secondary:disabled {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   align-items: stretch;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: 20px;
+  margin-bottom: 24px;
 }
 .card {
-  padding: 18px;
+  padding: 28px 32px;
   border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid hsl(var(--border) / 0.78);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.86);
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
 }
 .status-card {
   display: grid;
-  grid-template-rows: auto auto minmax(2.35rem, auto);
-  gap: 10px;
-  min-height: 154px;
+  grid-template-rows: auto 1fr auto;
+  gap: 18px;
+  min-height: 178px;
+}
+.status-card-wide {
+  grid-column: span 2;
+  min-height: 166px;
 }
 .card h2 {
   margin: 0;
   color: hsl(var(--muted-foreground));
-  font-size: 0.82rem;
+  font-size: 1.08rem;
   font-weight: 500;
   line-height: 1.25;
 }
 .status-card-value {
-  min-height: 3.65rem;
-  max-height: 3.65rem;
+  min-height: 4.75rem;
+  max-height: 4.75rem;
   overflow: hidden;
-  font-size: 1.35rem;
-  font-weight: 700;
+  align-self: center;
+  font-size: 1.32rem;
+  font-weight: 640;
   line-height: 1.35;
-  color: hsl(var(--card-foreground));
+  color: hsl(var(--primary));
   overflow-wrap: anywhere;
+}
+.status-card-wide .status-card-value {
+  align-self: start;
+  min-height: 4.5rem;
+  max-height: 4.5rem;
+  font-size: 1.12rem;
+  line-height: 1.5;
 }
 .status-card-value:empty::before {
   content: "-";
   color: hsl(var(--muted-foreground));
 }
 .card .card-diagnostic {
-  min-height: 2.35rem;
-  max-height: 2.35rem;
+  min-height: 2.1rem;
+  max-height: 2.1rem;
   overflow: hidden;
   margin-top: 0;
-  font-size: 0.82rem;
-  line-height: 1.35;
+  font-size: 0.9rem;
+  line-height: 1.45;
   color: hsl(var(--muted-foreground));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1325,6 +1336,11 @@ button.secondary:disabled {
 }
 .card .card-diagnostic.error {
   color: hsl(var(--destructive));
+}
+@media (max-width: 760px) {
+  .status-card-wide {
+    grid-column: span 1;
+  }
 }
 .video-pane {
   position: relative;
