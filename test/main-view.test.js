@@ -75,20 +75,14 @@ describe('main view adapter', () => {
     expect(diagnosticsDetailsEl.children[1].children[1].textContent).toBe('暂无详情')
   })
 
-  it('attaches mode and delay callbacks without interpreting their business meaning', () => {
+  it('attaches mode callbacks without interpreting their business meaning', () => {
     const toggleModeBtn = createElementStub()
-    const delayButton = createElementStub()
-    const delayModeSelect = { value: 'midnight' }
     const onMode = vi.fn()
-    const onDelay = vi.fn()
-    const view = createMainView({ elements: { toggleModeBtn, delayButton, delayModeSelect } })
+    const view = createMainView({ elements: { toggleModeBtn } })
 
     view.attachModeToggle(onMode)
-    view.attachDelay(onDelay)
     toggleModeBtn.listeners.click()
-    delayButton.listeners.click()
 
     expect(onMode).toHaveBeenCalledTimes(1)
-    expect(onDelay).toHaveBeenCalledWith('midnight')
   })
 })

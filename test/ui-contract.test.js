@@ -63,8 +63,9 @@ describe('UI DOM contract', () => {
     const ids = [
       'modeStatus',
       'toggleMode',
-      'delayMode',
-      'delayButton',
+      'delayCycleButton',
+      'delayCycleLabel',
+      'delayCountdownText',
       'statusPresence',
       'statusFocus',
       'statusBlink',
@@ -89,7 +90,9 @@ describe('UI DOM contract', () => {
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
-    ;['30', '60', '120', 'midnight'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
+    expect(hasId(indexHtml, 'delayMode')).toBe(false)
+    expect(hasId(indexHtml, 'delayButton')).toBe(false)
+    ;['--', 'delay-cycle-icon', 'M505.563429 49.298286'].forEach(text => expect(indexHtml).toContain(text))
   })
 
   it('keeps settings form ids, names, and radio values', () => {

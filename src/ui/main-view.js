@@ -40,13 +40,6 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     elements.toggleModeBtn?.addEventListener('click', handler)
   }
 
-  function attachDelay(handler) {
-    if (!elements.delayButton || !elements.delayModeSelect) return
-    elements.delayButton.addEventListener('click', () => {
-      handler(elements.delayModeSelect.value)
-    })
-  }
-
   function createDiagnosticDetailItem(title, status, message, getStatusLabel) {
     const item = doc.createElement('div')
     item.className = 'diagnostics-detail-item'
@@ -78,7 +71,6 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     updateMode,
     attachRefreshDiagnostics,
     attachModeToggle,
-    attachDelay,
     renderDiagnosticsDetails,
     setPresenceStatus: text => setStatus('presence', text),
     setBlinkStatus: text => setStatus('blink', text),

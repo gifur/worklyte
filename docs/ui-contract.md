@@ -41,15 +41,9 @@ Used for detection/DND mode display and postponing detection:
 
 - `modeStatus`
 - `toggleMode`
-- `delayMode`
-- `delayButton`
-
-`delayMode` option values must keep these values:
-
-- `30`
-- `60`
-- `120`
-- `midnight`
+- `delayCycleButton`
+- `delayCycleLabel`
+- `delayCountdownText`
 
 ## Status And Diagnostics
 

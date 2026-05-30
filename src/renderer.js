@@ -16,6 +16,7 @@ import { formatDuration } from './lib/time-format.js'
 import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
 import { createMainView } from './ui/main-view.js'
+import { createDelayCycleController } from './ui/delay-cycle.js'
 import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog.js'
 import { createNavigation } from './ui/navigation.js'
 import { createSettingsPage } from './ui/settings-page.js'
@@ -82,8 +83,9 @@ const refreshDiagnosticsBtn = document.getElementById('refreshDiagnosticsBtn')
 const autoStartStatusEl = document.getElementById('autoStartStatus')
 const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
-const delayModeSelect = document.getElementById('delayMode')
-const delayButton = document.getElementById('delayButton')
+const delayCycleButton = document.getElementById('delayCycleButton')
+const delayCycleLabel = document.getElementById('delayCycleLabel')
+const delayCountdownText = document.getElementById('delayCountdownText')
 
 // Stats page elements
 const dateRangeInput = document.getElementById('dateRange')
@@ -125,8 +127,6 @@ const mainView = createMainView({
     diagnosticsDetailsEl,
     modeStatus,
     toggleModeBtn,
-    delayModeSelect,
-    delayButton,
     refreshDiagnosticsBtn,
     primaryFaceStatusEl,
     drinkTemplateStatusEl,
@@ -962,6 +962,13 @@ function attachEvents () {
   mainView.attachModeToggle(() => {
     setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
   })
+  createDelayCycleController({
+    button: delayCycleButton,
+    labelEl: delayCycleLabel,
+    countdownEl: delayCountdownText,
+    applyDelay,
+    restoreDetect: () => setMode('detect', 'restore')
+  }).attach()
 
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({
@@ -1031,16 +1038,6 @@ function attachEvents () {
   if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
 
-  mainView.attachDelay(option => {
-    if (option === 'midnight') {
-      applyDelay(option)
-      return
-    }
-    const minutes = Number(option)
-    if (Number.isFinite(minutes) && minutes > 0) {
-      applyDelay(minutes)
-    }
-  })
 }
 
 // detection state
