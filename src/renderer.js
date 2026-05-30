@@ -272,7 +272,8 @@ function sendFloatingData(force = false) {
 function updateModeUI() {
   mainView.updateMode({
     label: getModeDisplayText(),
-    manualDndActive
+    manualDndActive,
+    delayActive: isDelayActive()
   })
 }
 

@@ -802,6 +802,12 @@ select:focus-visible {
 .mode-toggle-button[data-mode-action="detect"] {
   color: #515151;
 }
+.mode-toggle-button[data-mode-action="delay"] {
+  color: #ef4444;
+}
+.mode-toggle-button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
 .mode-toggle-button svg {
   width: 23px;
   height: 23px;
@@ -873,7 +879,7 @@ select:focus-visible {
 .delay-cycle-button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 92px;
   min-height: 44px;
   padding: 10px 14px;
@@ -925,8 +931,12 @@ select:focus-visible {
 }
 .delay-cycle-button #delayCycleLabel {
   display: inline-block;
-  min-width: 32px;
+  min-width: 28px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.84rem;
+  font-weight: 400;
   text-align: right;
+  transform: translateY(2px);
 }
 .delay-cycle-button[data-tooltip]::before,
 .delay-cycle-button[data-tooltip]::after,

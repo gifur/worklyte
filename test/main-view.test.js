@@ -59,6 +59,14 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('detect')
     expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 1024 1024"')
     expect(toggleModeBtn.innerHTML).toContain('M640 938.666667')
+
+    view.updateMode({ label: '延迟', manualDndActive: false, delayActive: true })
+    expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('延迟中，暂不可用')
+    expect(toggleModeBtn.getAttribute('aria-label')).toBe('延迟中，暂不可用')
+    expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('delay')
+    expect(toggleModeBtn.getAttribute('aria-disabled')).toBe('true')
+    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 1024 1024"')
+    expect(toggleModeBtn.innerHTML).toContain('M512 68.266667')
   })
 
   it('renders compact status values for grouped dashboard cards', () => {
@@ -147,5 +155,19 @@ describe('main view adapter', () => {
     toggleModeBtn.listeners.click()
 
     expect(onMode).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire mode callbacks while delay mode marks the button unavailable', () => {
+    const toggleModeBtn = createElementStub()
+    const onMode = vi.fn()
+    const preventDefault = vi.fn()
+    const view = createMainView({ elements: { toggleModeBtn } })
+
+    view.updateMode({ label: '延迟', manualDndActive: false, delayActive: true })
+    view.attachModeToggle(onMode)
+    toggleModeBtn.listeners.click({ preventDefault })
+
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+    expect(onMode).not.toHaveBeenCalled()
   })
 })
