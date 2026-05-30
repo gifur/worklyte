@@ -40,6 +40,8 @@ const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
+const mainControlsMenuBtn = document.getElementById('mainControlsMenuBtn')
+const mainControlsPanel = document.getElementById('mainControlsPanel')
 const toggleVideo = document.getElementById('toggleVideo')
 const toggleOverlay = document.getElementById('toggleOverlay')
 const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
@@ -897,6 +899,16 @@ function attachEvents () {
     } catch (err) {
       logger.warn('Manual camera start failed', err)
     }
+  })
+
+  mainControlsMenuBtn?.addEventListener('click', () => {
+    const expanded = mainControlsMenuBtn.getAttribute('aria-expanded') === 'true'
+    const nextExpanded = !expanded
+    mainControlsMenuBtn.setAttribute('aria-expanded', String(nextExpanded))
+    mainControlsMenuBtn.setAttribute('aria-label', nextExpanded ? '收起摄像头扩展菜单' : '展开摄像头扩展菜单')
+    mainControlsMenuBtn.textContent = nextExpanded ? '-' : '...'
+    mainControlsPanel?.classList.toggle('hidden', !nextExpanded)
+    mainControlsPanel?.setAttribute('aria-hidden', String(!nextExpanded))
   })
 
   navigationController.attachNavEvents()

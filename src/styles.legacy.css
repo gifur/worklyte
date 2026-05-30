@@ -18,7 +18,7 @@
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --warning: 32 95% 44%;
-  --success: 158 64% 36%;
+  --success: 160 84% 39%;
   --radius: 8px;
   --surface: hsl(var(--card) / 0.78);
   --surface-solid: hsl(var(--card));
@@ -437,7 +437,7 @@ select:focus-visible {
   height: 30px;
   align-items: center;
 }
-.settings-form .switch-control input {
+.switch-control input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -907,6 +907,69 @@ select:focus-visible {
   border-radius: var(--radius);
   border: 1px solid hsl(var(--input));
   background: hsl(var(--card));
+}
+.controls-spacer {
+  flex: 1 1 auto;
+  min-width: 12px;
+}
+.main-controls-menu {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) + 4px);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.main-controls-menu:hover,
+.main-controls-menu[aria-expanded="true"] {
+  border-color: hsl(var(--primary) / 0.42);
+  background: hsl(var(--accent));
+  color: hsl(var(--primary));
+  box-shadow: var(--shadow-card);
+}
+.main-controls-menu:hover {
+  transform: translateY(-1px);
+}
+.main-controls-panel {
+  display: grid;
+  gap: 16px;
+  margin: -8px 0 20px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border) / 0.78);
+  border-radius: calc(var(--radius) + 6px);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-card);
+}
+.main-controls-panel.hidden {
+  display: none;
+}
+.main-controls-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) + 6px);
+  background: hsl(var(--card));
+}
+.main-controls-actions button {
+  min-height: 48px;
+}
+@media (max-width: 640px) {
+  .controls-spacer {
+    flex-basis: 0;
+  }
+  .main-controls-actions {
+    grid-template-columns: 1fr;
+  }
 }
 .camera-toggle {
   position: relative;

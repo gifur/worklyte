@@ -25,6 +25,8 @@ describe('UI DOM contract', () => {
       'overlay',
       'cameraSelect',
       'btnStart',
+      'mainControlsMenuBtn',
+      'mainControlsPanel',
       'toggleVideo',
       'toggleOverlay',
       'navSettings',
@@ -44,6 +46,15 @@ describe('UI DOM contract', () => {
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(hasId(indexHtml, 'btnStop')).toBe(false)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']mainControlsMenuBtn["'])(?=[^>]*\baria-controls=["']mainControlsPanel["'])(?=[^>]*\baria-expanded=["']false["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
+    const panelPosition = indexHtml.indexOf('id="mainControlsPanel"')
+    ;[
+      'id="toggleVideo"',
+      'id="toggleOverlay"',
+      'id="trainDrinkActionMainBtn"',
+      'id="resetDrinkActionTemplatesBtn"'
+    ].forEach(idSnippet => expect(indexHtml.indexOf(idSnippet)).toBeGreaterThan(panelPosition))
     expect(indexHtml).toMatch(/<video\b[^>]*\bid=["']video["'][^>]*\bautoplay\b[^>]*\bplaysinline\b[^>]*\bmuted\b/)
     expect(indexHtml).toMatch(/<canvas\b[^>]*\bid=["']overlay["']/)
   })

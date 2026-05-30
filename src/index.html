@@ -63,10 +63,52 @@
             <rect x="3" y="7" width="12" height="10" rx="2" />
           </svg>
         </button>
-        <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
-        <label class="toggle-label"><input type="checkbox" id="toggleOverlay" checked> 显示捕获轮廓</label>
-        <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>
-        <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板和防误判样本">重置喝水模板</button>
+        <span class="controls-spacer"></span>
+        <button id="mainControlsMenuBtn" class="main-controls-menu" type="button" aria-label="展开摄像头扩展菜单" aria-expanded="false" aria-controls="mainControlsPanel">...</button>
+      </section>
+      <section id="mainControlsPanel" class="main-controls-panel hidden" aria-hidden="true">
+        <div class="preference-list">
+          <label class="preference-row">
+            <span class="preference-icon preference-icon-primary" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </span>
+            <span class="preference-copy">
+              <span class="preference-title">显示画面</span>
+              <span class="preference-description">在主页面显示摄像头实时画面</span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" id="toggleVideo" checked />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="preference-row">
+            <span class="preference-icon preference-icon-primary" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M4 7V5a1 1 0 0 1 1-1h2" />
+                <path d="M17 4h2a1 1 0 0 1 1 1v2" />
+                <path d="M20 17v2a1 1 0 0 1-1 1h-2" />
+                <path d="M7 20H5a1 1 0 0 1-1-1v-2" />
+                <path d="M8 12h8" />
+                <path d="M12 8v8" />
+              </svg>
+            </span>
+            <span class="preference-copy">
+              <span class="preference-title">显示捕获轮廓</span>
+              <span class="preference-description">显示检测模型捕获到的人脸、姿态和辅助轮廓</span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" id="toggleOverlay" checked />
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+        <div class="main-controls-actions">
+          <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>
+          <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板和防误判样本">重置喝水模板</button>
+        </div>
       </section>
 
       <section class="cards">

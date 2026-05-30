@@ -10,6 +10,8 @@ These nodes are part of runtime behavior, not only visual layout:
 - `overlay`: canvas used for detection overlays and coordinate-dependent rendering.
 - `cameraSelect`: camera device selector.
 - `btnStart`: manual camera toggle trigger. This is an icon-only control; accessible label, tooltip text, classes, and disabled state may change with camera availability and running state.
+- `mainControlsMenuBtn`: expands and collapses the main page camera extension panel.
+- `mainControlsPanel`: contains secondary main page camera/display controls.
 - `toggleVideo`: toggles video visibility.
 - `toggleOverlay`: toggles overlay drawing.
 
