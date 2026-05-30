@@ -129,24 +129,32 @@
       <form id="settingsForm" class="settings-form">
         <div class="settings-section" data-settings-section="提醒频次">
           <h3>提醒频次</h3>
-          <div class="settings-section-grid">
-            <label>眨眼提醒间隔（秒）
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">眨眼提醒</span>
               <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
+              <span class="settings-config-description">连续未眨眼超过该时间后提醒，单位秒，范围 5-120</span>
             </label>
-            <label>喝水提醒（分钟）
+            <label class="settings-config-item">
+              <span class="settings-config-title">喝水提醒</span>
               <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
+              <span class="settings-config-description">距离上次喝水超过该时间后提醒，单位分钟，范围 5-120</span>
             </label>
-            <label>久坐提醒（分钟）
+            <label class="settings-config-item">
+              <span class="settings-config-title">久坐提醒</span>
               <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
+              <span class="settings-config-description">连续坐姿超过该时间后提醒，单位分钟，范围 1-120</span>
             </label>
           </div>
         </div>
 
         <div class="settings-section" data-settings-section="眨眼检测设置">
           <h3>眨眼检测设置</h3>
-          <div class="settings-section-grid">
-            <label>EAR 阈值
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">EAR 阈值</span>
               <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
+              <span class="settings-config-description">眼睛纵横比低于该值时倾向判断为闭眼，范围 0.12-0.35</span>
             </label>
           </div>
         </div>
@@ -179,7 +187,7 @@
               </span>
             </label>
           </div>
-          <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
+          <div id="drinkTemplateStatus" class="template-status-callout">未学习喝水动作模板</div>
         </div>
 
         <div class="settings-section" data-settings-section="久坐检测设置">
@@ -221,12 +229,14 @@
               <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
             </div>
           </div>
-          <div class="settings-section-grid">
-            <label>当前用户相似度阈值
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">相似度阈值</span>
               <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
+              <span class="settings-config-description">与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00</span>
             </label>
           </div>
-          <div id="primaryFaceStatus" class="small-muted">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
+          <div id="primaryFaceStatus" class="primary-status-callout">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
         </div>
 
         <div class="settings-section" data-settings-section="高级辅助：检测稳定性">
@@ -397,9 +407,11 @@
 
         <div class="settings-section" data-settings-section="高级选项">
           <h3>高级选项</h3>
-          <div class="settings-section-grid">
-            <label>检测间隔（毫秒）
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">检测间隔</span>
               <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
+              <span class="settings-config-description">两次检测循环之间的间隔，单位毫秒，范围 50-1000</span>
             </label>
           </div>
         </div>

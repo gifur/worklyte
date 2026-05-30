@@ -125,6 +125,7 @@ describe('UI DOM contract', () => {
       'trainDrinkActionMainBtn',
       'resetDrinkActionTemplatesBtn'
     ].forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
+    expect(indexHtml).toContain('primary-status-callout')
   })
 
   it('keeps settings page section order', () => {
@@ -184,11 +185,31 @@ describe('UI DOM contract', () => {
   it('keeps drink detection settings in the config and preference contracts', () => {
     ;[
       '传统检测距离',
-      '物体辅助检测'
+      '物体辅助检测',
+      'template-status-callout'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
       '未学习喝水动作模板时使用的距离阈值，单位像素，范围 20-200',
       '已学习喝水模板后，继续结合杯子/水瓶等物体辅助判断'
+    ].forEach(text => expect(indexHtml).toContain(text))
+  })
+
+  it('keeps reminder, blink, face lock, and advanced settings in the config item contract', () => {
+    ;[
+      '眨眼提醒',
+      '喝水提醒',
+      '久坐提醒',
+      'EAR 阈值',
+      '相似度阈值',
+      '检测间隔'
+    ].forEach(text => expect(indexHtml).toContain(text))
+    ;[
+      '连续未眨眼超过该时间后提醒，单位秒，范围 5-120',
+      '距离上次喝水超过该时间后提醒，单位分钟，范围 5-120',
+      '连续坐姿超过该时间后提醒，单位分钟，范围 1-120',
+      '眼睛纵横比低于该值时倾向判断为闭眼，范围 0.12-0.35',
+      '与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00',
+      '两次检测循环之间的间隔，单位毫秒，范围 50-1000'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 
