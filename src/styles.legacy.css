@@ -81,7 +81,9 @@ select:focus-visible {
   background: hsl(var(--destructive));
 }
 .container {
-  max-width: 1320px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
   padding: 5px 16px 30px;
 }
