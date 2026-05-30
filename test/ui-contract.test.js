@@ -90,6 +90,7 @@ describe('UI DOM contract', () => {
       'statusSit',
       'statusActivity',
       'statusWorkTime',
+      'drinkTemplateSummary',
       'diagPresence',
       'diagFocus',
       'diagBlink',
@@ -111,15 +112,20 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
     expect(indexHtml).toContain('status-card-grid')
-    expect(indexHtml).toMatch(/<article\b[^>]*\bclass=["'][^"']*\bstatus-card-wide\b[^"']*["'][^>]*>\s*<h2>人体活动记录<\/h2>/)
+    expect(indexHtml).toContain('常规检测')
+    expect(indexHtml).toContain('健康提醒')
+    expect(indexHtml).toContain('status-row-list')
+    expect(indexHtml).toContain('喝水模板：-')
+    expect(indexHtml).toMatch(/\bid=["']drinkTemplateSummary["'][^>]*\bclass=["'][^"']*\bdrink-template-summary\b/)
     expect(indexHtml).toMatch(/<article\b[^>]*\bclass=["'][^"']*\bstatus-card-wide\b[^"']*["'][^>]*>\s*<h2>工作时间统计<\/h2>/)
+    expect(indexHtml).toContain('worktime-progress-list')
+    expect(indexHtml).toMatch(/\bid=["']statusActivity["'][^>]*\bclass=["'][^"']*\bactivity-summary\b/)
     ;[
       'statusPresence',
       'statusFocus',
       'statusBlink',
       'statusDrink',
       'statusSit',
-      'statusActivity',
       'statusWorkTime'
     ].forEach(id => {
       expect(indexHtml).toMatch(new RegExp(`\\bid=["']${id}["'][^>]*\\bclass=["'][^"']*\\bstatus-card-value\\b`))

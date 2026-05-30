@@ -61,17 +61,50 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.innerHTML).toContain('M640 938.666667')
   })
 
-  it('preserves pre-wrap formatting for multiline status fields', () => {
+  it('renders compact status values for grouped dashboard cards', () => {
+    const statusPresence = createElementStub()
+    const statusBlink = createElementStub()
     const statusDrink = createElementStub()
+    const statusSit = createElementStub()
+    const drinkTemplateSummaryEl = createElementStub()
+    const view = createMainView({
+      elements: {
+        statusPresence,
+        statusBlink,
+        statusDrink,
+        statusSit,
+        drinkTemplateSummaryEl
+      }
+    })
+
+    view.setPresenceStatus('状态：有人')
+    view.setBlinkStatus('未眨眼：5秒')
+    view.setDrinkStatus('未喝水：1分9秒\n模板：未学习')
+    view.setSitStatus('久坐：34秒')
+
+    expect(statusPresence.textContent).toBe('有人')
+    expect(statusBlink.textContent).toBe('5秒')
+    expect(statusDrink.textContent).toBe('1分9秒')
+    expect(statusSit.textContent).toBe('34秒')
+    expect(drinkTemplateSummaryEl.textContent).toBe('喝水模板：未学习')
+  })
+
+  it('renders work time and activity text as the combined dashboard card view', () => {
     const statusWorkTime = createElementStub()
-    const view = createMainView({ elements: { statusDrink, statusWorkTime } })
+    const statusActivity = createElementStub()
+    const view = createMainView({ elements: { statusWorkTime, statusActivity } })
 
-    view.setDrinkStatus('未喝水\n模板：未学习')
-    view.setWorkTimeStatus('正常：1m\n加班：0m')
+    view.setWorkTimeStatus('正常：6时\n加班：3时')
+    view.setActivityStatus('最后进入：18:06\n最后离开：-')
 
-    expect(statusDrink.textContent).toBe('未喝水\n模板：未学习')
-    expect(statusDrink.style.whiteSpace).toBe('pre-wrap')
-    expect(statusWorkTime.style.whiteSpace).toBe('pre-wrap')
+    expect(statusWorkTime.innerHTML).toContain('正常工作')
+    expect(statusWorkTime.innerHTML).toContain('6时')
+    expect(statusWorkTime.innerHTML).toContain('width: 50.00%')
+    expect(statusWorkTime.innerHTML).toContain('加班时长')
+    expect(statusWorkTime.innerHTML).toContain('width: 25.00%')
+    expect(statusActivity.innerHTML).toContain('最后进入')
+    expect(statusActivity.innerHTML).toContain('<strong>18:06</strong>')
+    expect(statusActivity.innerHTML).toContain('<strong>-</strong>')
   })
 
   it('renders diagnostics details with status fallback text', () => {

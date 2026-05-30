@@ -1287,9 +1287,20 @@ button.secondary:disabled {
   gap: 18px;
   min-height: 178px;
 }
+.status-list-card {
+  grid-template-rows: auto 1fr auto;
+  min-height: 166px;
+}
+.health-reminder-card {
+  min-height: 190px;
+}
 .status-card-wide {
   grid-column: span 2;
   min-height: 166px;
+}
+.worktime-card {
+  grid-template-rows: auto auto 1fr;
+  gap: 20px;
 }
 .card h2 {
   margin: 0;
@@ -1309,12 +1320,108 @@ button.secondary:disabled {
   color: hsl(var(--primary));
   overflow-wrap: anywhere;
 }
+.status-row-list {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.status-row {
+  display: grid;
+  grid-template-columns: minmax(5.25rem, 1fr) minmax(4.5rem, auto);
+  align-items: baseline;
+  gap: 18px;
+  min-width: 0;
+}
+.status-row-label {
+  color: hsl(var(--foreground));
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.status-row-value {
+  min-height: auto;
+  max-height: none;
+  align-self: auto;
+  text-align: right;
+  font-size: 1.12rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.drink-template-summary {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2.5rem;
+  max-height: 2.5rem;
+  overflow: hidden;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.92rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .status-card-wide .status-card-value {
   align-self: start;
-  min-height: 4.5rem;
-  max-height: 4.5rem;
+  min-height: 4.9rem;
+  max-height: none;
   font-size: 1.12rem;
   line-height: 1.5;
+}
+.worktime-progress-list {
+  display: grid;
+  gap: 18px;
+  color: hsl(var(--foreground));
+}
+.worktime-progress-item {
+  display: grid;
+  gap: 7px;
+}
+.worktime-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: hsl(var(--foreground));
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.worktime-progress-header strong {
+  color: hsl(var(--foreground));
+  font-size: 0.98rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.worktime-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+}
+.worktime-progress-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+.worktime-progress-fill-normal {
+  background: hsl(var(--primary));
+}
+.worktime-progress-fill-overtime {
+  background: hsl(var(--warning));
+}
+.activity-summary {
+  display: flex;
+  align-self: end;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  min-height: 2.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.activity-summary strong {
+  color: hsl(var(--foreground));
+  font-weight: 650;
 }
 .status-card-value:empty::before {
   content: "-";
@@ -1330,6 +1437,9 @@ button.secondary:disabled {
   color: hsl(var(--muted-foreground));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.status-list-card .card-diagnostic {
+  display: none;
 }
 .card .card-diagnostic.warning {
   color: hsl(var(--warning));

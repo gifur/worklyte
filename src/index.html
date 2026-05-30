@@ -117,38 +117,58 @@
       </section>
 
       <section class="cards status-card-grid">
-        <article class="card status-card">
-          <h2>实时存在检测</h2>
-          <div id="statusPresence" class="status-card-value">初始化中...</div>
+        <article class="card status-card status-list-card">
+          <h2>常规检测</h2>
+          <div class="status-row-list">
+            <div class="status-row">
+              <span class="status-row-label">存在检测</span>
+              <span id="statusPresence" class="status-card-value status-row-value">初始化中...</span>
+            </div>
+            <div class="status-row">
+              <span class="status-row-label">注视状态</span>
+              <span id="statusFocus" class="status-card-value status-row-value">-</span>
+            </div>
+          </div>
           <div id="diagPresence" class="card-diagnostic"></div>
-        </article>
-        <article class="card status-card">
-          <h2>注视屏幕状态</h2>
-          <div id="statusFocus" class="status-card-value">-</div>
           <div id="diagFocus" class="card-diagnostic"></div>
         </article>
-        <article class="card status-card">
-          <h2>眨眼提醒</h2>
-          <div id="statusBlink" class="status-card-value">-</div>
+        <article class="card status-card status-list-card health-reminder-card">
+          <h2>健康提醒</h2>
+          <div class="status-row-list">
+            <div class="status-row">
+              <span class="status-row-label">眨眼提醒</span>
+              <span id="statusBlink" class="status-card-value status-row-value">-</span>
+            </div>
+            <div class="status-row">
+              <span class="status-row-label">喝水状态</span>
+              <span id="statusDrink" class="status-card-value status-row-value">-</span>
+            </div>
+            <div class="status-row">
+              <span class="status-row-label">久坐提示</span>
+              <span id="statusSit" class="status-card-value status-row-value">-</span>
+            </div>
+          </div>
+          <div id="drinkTemplateSummary" class="drink-template-summary">喝水模板：-</div>
           <div id="diagBlink" class="card-diagnostic"></div>
-        </article>
-        <article class="card status-card">
-          <h2>喝水状态</h2>
-          <div id="statusDrink" class="status-card-value">-</div>
           <div id="diagDrink" class="card-diagnostic"></div>
-        </article>
-        <article class="card status-card">
-          <h2>久坐提示</h2>
-          <div id="statusSit" class="status-card-value">-</div>
           <div id="diagSit" class="card-diagnostic"></div>
         </article>
-        <article class="card status-card status-card-wide">
-          <h2>人体活动记录</h2>
-          <div id="statusActivity" class="status-card-value">最后进入：-<br/>最后离开：-</div>
-        </article>
-        <article class="card status-card status-card-wide">
+        <article class="card status-card status-card-wide worktime-card">
           <h2>工作时间统计</h2>
-          <div id="statusWorkTime" class="status-card-value">正常：0.0 分钟<br/>加班：0.0 分钟</div>
+          <div id="statusWorkTime" class="status-card-value worktime-progress-list">
+            <div class="worktime-progress-item">
+              <div class="worktime-progress-header"><span>正常工作</span><strong>0秒</strong></div>
+              <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-normal" style="width: 0%"></span></div>
+            </div>
+            <div class="worktime-progress-item">
+              <div class="worktime-progress-header"><span>加班时长</span><strong>0秒</strong></div>
+              <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-overtime" style="width: 0%"></span></div>
+            </div>
+          </div>
+          <div id="statusActivity" class="activity-summary">
+            <span>最后进入：<strong>-</strong></span>
+            <span>最后离开：<strong>-</strong></span>
+          </div>
         </article>
       </section>
 

@@ -3,6 +3,97 @@ const MODE_TOGGLE_ICONS = {
   detect: '<svg class="mode-toggle-icon" viewBox="0 0 1024 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M640 938.666667a42.666667 42.666667 0 1 1 0 85.333333h-256a42.666667 42.666667 0 1 1 0-85.333333h256zM512 0a85.333333 85.333333 0 0 1 84.736 75.349333L597.333333 85.333333a256 256 0 0 1 256 256v416l10.581334 10.581334L981.333333 768a42.666667 42.666667 0 1 1 0 85.333333h-32l28.586667 28.586667a42.666667 42.666667 0 1 1-60.330667 60.330667L828.672 853.333333h-0.341333l-85.333334-85.333333h0.085334-0.085334l0.256-0.085333-479.061333-478.976v0.170666l-65.109333-65.109333v-0.256l-126.293334-126.293333a42.666667 42.666667 0 0 1 60.416-60.245334l117.76 117.845334A255.146667 255.146667 0 0 1 426.666667 85.333333a85.333333 85.333333 0 0 1 85.333333-85.333333zM171.776 317.44L256 401.578667V768h366.250667l85.418666 85.333333H42.666667a42.666667 42.666667 0 0 1 0-85.333333H170.666667V341.333333c0-8.021333 0.341333-16.042667 1.109333-23.893333zM597.333333 170.666667H426.666667c-44.373333 0-84.821333 16.981333-115.2 44.8L768 672V341.333333a170.666667 170.666667 0 0 0-170.666667-170.666666z"></path></svg>'
 }
 
+const WORKTIME_PROGRESS_TOTAL_MINUTES = 12 * 60
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function getStatusValue(text, label) {
+  const line = String(text || '').split(/\n+/).find(item => item.trim().startsWith(`${label}：`))
+  if (!line) return '—'
+  return line.slice(line.indexOf('：') + 1).trim() || '—'
+}
+
+function parseDurationToMinutes(value) {
+  const text = String(value || '').trim()
+  if (!text || text === '—' || text === '-') return 0
+
+  let minutes = 0
+  const days = text.match(/([\d.]+)\s*天/)
+  const hours = text.match(/([\d.]+)\s*时/)
+  const minutesMatch = text.match(/([\d.]+)\s*分/)
+  const seconds = text.match(/([\d.]+)\s*秒/)
+  const plainMinutes = text.match(/^([\d.]+)\s*m$/i)
+
+  if (days) minutes += Number(days[1]) * 24 * 60
+  if (hours) minutes += Number(hours[1]) * 60
+  if (minutesMatch) minutes += Number(minutesMatch[1])
+  if (seconds) minutes += Number(seconds[1]) / 60
+  if (!minutes && plainMinutes) minutes = Number(plainMinutes[1])
+
+  return Number.isFinite(minutes) ? Math.max(0, minutes) : 0
+}
+
+function getProgressPercent(durationText) {
+  return Math.min(100, (parseDurationToMinutes(durationText) / WORKTIME_PROGRESS_TOTAL_MINUTES) * 100)
+}
+
+function renderWorkTimeStatus(element, text) {
+  if (!element) return
+  const normal = getStatusValue(text, '正常')
+  const overtime = getStatusValue(text, '加班')
+  const normalPercent = getProgressPercent(normal).toFixed(2)
+  const overtimePercent = getProgressPercent(overtime).toFixed(2)
+
+  element.innerHTML = `
+    <div class="worktime-progress-item">
+      <div class="worktime-progress-header"><span>正常工作</span><strong>${escapeHtml(normal)}</strong></div>
+      <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-normal" style="width: ${normalPercent}%"></span></div>
+    </div>
+    <div class="worktime-progress-item">
+      <div class="worktime-progress-header"><span>加班时长</span><strong>${escapeHtml(overtime)}</strong></div>
+      <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-overtime" style="width: ${overtimePercent}%"></span></div>
+    </div>
+  `
+}
+
+function renderActivityStatus(element, text) {
+  if (!element) return
+  const lastEnter = getStatusValue(text, '最后进入')
+  const lastLeave = getStatusValue(text, '最后离开')
+  element.innerHTML = `
+    <span>最后进入：<strong>${escapeHtml(lastEnter)}</strong></span>
+    <span>最后离开：<strong>${escapeHtml(lastLeave)}</strong></span>
+  `
+}
+
+function renderDrinkStatus(element, templateElement, text) {
+  if (!element) return
+  const lines = String(text || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
+  const main = lines.find(line => !line.startsWith('模板：')) || '—'
+  const template = lines.find(line => line.startsWith('模板：')) || '模板：-'
+
+  element.textContent = stripStatusPrefix(main, ['未喝水', '无人'])
+  if (templateElement) {
+    templateElement.textContent = template.startsWith('喝水模板') ? template : `喝水${template}`
+  }
+}
+
+function stripStatusPrefix(text, labels) {
+  const value = String(text || '').trim()
+  for (const label of labels) {
+    const prefix = `${label}：`
+    if (value.startsWith(prefix)) return value.slice(prefix.length).trim() || '—'
+  }
+  return value || '—'
+}
+
 export function createMainView({ elements = {}, doc = globalThis.document } = {}) {
   const statusEls = {
     presence: elements.statusPresence,
@@ -83,13 +174,13 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     attachRefreshDiagnostics,
     attachModeToggle,
     renderDiagnosticsDetails,
-    setPresenceStatus: text => setStatus('presence', text),
-    setBlinkStatus: text => setStatus('blink', text),
-    setDrinkStatus: text => setStatus('drink', text, { preWrap: true }),
-    setSitStatus: text => setStatus('sit', text),
+    setPresenceStatus: text => setText(statusEls.presence, stripStatusPrefix(text, ['状态'])),
+    setBlinkStatus: text => setText(statusEls.blink, stripStatusPrefix(text, ['未眨眼'])),
+    setDrinkStatus: text => renderDrinkStatus(statusEls.drink, elements.drinkTemplateSummaryEl, text),
+    setSitStatus: text => setText(statusEls.sit, stripStatusPrefix(text, ['久坐'])),
     setFocusStatus: text => setStatus('focus', text),
-    setWorkTimeStatus: text => setStatus('workTime', text, { preWrap: true }),
-    setActivityStatus: text => setStatus('activity', text, { preWrap: true }),
+    setWorkTimeStatus: text => renderWorkTimeStatus(statusEls.workTime, text),
+    setActivityStatus: text => renderActivityStatus(statusEls.activity, text),
     setPrimaryFaceStatus: text => setText(elements.primaryFaceStatusEl, text),
     setDrinkTemplateStatus: text => setText(elements.drinkTemplateStatusEl, text),
     setTrainDrinkActionLabel: text => setText(elements.trainDrinkActionMainBtn, text),

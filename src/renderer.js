@@ -75,6 +75,7 @@ const diagSit = document.getElementById('diagSit')
 const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
+const drinkTemplateSummaryEl = document.getElementById('drinkTemplateSummary')
 const statusMessage = document.getElementById('statusMessage')
 const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
 const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
@@ -119,6 +120,7 @@ const mainView = createMainView({
     statusFocus,
     statusWorkTime,
     statusActivity,
+    drinkTemplateSummaryEl,
     diagPresence,
     diagBlink,
     diagDrink,
