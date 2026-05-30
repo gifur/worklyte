@@ -127,6 +127,27 @@ describe('UI DOM contract', () => {
     ].forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
   })
 
+  it('keeps settings page section order', () => {
+    const sectionNames = [
+      '提醒频次',
+      '眨眼检测设置',
+      '喝水检测设置',
+      '久坐检测设置',
+      '高级辅助：当前用户锁定',
+      '高级辅助：检测稳定性',
+      '窗口行为',
+      '高级选项',
+      '工作时间设置'
+    ]
+    const positions = sectionNames.map(name => {
+      const position = indexHtml.indexOf(`data-settings-section="${name}"`)
+      expect(position, name).toBeGreaterThan(-1)
+      return position
+    })
+
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
   it('keeps statistics and about page ids', () => {
     const ids = [
       'dateRange',

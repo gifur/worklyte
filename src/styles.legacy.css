@@ -236,6 +236,39 @@ select:focus-visible {
   width: auto;
   margin-right: 8px;
 }
+.settings-section {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--muted) / 0.62);
+}
+.settings-section h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: hsl(var(--foreground));
+}
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.settings-section-stack {
+  display: grid;
+  gap: 10px;
+}
+.settings-section .radio-group {
+  margin: 0;
+}
 .settings-actions {
   display: flex;
   justify-content: flex-end;

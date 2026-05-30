@@ -76,6 +76,18 @@ The form ID must remain:
 
 - `settingsForm`
 
+The settings page currently presents sections in this order:
+
+- `提醒频次`
+- `眨眼检测设置`
+- `喝水检测设置`
+- `久坐检测设置`
+- `高级辅助：当前用户锁定`
+- `高级辅助：检测稳定性`
+- `窗口行为`
+- `高级选项`
+- `工作时间设置`
+
 The following form control `name` values are the settings contract used by `src/ui/settings-page.js`:
 
 - `blinkTimeoutSec`

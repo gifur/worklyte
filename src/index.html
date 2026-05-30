@@ -115,7 +115,7 @@
           <h2 id="secondaryTitle">设置</h2>
         </header>
         <nav class="secondary-nav" role="navigation" aria-label="设置导航">
-          <button id="navSettings" class="nav-item active" type="button">通用</button>
+          <button id="navSettings" class="nav-item active" type="button">设置</button>
           <button id="navDiagnostics" class="nav-item" type="button">诊断</button>
           <button id="navStats" class="nav-item" type="button">统计</button>
           <button id="navAbout" class="nav-item" type="button">关于</button>
@@ -127,75 +127,131 @@
         <p>调整检测行为和提醒阈值</p>
       </div>
       <form id="settingsForm" class="settings-form">
-        <label>眨眼提醒间隔（秒）
-          <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
-        </label>
-        <label>久坐提醒（分钟）
-          <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
-        </label>
-        <label>人脸框坐姿阈值（画面高度比例）
-          <input type="number" name="sitFaceHeightRatioThreshold" min="0.10" max="0.50" step="0.01" />
-        </label>
-        <label>姿态躯干坐姿阈值（画面高度比例）
-          <input type="number" name="sitTorsoRatioThreshold" min="0.10" max="0.50" step="0.01" />
-        </label>
-        <label>姿态膝髋坐姿阈值（画面高度比例）
-          <input type="number" name="sitKneeHipRatioThreshold" min="0.05" max="0.50" step="0.01" />
-        </label>
-        <label>坐姿确认平滑（毫秒）
-          <input type="number" name="sitConfirmMs" min="0" max="30000" step="100" />
-        </label>
-        <label>坐姿退出平滑（毫秒）
-          <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
-        </label>
-        <label>喝水提醒（分钟）
-          <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
-        </label>
-        <label>检测间隔（毫秒）
-          <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
-        </label>
-        <label>EAR 阈值
-          <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
-        </label>
-        <label>传统喝水检测距离（像素，仅未学习模板时）
-          <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" name="enableObjectDrinkAssist" /> 已学习喝水模板后继续启用物体辅助
-        </label>
-        <fieldset class="radio-group advanced-settings-group">
-          <legend>高级辅助：检测稳定性</legend>
-          <label class="checkbox-label">
-            <input type="checkbox" name="eyeBasedBlinkDetection" /> 基于人眼检测的眨眼记录（未检测到人眼时暂停计时）
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" name="presenceStateStabilization" /> 有人无人状态稳定化（切换状态需要持续时间确认）
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" name="enable3dEarWeighting" /> 启用 3D EAR 权重混合（根据头部偏转动态切换 2D/3D）
-          </label>
-        </fieldset>
-        <label class="checkbox-label">
-          <input type="checkbox" name="showFloatingBall" /> 显示悬浮球
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示时同时显示悬浮球
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" name="autoStartOnBoot" /> 开机后自动启动应用
-          <span id="autoStartStatus" class="status-indicator"></span>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
-        </label>
-        <fieldset class="radio-group">
-          <legend>关闭窗口时的默认行为</legend>
-          <label><input type="radio" name="closeAction" value="ask" /> 每次询问我</label>
-          <label><input type="radio" name="closeAction" value="quit" /> 直接关闭程序</label>
-          <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
-        </fieldset>
-        <fieldset class="radio-group">
-          <legend>工作时间设置</legend>
+        <div class="settings-section" data-settings-section="提醒频次">
+          <h3>提醒频次</h3>
+          <div class="settings-section-grid">
+            <label>眨眼提醒间隔（秒）
+              <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
+            </label>
+            <label>喝水提醒（分钟）
+              <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
+            </label>
+            <label>久坐提醒（分钟）
+              <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="眨眼检测设置">
+          <h3>眨眼检测设置</h3>
+          <div class="settings-section-grid">
+            <label>EAR 阈值
+              <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="喝水检测设置">
+          <h3>喝水检测设置</h3>
+          <div class="settings-section-grid">
+            <label>传统喝水检测距离（像素，仅未学习模板时）
+              <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="enableObjectDrinkAssist" /> 已学习喝水模板后继续启用物体辅助
+            </label>
+          </div>
+          <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
+        </div>
+
+        <div class="settings-section" data-settings-section="久坐检测设置">
+          <h3>久坐检测设置</h3>
+          <div class="settings-section-grid">
+            <label>人脸框坐姿阈值（画面高度比例）
+              <input type="number" name="sitFaceHeightRatioThreshold" min="0.10" max="0.50" step="0.01" />
+            </label>
+            <label>姿态躯干坐姿阈值（画面高度比例）
+              <input type="number" name="sitTorsoRatioThreshold" min="0.10" max="0.50" step="0.01" />
+            </label>
+            <label>姿态膝髋坐姿阈值（画面高度比例）
+              <input type="number" name="sitKneeHipRatioThreshold" min="0.05" max="0.50" step="0.01" />
+            </label>
+            <label>坐姿确认平滑（毫秒）
+              <input type="number" name="sitConfirmMs" min="0" max="30000" step="100" />
+            </label>
+            <label>坐姿退出平滑（毫秒）
+              <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="高级辅助：当前用户锁定">
+          <div class="settings-section-header">
+            <h3>高级辅助：当前用户锁定</h3>
+            <div class="advanced-actions">
+              <button type="button" id="registerPrimaryFaceBtn" class="secondary">登记当前用户</button>
+              <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
+            </div>
+          </div>
+          <div class="settings-section-grid">
+            <label>当前用户相似度阈值
+              <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
+            </label>
+          </div>
+          <div id="primaryFaceStatus" class="small-muted">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
+        </div>
+
+        <div class="settings-section" data-settings-section="高级辅助：检测稳定性">
+          <h3>高级辅助：检测稳定性</h3>
+          <div class="settings-section-stack">
+            <label class="checkbox-label">
+              <input type="checkbox" name="eyeBasedBlinkDetection" /> 基于人眼检测的眨眼记录（未检测到人眼时暂停计时）
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="presenceStateStabilization" /> 有人无人状态稳定化（切换状态需要持续时间确认）
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="enable3dEarWeighting" /> 启用 3D EAR 权重混合（根据头部偏转动态切换 2D/3D）
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="窗口行为">
+          <h3>窗口行为</h3>
+          <div class="settings-section-stack">
+            <label class="checkbox-label">
+              <input type="checkbox" name="autoStartOnBoot" /> 开机后自动启动应用
+              <span id="autoStartStatus" class="status-indicator"></span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
+            </label>
+            <fieldset class="radio-group">
+              <legend>关闭窗口时的默认行为</legend>
+              <label><input type="radio" name="closeAction" value="ask" /> 每次询问我</label>
+              <label><input type="radio" name="closeAction" value="quit" /> 直接关闭程序</label>
+              <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
+            </fieldset>
+            <label class="checkbox-label">
+              <input type="checkbox" name="showFloatingBall" /> 显示悬浮球
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示时同时显示悬浮球
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="高级选项">
+          <h3>高级选项</h3>
+          <div class="settings-section-grid">
+            <label>检测间隔（毫秒）
+              <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="工作时间设置">
+          <h3>工作时间设置</h3>
           <div class="time-range-group">
             <div class="time-slot">
               <label>上午开始
@@ -213,22 +269,6 @@
                 <input type="time" name="workTimeAfternoonEnd" />
               </label>
             </div>
-          </div>
-        </fieldset>
-        <div class="settings-note advanced-settings-panel">
-          <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
-          <div class="advanced-assist">
-            <div class="advanced-assist-header">
-              <strong>高级辅助：当前用户锁定</strong>
-              <div class="advanced-actions">
-                <button type="button" id="registerPrimaryFaceBtn" class="secondary">登记当前用户</button>
-                <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
-              </div>
-            </div>
-            <label>当前用户相似度阈值
-              <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
-            </label>
-            <div id="primaryFaceStatus" class="small-muted">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
           </div>
         </div>
         <div class="settings-actions">
