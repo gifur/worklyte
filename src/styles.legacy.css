@@ -1131,6 +1131,7 @@ video,
 }
 
 .chart-wrapper {
+  box-sizing: border-box;
   width: 100%;
   min-height: 320px;
   padding: 18px;
@@ -1141,6 +1142,7 @@ video,
 }
 
 .chart-wrapper canvas {
+  display: block;
   width: 100% !important;
   height: 100% !important;
 }

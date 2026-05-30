@@ -442,21 +442,10 @@
     </section>
 
     <section id="diagnosticsPage" class="page">
-      <div class="page-header">
-        <h2>诊断详情</h2>
-        <p>查看当前检测能力、模型和运行状态。</p>
-      </div>
-      <div class="settings-form">
-        <div class="advanced-assist">
-          <div class="advanced-assist-header">
-            <strong>诊断详情</strong>
-            <div class="advanced-actions">
-              <button type="button" id="refreshDiagnosticsBtn" class="secondary">刷新</button>
-            </div>
-          </div>
-          <div id="diagnosticsDetails" class="diagnostics-details">
-            <div class="small-muted">暂无诊断信息</div>
-          </div>
+      <div id="diagnosticsDetails" class="diagnostics-details">
+        <div class="diagnostics-detail-item" data-status="unknown">
+          <strong>诊断信息：待刷新</strong>
+          <span>暂无详情</span>
         </div>
       </div>
     </section>

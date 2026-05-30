@@ -67,7 +67,6 @@ describe('UI DOM contract', () => {
       'diagDrink',
       'diagSit',
       'diagnosticsDetails',
-      'refreshDiagnosticsBtn',
       'statusMessage',
       'confirmModal',
       'confirmTitle',

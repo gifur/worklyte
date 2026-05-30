@@ -67,7 +67,6 @@ Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status u
 - `diagDrink`
 - `diagSit`
 - `diagnosticsDetails`
-- `refreshDiagnosticsBtn`
 - `statusMessage`
 
 ## Settings Form
