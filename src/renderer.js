@@ -47,6 +47,7 @@ const mainControlsPanel = document.getElementById('mainControlsPanel')
 const toggleVideo = document.getElementById('toggleVideo')
 const toggleOverlay = document.getElementById('toggleOverlay')
 const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
+const topBarActions = document.getElementById('topBarActions')
 const backToMainBtn = document.getElementById('backToMainBtn')
 const navSettings = document.getElementById('navSettings')
 const navDiagnostics = document.getElementById('navDiagnostics')
@@ -88,6 +89,8 @@ const toggleModeBtn = document.getElementById('toggleMode')
 const delayCycleButton = document.getElementById('delayCycleButton')
 const delayCycleLabel = document.getElementById('delayCycleLabel')
 const delayCountdownText = document.getElementById('delayCountdownText')
+
+topBarActions?.appendChild(openSettingsHubBtn)
 
 // Stats page elements
 const dateRangeInput = document.getElementById('dateRange')

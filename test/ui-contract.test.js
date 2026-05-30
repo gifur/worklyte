@@ -39,6 +39,7 @@ describe('UI DOM contract', () => {
       'diagnosticsPage',
       'statsPage',
       'aboutPage',
+      'topBarActions',
       'openSettingsHubBtn',
       'backToMainBtn',
       'secondaryTitle'
@@ -67,7 +68,7 @@ describe('UI DOM contract', () => {
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
-    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\bdata-tooltip=["']设置["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
     expect(modePosition).toBeGreaterThan(delayButtonPosition)
     expect(modePosition).toBeGreaterThan(delayCountdownPosition)
     expect(indexHtml).toContain('delay-status-slot')

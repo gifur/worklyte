@@ -85,6 +85,7 @@ select:focus-visible {
   background: hsl(var(--destructive));
 }
 .container {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -97,6 +98,12 @@ select:focus-visible {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+}
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 120px;
 }
 .brand {
   display: flex;
@@ -647,7 +654,7 @@ select:focus-visible {
 }
 
 .top-bar header {
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
   margin-bottom: 0;
 }
@@ -798,6 +805,7 @@ select:focus-visible {
   transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .settings-hub-button {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 44px;
@@ -811,7 +819,6 @@ select:focus-visible {
   background-image: none;
   color: hsl(var(--foreground));
   cursor: pointer;
-  position: relative;
   transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .delay-cycle-button:hover {
@@ -869,6 +876,16 @@ select:focus-visible {
   border: 5px solid transparent;
   border-top-color: hsl(var(--foreground));
   transform: translate(-50%, 4px);
+}
+.settings-hub-button[data-tooltip]::before {
+  top: calc(100% + 10px);
+  bottom: auto;
+}
+.settings-hub-button[data-tooltip]::after {
+  top: calc(100% + 5px);
+  bottom: auto;
+  border-top-color: transparent;
+  border-bottom-color: hsl(var(--foreground));
 }
 .delay-cycle-button[data-tooltip]:hover::before,
 .delay-cycle-button[data-tooltip]:hover::after,
