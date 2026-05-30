@@ -318,6 +318,8 @@ describe('UI DOM contract', () => {
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     ;['day', 'week', 'month', 'quarter', 'year'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
+    expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
+    expect(indexHtml.indexOf('class="stats-chart"')).toBeLessThan(indexHtml.indexOf('class="stats-details"'))
   })
 
   it('keeps floating window ids used by floating.js', () => {

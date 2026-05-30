@@ -1930,9 +1930,12 @@ video,
 }
 
 .stat-value {
-  font-size: 2rem;
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
   font-weight: 700;
+  line-height: 1.18;
   color: hsl(var(--primary));
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-bottom: 4px;
 }
 

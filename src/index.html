@@ -576,7 +576,7 @@
           <label for="periodSelect">统计周期：</label>
           <select id="periodSelect">
             <option value="day">按日</option>
-            <option value="week">按周</option>
+            <option value="week" selected>按周</option>
             <option value="month">按月</option>
             <option value="quarter">按季度</option>
             <option value="year">按年</option>
@@ -622,6 +622,15 @@
           </div>
         </div>
       </div>
+      <section class="stats-chart">
+        <div class="chart-header">
+          <h3>趋势折线图</h3>
+          <p>横轴显示日期，纵轴展示各项统计数据的变化趋势。</p>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="statsLineChart"></canvas>
+        </div>
+      </section>
       <section class="stats-details">
         <div class="details-header">
           <div>
@@ -630,15 +639,6 @@
           </div>
         </div>
         <div id="detailsGrid" class="details-grid"></div>
-        <section class="stats-chart">
-          <div class="chart-header">
-            <h3>趋势折线图</h3>
-            <p>横轴显示日期，纵轴展示各项统计数据的变化趋势。</p>
-          </div>
-          <div class="chart-wrapper">
-            <canvas id="statsLineChart"></canvas>
-          </div>
-        </section>
       </section>
     </section>
 
