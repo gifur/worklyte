@@ -54,6 +54,7 @@ describe('UI DOM contract', () => {
     const modePosition = indexHtml.indexOf('id="modeStatus"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
+    const settingsButtonPosition = indexHtml.indexOf('id="openSettingsHubBtn"')
     const delayCountdownPosition = indexHtml.indexOf('id="delayCountdownText"')
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
@@ -61,8 +62,12 @@ describe('UI DOM contract', () => {
       modePosition,
       modeTogglePosition,
       delayButtonPosition,
+      settingsButtonPosition,
       menuButtonPosition
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
+    expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
+    expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\bdata-tooltip=["']设置["'])[^>]*>/)
     expect(modePosition).toBeGreaterThan(delayButtonPosition)
     expect(modePosition).toBeGreaterThan(delayCountdownPosition)
     expect(indexHtml).toContain('delay-status-slot')
