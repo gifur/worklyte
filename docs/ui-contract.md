@@ -1,0 +1,172 @@
+# UI Contract
+
+This document lists DOM contracts that are used by the renderer, UI adapters, floating window, and tests. Visual refactors may change layout, text, classes, and surrounding markup, but must preserve these IDs, form names, and runtime surfaces unless the corresponding JavaScript contract is updated in the same change.
+
+## Main Window Runtime Surfaces
+
+These nodes are part of runtime behavior, not only visual layout:
+
+- `video`: camera stream source used by detection logic. Keep `autoplay`, `playsinline`, and `muted`.
+- `overlay`: canvas used for detection overlays and coordinate-dependent rendering.
+- `cameraSelect`: camera device selector.
+- `btnStart`: manual camera start trigger.
+- `btnStop`: manual camera stop trigger.
+- `toggleVideo`: toggles video visibility.
+- `toggleOverlay`: toggles overlay drawing.
+
+## Navigation And Pages
+
+Page and navigation IDs are used by `src/ui/navigation.js` and `src/renderer.js`:
+
+- `navMain`
+- `navSettings`
+- `navStats`
+- `navAbout`
+- `mainPage`
+- `settingsPage`
+- `statsPage`
+- `aboutPage`
+
+## Mode Controls
+
+Used for detection/DND mode display and postponing detection:
+
+- `modeStatus`
+- `toggleMode`
+- `delayMode`
+- `delayButton`
+
+`delayMode` option values must keep these values:
+
+- `30`
+- `60`
+- `120`
+- `midnight`
+
+## Status And Diagnostics
+
+Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status updates:
+
+- `statusPresence`
+- `statusFocus`
+- `statusBlink`
+- `statusDrink`
+- `statusSit`
+- `statusActivity`
+- `statusWorkTime`
+- `diagPresence`
+- `diagFocus`
+- `diagBlink`
+- `diagDrink`
+- `diagSit`
+- `diagnosticsDetails`
+- `refreshDiagnosticsBtn`
+- `statusMessage`
+
+## Settings Form
+
+The form ID must remain:
+
+- `settingsForm`
+
+The following form control `name` values are the settings contract used by `src/ui/settings-page.js`:
+
+- `blinkTimeoutSec`
+- `sitTimeoutMin`
+- `sitFaceHeightRatioThreshold`
+- `sitTorsoRatioThreshold`
+- `sitKneeHipRatioThreshold`
+- `sitConfirmMs`
+- `sitReleaseMs`
+- `drinkTimeoutMin`
+- `detectionIntervalMs`
+- `earThreshold`
+- `drinkDistanceThresholdPx`
+- `enableObjectDrinkAssist`
+- `eyeBasedBlinkDetection`
+- `presenceStateStabilization`
+- `enable3dEarWeighting`
+- `showFloatingBall`
+- `showFloatingBallOnMain`
+- `autoStartOnBoot`
+- `startMinimized`
+- `closeAction`
+- `workTimeMorningStart`
+- `workTimeMorningEnd`
+- `workTimeAfternoonStart`
+- `workTimeAfternoonEnd`
+- `primaryMatchThreshold`
+
+`closeAction` radio values must keep these values:
+
+- `ask`
+- `quit`
+- `minimize`
+
+Settings-related IDs:
+
+- `autoStartStatus`
+- `restoreDefaults`
+- `drinkTemplateStatus`
+- `registerPrimaryFaceBtn`
+- `clearPrimaryFaceBtn`
+- `primaryFaceStatus`
+- `trainDrinkActionMainBtn`
+- `resetDrinkActionTemplatesBtn`
+
+## Statistics Page
+
+Used by `src/ui/stats-page.js`:
+
+- `dateRange`
+- `periodSelect`
+- `refreshStats`
+- `resetAllStats`
+- `blinkRemindersCount`
+- `sitRemindersCount`
+- `drinkRemindersCount`
+- `totalWorkTime`
+- `totalOvertime`
+- `detailsDescription`
+- `detailsGrid`
+- `statsLineChart`
+
+`periodSelect` option values must keep these values:
+
+- `day`
+- `week`
+- `month`
+- `quarter`
+- `year`
+
+## About And Dialog
+
+About page IDs:
+
+- `aboutVersion`
+- `aboutAuthor`
+- `donationQRCode`
+
+Confirm dialog IDs:
+
+- `confirmModal`
+- `confirmTitle`
+- `confirmMessage`
+- `confirmCheckboxLabel`
+- `confirmCheckbox`
+- `confirmCheckboxText`
+- `confirmActions`
+
+## Floating Window
+
+Used by `src/floating.js`:
+
+- `floatCard`
+- `blinkTime`
+- `sitTime`
+- `workTime`
+- `drinkTime`
+- `overtime`
+- `floatMode`
+
+The floating card drag behavior depends on `-webkit-app-region` styles. Visual refactors may change styling, but keep one draggable surface and keep interactive content `no-drag` where needed.
