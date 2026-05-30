@@ -434,8 +434,10 @@ select:focus-visible {
   line-height: 1;
 }
 .primary-status-callout {
+  display: flex;
+  align-items: center;
   min-height: 46px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid hsl(var(--warning) / 0.36);
   border-radius: calc(var(--radius) + 6px);
   background: hsl(45 100% 96%);
