@@ -9,7 +9,7 @@ These nodes are part of runtime behavior, not only visual layout:
 - `video`: camera stream source used by detection logic. Keep `autoplay`, `playsinline`, and `muted`.
 - `overlay`: canvas used for detection overlays and coordinate-dependent rendering.
 - `cameraSelect`: camera device selector.
-- `btnStart`: manual camera toggle trigger. The label and disabled state may change with camera availability and running state.
+- `btnStart`: manual camera toggle trigger. This is an icon-only control; accessible label, tooltip text, classes, and disabled state may change with camera availability and running state.
 - `toggleVideo`: toggles video visibility.
 - `toggleOverlay`: toggles overlay drawing.
 

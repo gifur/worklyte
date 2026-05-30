@@ -908,6 +908,110 @@ select:focus-visible {
   border: 1px solid hsl(var(--input));
   background: hsl(var(--card));
 }
+.camera-toggle {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) + 4px);
+  background: hsl(var(--card));
+  color: hsl(var(--primary));
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.camera-toggle svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.camera-toggle[data-tooltip]::before,
+.camera-toggle[data-tooltip]::after {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.camera-toggle[data-tooltip]::before {
+  content: attr(data-tooltip);
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 4px);
+  width: max-content;
+  max-width: 180px;
+  padding: 7px 9px;
+  border-radius: var(--radius);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  box-shadow: var(--shadow-card);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+.camera-toggle[data-tooltip]::after {
+  content: "";
+  bottom: calc(100% + 5px);
+  transform: translate(-50%, 4px);
+  border: 5px solid transparent;
+  border-top-color: hsl(var(--foreground));
+}
+.camera-toggle[data-tooltip]:hover::before,
+.camera-toggle[data-tooltip]:hover::after,
+.camera-toggle[data-tooltip]:focus-visible::before,
+.camera-toggle[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.camera-toggle:hover {
+  border-color: hsl(var(--primary) / 0.42);
+  background: hsl(var(--accent));
+  transform: translateY(-1px);
+}
+.camera-toggle-running {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 0 0 0 hsl(var(--primary) / 0.36), 0 8px 20px hsl(var(--primary) / 0.22);
+  animation: camera-toggle-pulse 1.8s ease-in-out infinite;
+}
+.camera-toggle-running:hover {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.camera-toggle-unavailable,
+.camera-toggle:disabled {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  box-shadow: none;
+  animation: none;
+}
+.camera-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
+}
+.camera-toggle-unavailable:not(:disabled) {
+  cursor: pointer;
+}
+@keyframes camera-toggle-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.34), 0 8px 20px hsl(var(--primary) / 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 8px hsl(var(--primary) / 0), 0 10px 26px hsl(var(--primary) / 0.3);
+  }
+}
 button.primary,
 button.secondary {
   border: 1px solid transparent;

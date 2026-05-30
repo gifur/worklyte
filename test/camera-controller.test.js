@@ -81,7 +81,8 @@ describe('camera controller UI state', () => {
 
     expect(onCameraStateChange).toHaveBeenLastCalledWith({
       hasCameras: false,
-      isRunning: false
+      isRunning: false,
+      isUnavailable: false
     })
   })
 
@@ -98,7 +99,8 @@ describe('camera controller UI state', () => {
     expect(video.srcObject).toBeTruthy()
     expect(onCameraStateChange).toHaveBeenLastCalledWith({
       hasCameras: true,
-      isRunning: true
+      isRunning: true,
+      isUnavailable: false
     })
 
     controller.stopCamera()
@@ -107,7 +109,24 @@ describe('camera controller UI state', () => {
     expect(video.srcObject).toBeNull()
     expect(onCameraStateChange).toHaveBeenLastCalledWith({
       hasCameras: true,
-      isRunning: false
+      isRunning: false,
+      isUnavailable: false
+    })
+  })
+
+  it('reports unavailable state after camera open failure', async () => {
+    const { controller, onCameraStateChange } = createController({
+      cameras: [{ deviceId: 'camera-1', label: 'Camera 1' }]
+    })
+    navigator.mediaDevices.getUserMedia.mockRejectedValueOnce(new Error('denied'))
+
+    await controller.listCameras()
+    await expect(controller.startCamera()).rejects.toThrow('denied')
+
+    expect(onCameraStateChange).toHaveBeenLastCalledWith({
+      hasCameras: true,
+      isRunning: false,
+      isUnavailable: true
     })
   })
 })

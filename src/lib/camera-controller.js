@@ -21,15 +21,19 @@ export function createCameraController({
   onCameraStateChange = () => {},
   getErrorMessage = err => err?.message || String(err)
 }) {
+  let cameraUnavailable = false
+
   function emitCameraState() {
     onCameraStateChange({
       hasCameras: Boolean(cameraSelect?.options?.length),
-      isRunning: Boolean(video.srcObject)
+      isRunning: Boolean(video.srcObject),
+      isUnavailable: cameraUnavailable
     })
   }
 
   async function listCameras() {
     const cams = await window.electronAPI.listCameras()
+    cameraUnavailable = false
     cameraSelect.innerHTML = ''
     cams.forEach(c => {
       const opt = document.createElement('option')
@@ -108,6 +112,7 @@ export function createCameraController({
     try {
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
       video.srcObject = stream
+      cameraUnavailable = false
       video.muted = true
       video.setAttribute('playsinline', '')
       video.setAttribute('autoplay', '')
@@ -125,6 +130,7 @@ export function createCameraController({
         if (shouldUseObjectDetector()) void ensureObjectDetectorLoaded()
       }
     } catch (err) {
+      cameraUnavailable = true
       setDiagnosticStatus('camera', 'unavailable', `摄像头不可用：${getErrorMessage(err)}`)
       emitCameraState()
       logger.error('Failed to open camera', err)
@@ -140,6 +146,7 @@ export function createCameraController({
     }
     video.pause()
     video.srcObject = null
+    cameraUnavailable = false
     setDiagnosticStatus('camera', 'unknown', '摄像头已关闭')
     stopDetectionLoop()
     emitCameraState()

@@ -55,10 +55,14 @@
       </section>
       <section class="controls">
         <div class="control-group">
-          <label for="cameraSelect">摄像头</label>
           <select id="cameraSelect"></select>
         </div>
-        <button id="btnStart" class="primary">开启摄像头</button>
+        <button id="btnStart" class="camera-toggle" type="button" aria-label="开启摄像头" data-tooltip="开启摄像头">
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
+            <rect x="3" y="7" width="12" height="10" rx="2" />
+          </svg>
+        </button>
         <label class="toggle-label"><input type="checkbox" id="toggleVideo" checked> 显示画面</label>
         <label class="toggle-label"><input type="checkbox" id="toggleOverlay" checked> 显示捕获轮廓</label>
         <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>

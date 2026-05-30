@@ -1227,17 +1227,20 @@ const startCamera = cameraController.startCamera
 const stopCamera = cameraController.stopCamera
 const resizeCanvas = cameraController.resizeCanvas
 
-function updateCameraToggleButton({ hasCameras, isRunning } = {}) {
+function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {}) {
   if (!btnStart) return
   const cameraAvailable = hasCameras ?? Boolean(cameraSelect?.options?.length)
   const cameraRunning = isRunning ?? Boolean(video.srcObject)
+  const cameraUnavailable = Boolean(isUnavailable)
+  const label = !cameraAvailable
+    ? '未检测到摄像头'
+    : (cameraUnavailable ? '摄像头不可用' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
 
   btnStart.disabled = !cameraAvailable
-  btnStart.textContent = cameraAvailable
-    ? (cameraRunning ? '关闭摄像头' : '开启摄像头')
-    : '未检测到摄像头'
-  btnStart.classList.toggle('secondary', cameraAvailable && cameraRunning)
-  btnStart.classList.toggle('primary', !cameraAvailable || !cameraRunning)
+  btnStart.setAttribute('aria-label', label)
+  btnStart.dataset.tooltip = label
+  btnStart.classList.toggle('camera-toggle-running', cameraAvailable && cameraRunning)
+  btnStart.classList.toggle('camera-toggle-unavailable', !cameraAvailable || cameraUnavailable)
 }
 
 detectionLoop = createDetectionLoopController({
