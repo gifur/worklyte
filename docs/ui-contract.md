@@ -88,6 +88,8 @@ The settings page currently presents sections in this order:
 - `高级选项`
 - `工作时间设置`
 
+The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings, and `窗口行为` uses a segmented control for `closeAction`. Keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
+
 The following form control `name` values are the settings contract used by `src/ui/settings-page.js`:
 
 - `blinkTimeoutSec`

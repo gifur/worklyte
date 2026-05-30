@@ -148,6 +148,68 @@ describe('UI DOM contract', () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
   })
 
+  it('keeps window behavior controls in the preference row contract', () => {
+    expect(indexHtml).toContain('class="preference-list"')
+    expect(indexHtml).toContain('class="switch-control"')
+    expect(indexHtml).toContain('class="preference-segmented"')
+    ;[
+      '开机自启',
+      '静默启动',
+      '关闭窗口时的默认行为',
+      '显示悬浮球',
+      '主页面显示悬浮球'
+    ].forEach(text => expect(indexHtml).toContain(text))
+    ;[
+      '随系统启动自动运行 Worklyte',
+      '程序启动时不显示主窗口，仅在系统托盘运行',
+      '选择点击关闭按钮后的处理方式',
+      '在桌面显示健康状态悬浮窗',
+      '主页面打开时仍保持悬浮球可见'
+    ].forEach(text => expect(indexHtml).toContain(text))
+  })
+
+  it('keeps stability assist controls in the preference row contract', () => {
+    ;[
+      '人眼眨眼记录',
+      '有人无人状态稳定化',
+      '3D EAR 权重混合'
+    ].forEach(text => expect(indexHtml).toContain(text))
+    ;[
+      '未检测到人眼时暂停眨眼计时，降低误判',
+      '切换有人/无人状态前需要持续时间确认',
+      '根据头部偏转动态切换 2D/3D 眨眼阈值'
+    ].forEach(text => expect(indexHtml).toContain(text))
+  })
+
+  it('keeps drink detection settings in the config and preference contracts', () => {
+    ;[
+      '传统检测距离',
+      '物体辅助检测'
+    ].forEach(text => expect(indexHtml).toContain(text))
+    ;[
+      '未学习喝水动作模板时使用的距离阈值，单位像素，范围 20-200',
+      '已学习喝水模板后，继续结合杯子/水瓶等物体辅助判断'
+    ].forEach(text => expect(indexHtml).toContain(text))
+  })
+
+  it('keeps sitting detection settings in the config item contract', () => {
+    expect(indexHtml).toContain('class="settings-config-grid"')
+    ;[
+      '人脸框比例',
+      '躯干比例',
+      '膝髋比例',
+      '坐姿确认',
+      '坐姿退出'
+    ].forEach(text => expect(indexHtml).toContain(text))
+    ;[
+      '通过人脸框占画面高度比例辅助判断坐姿，范围 0.10-0.50',
+      '通过姿态躯干高度比例辅助判断坐姿，范围 0.10-0.50',
+      '通过膝髋关键点比例辅助判断坐姿，范围 0.05-0.50',
+      '连续满足坐姿条件后确认，单位毫秒，范围 0-30000',
+      '连续不满足坐姿条件后退出，单位毫秒，范围 0-30000'
+    ].forEach(text => expect(indexHtml).toContain(text))
+  })
+
   it('keeps statistics and about page ids', () => {
     const ids = [
       'dateRange',

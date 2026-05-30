@@ -153,12 +153,30 @@
 
         <div class="settings-section" data-settings-section="喝水检测设置">
           <h3>喝水检测设置</h3>
-          <div class="settings-section-grid">
-            <label>传统喝水检测距离（像素，仅未学习模板时）
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">传统检测距离</span>
               <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
+              <span class="settings-config-description">未学习喝水动作模板时使用的距离阈值，单位像素，范围 20-200</span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" name="enableObjectDrinkAssist" /> 已学习喝水模板后继续启用物体辅助
+          </div>
+          <div class="preference-list">
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M8 3h8" />
+                  <path d="M9 3v5l-3 5a5 5 0 0 0 4.3 7.5h3.4A5 5 0 0 0 18 13l-3-5V3" />
+                  <path d="M8 14h8" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">物体辅助检测</span>
+                <span class="preference-description">已学习喝水模板后，继续结合杯子/水瓶等物体辅助判断</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="enableObjectDrinkAssist" />
+                <span class="switch-track"></span>
+              </span>
             </label>
           </div>
           <div id="drinkTemplateStatus" class="small-muted">未学习喝水动作模板</div>
@@ -166,21 +184,31 @@
 
         <div class="settings-section" data-settings-section="久坐检测设置">
           <h3>久坐检测设置</h3>
-          <div class="settings-section-grid">
-            <label>人脸框坐姿阈值（画面高度比例）
+          <div class="settings-config-grid">
+            <label class="settings-config-item">
+              <span class="settings-config-title">人脸框比例</span>
               <input type="number" name="sitFaceHeightRatioThreshold" min="0.10" max="0.50" step="0.01" />
+              <span class="settings-config-description">通过人脸框占画面高度比例辅助判断坐姿，范围 0.10-0.50</span>
             </label>
-            <label>姿态躯干坐姿阈值（画面高度比例）
+            <label class="settings-config-item">
+              <span class="settings-config-title">躯干比例</span>
               <input type="number" name="sitTorsoRatioThreshold" min="0.10" max="0.50" step="0.01" />
+              <span class="settings-config-description">通过姿态躯干高度比例辅助判断坐姿，范围 0.10-0.50</span>
             </label>
-            <label>姿态膝髋坐姿阈值（画面高度比例）
+            <label class="settings-config-item">
+              <span class="settings-config-title">膝髋比例</span>
               <input type="number" name="sitKneeHipRatioThreshold" min="0.05" max="0.50" step="0.01" />
+              <span class="settings-config-description">通过膝髋关键点比例辅助判断坐姿，范围 0.05-0.50</span>
             </label>
-            <label>坐姿确认平滑（毫秒）
+            <label class="settings-config-item">
+              <span class="settings-config-title">坐姿确认</span>
               <input type="number" name="sitConfirmMs" min="0" max="30000" step="100" />
+              <span class="settings-config-description">连续满足坐姿条件后确认，单位毫秒，范围 0-30000</span>
             </label>
-            <label>坐姿退出平滑（毫秒）
+            <label class="settings-config-item">
+              <span class="settings-config-title">坐姿退出</span>
               <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
+              <span class="settings-config-description">连续不满足坐姿条件后退出，单位毫秒，范围 0-30000</span>
             </label>
           </div>
         </div>
@@ -203,40 +231,166 @@
 
         <div class="settings-section" data-settings-section="高级辅助：检测稳定性">
           <h3>高级辅助：检测稳定性</h3>
-          <div class="settings-section-stack">
-            <label class="checkbox-label">
-              <input type="checkbox" name="eyeBasedBlinkDetection" /> 基于人眼检测的眨眼记录（未检测到人眼时暂停计时）
+          <div class="preference-list">
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M4 12s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z" />
+                  <path d="M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">人眼眨眼记录</span>
+                <span class="preference-description">未检测到人眼时暂停眨眼计时，降低误判</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="eyeBasedBlinkDetection" />
+                <span class="switch-track"></span>
+              </span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" name="presenceStateStabilization" /> 有人无人状态稳定化（切换状态需要持续时间确认）
+
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-success" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3 4 7v6c0 4 3.4 6.7 8 8 4.6-1.3 8-4 8-8V7z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">有人无人状态稳定化</span>
+                <span class="preference-description">切换有人/无人状态前需要持续时间确认</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="presenceStateStabilization" />
+                <span class="switch-track"></span>
+              </span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" name="enable3dEarWeighting" /> 启用 3D EAR 权重混合（根据头部偏转动态切换 2D/3D）
+
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" />
+                  <path d="M12 12 4 7.5" />
+                  <path d="M12 12v9" />
+                  <path d="m12 12 8-4.5" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">3D EAR 权重混合</span>
+                <span class="preference-description">根据头部偏转动态切换 2D/3D 眨眼阈值</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="enable3dEarWeighting" />
+                <span class="switch-track"></span>
+              </span>
             </label>
           </div>
         </div>
 
         <div class="settings-section" data-settings-section="窗口行为">
           <h3>窗口行为</h3>
-          <div class="settings-section-stack">
-            <label class="checkbox-label">
-              <input type="checkbox" name="autoStartOnBoot" /> 开机后自动启动应用
-              <span id="autoStartStatus" class="status-indicator"></span>
+          <div class="preference-list">
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-warning" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3v9" />
+                  <path d="M7.5 6.5a7 7 0 1 0 9 0" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">开机自启</span>
+                <span class="preference-description">随系统启动自动运行 Worklyte</span>
+                <span id="autoStartStatus" class="status-indicator"></span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="autoStartOnBoot" />
+                <span class="switch-track"></span>
+              </span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" name="startMinimized" /> 程序启动后直接自动后台运行
+
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-success" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M4 12a8 8 0 0 1 12.9-6.3" />
+                  <path d="M20 12a8 8 0 0 1-12.9 6.3" />
+                  <path d="M7 7 4 4" />
+                  <path d="M20 20 17 17" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">静默启动</span>
+                <span class="preference-description">程序启动时不显示主窗口，仅在系统托盘运行</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="startMinimized" />
+                <span class="switch-track"></span>
+              </span>
             </label>
-            <fieldset class="radio-group">
-              <legend>关闭窗口时的默认行为</legend>
-              <label><input type="radio" name="closeAction" value="ask" /> 每次询问我</label>
-              <label><input type="radio" name="closeAction" value="quit" /> 直接关闭程序</label>
-              <label><input type="radio" name="closeAction" value="minimize" /> 最小化到系统托盘</label>
+
+            <fieldset class="preference-row preference-row-fieldset">
+              <legend class="visually-hidden">关闭窗口时的默认行为</legend>
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M5 5h14v12H5z" />
+                  <path d="M8 21h8" />
+                  <path d="M12 17v4" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">关闭窗口时的默认行为</span>
+                <span class="preference-description">选择点击关闭按钮后的处理方式</span>
+                <span class="preference-segmented">
+                  <label>
+                    <input type="radio" name="closeAction" value="ask" />
+                    <span>每次询问我</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="closeAction" value="quit" />
+                    <span>直接关闭程序</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="closeAction" value="minimize" />
+                    <span>最小化到托盘</span>
+                  </label>
+                </span>
+              </span>
             </fieldset>
-            <label class="checkbox-label">
-              <input type="checkbox" name="showFloatingBall" /> 显示悬浮球
+
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M4 6h16v12H4z" />
+                  <path d="M8 10h8" />
+                  <path d="M8 14h5" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">显示悬浮球</span>
+                <span class="preference-description">在桌面显示健康状态悬浮窗</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="showFloatingBall" />
+                <span class="switch-track"></span>
+              </span>
             </label>
-            <label class="checkbox-label">
-              <input type="checkbox" name="showFloatingBallOnMain" /> 主页面显示时同时显示悬浮球
+
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-primary" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M4 5h16v14H4z" />
+                  <path d="M8 9h8" />
+                  <path d="M9 13h6" />
+                  <path d="M17 17h.01" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">主页面显示悬浮球</span>
+                <span class="preference-description">主页面打开时仍保持悬浮球可见</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="showFloatingBallOnMain" />
+                <span class="switch-track"></span>
+              </span>
             </label>
           </div>
         </div>
