@@ -627,13 +627,13 @@ select:focus-visible {
 }
 .top-bar {
   padding-top: 10px;
-  padding-bottom: 24px;
+  padding-bottom: 20px;
 }
 
 .top-bar header {
   align-items: flex-start;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 
 .mode-panel {
@@ -1518,7 +1518,6 @@ button.secondary:disabled {
 .video-pane {
   position: relative;
   width: 100%;
-  max-width: 980px;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius);
   overflow: hidden;
