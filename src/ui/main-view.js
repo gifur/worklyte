@@ -85,8 +85,14 @@ function renderDrinkStatus(element, templateElement, text) {
   }
 }
 
-function stripStatusPrefix(text, labels) {
+function normalizePausedStatus(text) {
   const value = String(text || '').trim()
+  if (/延后剩余\s+.+已暂停$/.test(value)) return '已暂停'
+  return value
+}
+
+function stripStatusPrefix(text, labels) {
+  const value = normalizePausedStatus(text)
   for (const label of labels) {
     const prefix = `${label}：`
     if (value.startsWith(prefix)) return value.slice(prefix.length).trim() || '—'
@@ -119,8 +125,16 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     if (preWrap && element.style) element.style.whiteSpace = 'pre-wrap'
   }
 
+  function getDisplayStatusText(key, text) {
+    if (key === 'presence') return stripStatusPrefix(text, ['状态'])
+    if (key === 'blink') return stripStatusPrefix(text, ['未眨眼'])
+    if (key === 'sit') return stripStatusPrefix(text, ['久坐'])
+    if (key === 'focus') return normalizePausedStatus(text)
+    return text
+  }
+
   function setStatus(key, text, options) {
-    setText(statusEls[key], text, options)
+    setText(statusEls[key], getDisplayStatusText(key, text), options)
   }
 
   function updateMode({ label, manualDndActive }) {
@@ -174,10 +188,10 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     attachRefreshDiagnostics,
     attachModeToggle,
     renderDiagnosticsDetails,
-    setPresenceStatus: text => setText(statusEls.presence, stripStatusPrefix(text, ['状态'])),
-    setBlinkStatus: text => setText(statusEls.blink, stripStatusPrefix(text, ['未眨眼'])),
+    setPresenceStatus: text => setStatus('presence', text),
+    setBlinkStatus: text => setStatus('blink', text),
     setDrinkStatus: text => renderDrinkStatus(statusEls.drink, elements.drinkTemplateSummaryEl, text),
-    setSitStatus: text => setText(statusEls.sit, stripStatusPrefix(text, ['久坐'])),
+    setSitStatus: text => setStatus('sit', text),
     setFocusStatus: text => setStatus('focus', text),
     setWorkTimeStatus: text => renderWorkTimeStatus(statusEls.workTime, text),
     setActivityStatus: text => renderActivityStatus(statusEls.activity, text),

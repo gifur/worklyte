@@ -54,6 +54,7 @@ describe('UI DOM contract', () => {
     const modePosition = indexHtml.indexOf('id="modeStatus"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
+    const delayCountdownPosition = indexHtml.indexOf('id="delayCountdownText"')
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
       cameraButtonPosition,
@@ -62,7 +63,10 @@ describe('UI DOM contract', () => {
       delayButtonPosition,
       menuButtonPosition
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
-    expect(modePosition).toBeGreaterThan(cameraButtonPosition)
+    expect(modePosition).toBeGreaterThan(delayButtonPosition)
+    expect(modePosition).toBeGreaterThan(delayCountdownPosition)
+    expect(indexHtml).toContain('delay-status-slot')
+    expect(indexHtml).toContain('mode-inline-status')
     expect(modeTogglePosition).toBeLessThan(menuButtonPosition)
     expect(delayButtonPosition).toBeLessThan(menuButtonPosition)
     const panelPosition = indexHtml.indexOf('id="mainControlsPanel"')

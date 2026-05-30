@@ -44,10 +44,6 @@
             <rect x="3" y="7" width="12" height="10" rx="2" />
           </svg>
         </button>
-        <div class="mode-panel">
-          <span>当前模式：</span>
-          <strong id="modeStatus">检测</strong>
-        </div>
         <span class="controls-spacer"></span>
         <div class="mode-actions">
           <button id="toggleMode" class="mode-toggle-button" type="button" aria-label="切换到勿扰" data-tooltip="切换到勿扰" data-mode-action="dnd">
@@ -62,7 +58,13 @@
               </svg>
               <span id="delayCycleLabel">--</span>
             </button>
-            <span id="delayCountdownText" class="delay-countdown-text" aria-live="polite"></span>
+            <span class="delay-status-slot">
+              <span id="delayCountdownText" class="delay-countdown-text" aria-live="polite"></span>
+              <span class="mode-panel mode-inline-status">
+                <span>当前模式：</span>
+                <strong id="modeStatus">检测</strong>
+              </span>
+            </span>
           </div>
         </div>
         <button id="mainControlsMenuBtn" class="main-controls-menu" type="button" aria-label="展开摄像头扩展菜单" aria-expanded="false" aria-controls="mainControlsPanel">

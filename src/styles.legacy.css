@@ -639,16 +639,19 @@ select:focus-visible {
 .mode-panel {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  font-size: 0.98rem;
-  color: hsl(var(--foreground));
+  min-height: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.25;
   margin: 0;
   white-space: nowrap;
 }
 
 .mode-panel strong {
-  margin-left: 8px;
+  margin-left: 4px;
   color: hsl(var(--primary));
+  font-weight: 650;
 }
 .mode-actions {
   display: flex;
@@ -751,6 +754,13 @@ select:focus-visible {
   align-items: center;
   gap: 8px;
 }
+.delay-status-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 112px;
+  min-height: 30px;
+}
 .delay-cycle-button {
   display: inline-flex;
   align-items: center;
@@ -831,10 +841,23 @@ select:focus-visible {
   transform-origin: center;
 }
 .delay-countdown-text {
-  min-width: 68px;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: hsl(var(--accent) / 0.72);
+  color: hsl(var(--accent-foreground));
+  font-size: 0.84rem;
+  font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
+}
+.delay-countdown-text:empty {
+  display: none;
+}
+.delay-countdown-text:not(:empty) + .mode-inline-status {
+  display: none;
 }
 .checkbox-label {
   display: inline !important;
@@ -1003,9 +1026,9 @@ select:focus-visible {
 .app-logo {
   width: 52px;
   height: 52px;
-  background: hsl(var(--card));
-  border-radius: var(--radius);
-  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.08);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .top-bar h1 {

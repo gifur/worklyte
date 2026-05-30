@@ -63,6 +63,7 @@ describe('main view adapter', () => {
 
   it('renders compact status values for grouped dashboard cards', () => {
     const statusPresence = createElementStub()
+    const statusFocus = createElementStub()
     const statusBlink = createElementStub()
     const statusDrink = createElementStub()
     const statusSit = createElementStub()
@@ -70,6 +71,7 @@ describe('main view adapter', () => {
     const view = createMainView({
       elements: {
         statusPresence,
+        statusFocus,
         statusBlink,
         statusDrink,
         statusSit,
@@ -78,15 +80,26 @@ describe('main view adapter', () => {
     })
 
     view.setPresenceStatus('状态：有人')
+    view.setFocusStatus('延后剩余 30分钟 已暂停')
     view.setBlinkStatus('未眨眼：5秒')
     view.setDrinkStatus('未喝水：1分9秒\n模板：未学习')
-    view.setSitStatus('久坐：34秒')
+    view.setSitStatus('延后剩余 30分钟 已暂停')
 
     expect(statusPresence.textContent).toBe('有人')
+    expect(statusFocus.textContent).toBe('已暂停')
     expect(statusBlink.textContent).toBe('5秒')
     expect(statusDrink.textContent).toBe('1分9秒')
-    expect(statusSit.textContent).toBe('34秒')
+    expect(statusSit.textContent).toBe('已暂停')
     expect(drinkTemplateSummaryEl.textContent).toBe('喝水模板：未学习')
+  })
+
+  it('applies compact status formatting through the generic status adapter', () => {
+    const statusBlink = createElementStub()
+    const view = createMainView({ elements: { statusBlink } })
+
+    view.setStatus('blink', '延后剩余 30分钟 已暂停')
+
+    expect(statusBlink.textContent).toBe('已暂停')
   })
 
   it('renders work time and activity text as the combined dashboard card view', () => {
