@@ -34,11 +34,21 @@
       </header>
     </div>
 
-      <section class="mode-bar">
+      <section class="controls">
+        <div class="control-group">
+          <select id="cameraSelect"></select>
+        </div>
+        <button id="btnStart" class="camera-toggle" type="button" aria-label="开启摄像头" data-tooltip="开启摄像头">
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
+            <rect x="3" y="7" width="12" height="10" rx="2" />
+          </svg>
+        </button>
         <div class="mode-panel">
           <span>当前模式：</span>
           <strong id="modeStatus">检测</strong>
         </div>
+        <span class="controls-spacer"></span>
         <div class="mode-actions">
           <button id="toggleMode" class="mode-toggle-button" type="button" aria-label="切换到勿扰" data-tooltip="切换到勿扰" data-mode-action="dnd">
             <svg class="mode-toggle-icon" viewBox="0 0 1109 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -55,18 +65,6 @@
             <span id="delayCountdownText" class="delay-countdown-text" aria-live="polite"></span>
           </div>
         </div>
-      </section>
-      <section class="controls">
-        <div class="control-group">
-          <select id="cameraSelect"></select>
-        </div>
-        <button id="btnStart" class="camera-toggle" type="button" aria-label="开启摄像头" data-tooltip="开启摄像头">
-          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-            <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
-            <rect x="3" y="7" width="12" height="10" rx="2" />
-          </svg>
-        </button>
-        <span class="controls-spacer"></span>
         <button id="mainControlsMenuBtn" class="main-controls-menu" type="button" aria-label="展开摄像头扩展菜单" aria-expanded="false" aria-controls="mainControlsPanel">
           <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />

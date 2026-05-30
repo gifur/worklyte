@@ -636,26 +636,14 @@ select:focus-visible {
   margin-bottom: 20px;
 }
 
-.mode-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid hsl(var(--border) / 0.78);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
-  margin-top: 10px;
-  margin-bottom: 10px;
-}
-
 .mode-panel {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 0.98rem;
   color: hsl(var(--foreground));
-  margin-bottom: 12px;
+  margin: 0;
+  white-space: nowrap;
 }
 
 .mode-panel strong {

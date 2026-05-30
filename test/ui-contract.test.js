@@ -46,8 +46,25 @@ describe('UI DOM contract', () => {
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(hasId(indexHtml, 'btnStop')).toBe(false)
+    expect(indexHtml).not.toContain('class="mode-bar"')
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']mainControlsMenuBtn["'])(?=[^>]*\baria-controls=["']mainControlsPanel["'])(?=[^>]*\baria-expanded=["']false["'])[^>]*>/)
     expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
+    const controlsPosition = indexHtml.indexOf('class="controls"')
+    const cameraButtonPosition = indexHtml.indexOf('id="btnStart"')
+    const modePosition = indexHtml.indexOf('id="modeStatus"')
+    const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
+    const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
+    const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
+    ;[
+      cameraButtonPosition,
+      modePosition,
+      modeTogglePosition,
+      delayButtonPosition,
+      menuButtonPosition
+    ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
+    expect(modePosition).toBeGreaterThan(cameraButtonPosition)
+    expect(modeTogglePosition).toBeLessThan(menuButtonPosition)
+    expect(delayButtonPosition).toBeLessThan(menuButtonPosition)
     const panelPosition = indexHtml.indexOf('id="mainControlsPanel"')
     ;[
       'id="toggleVideo"',
