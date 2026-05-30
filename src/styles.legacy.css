@@ -684,6 +684,9 @@ select:focus-visible {
 .mode-toggle-button[data-mode-action="dnd"] {
   color: #ef4444;
 }
+.mode-toggle-button[data-mode-action="dnd"] .mode-toggle-icon {
+  animation: mode-toggle-breathe 1.8s ease-in-out infinite;
+}
 .mode-toggle-button[data-mode-action="detect"] {
   color: #515151;
 }
@@ -692,6 +695,18 @@ select:focus-visible {
   height: 23px;
   fill: currentColor;
   stroke: none;
+}
+@keyframes mode-toggle-breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 hsl(var(--destructive) / 0));
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 8px hsl(var(--destructive) / 0.36));
+  }
 }
 .mode-toggle-button[data-tooltip]::before,
 .mode-toggle-button[data-tooltip]::after {
