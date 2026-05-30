@@ -906,7 +906,6 @@ function attachEvents () {
     const nextExpanded = !expanded
     mainControlsMenuBtn.setAttribute('aria-expanded', String(nextExpanded))
     mainControlsMenuBtn.setAttribute('aria-label', nextExpanded ? '收起摄像头扩展菜单' : '展开摄像头扩展菜单')
-    mainControlsMenuBtn.textContent = nextExpanded ? '-' : '...'
     mainControlsPanel?.classList.toggle('hidden', !nextExpanded)
     mainControlsPanel?.setAttribute('aria-hidden', String(!nextExpanded))
   })

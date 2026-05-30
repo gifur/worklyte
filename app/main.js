@@ -172,6 +172,7 @@ function createWindow() {
         minHeight: 760,
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
+        backgroundColor: '#f6f1f7',
         show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
