@@ -61,6 +61,7 @@ const BOOLEAN_KEYS = Object.freeze([
   'autoStartOnBoot',
   'startMinimized',
   'dontAskCloseAction',
+  'debugMode',
   'eyeBasedBlinkDetection',
   'presenceStateStabilization',
   'enable3dEarWeighting'

@@ -55,6 +55,7 @@ export function createSettingsPage({
       enableObjectDrinkAssist: !!form.elements['enableObjectDrinkAssist']?.checked,
       autoStartOnBoot: form.elements['autoStartOnBoot'].checked,
       startMinimized: form.elements['startMinimized'].checked,
+      debugMode: !!form.elements['debugMode']?.checked,
       closeAction: form.elements['closeAction']?.value || defaults.closeAction
     }
     nextSettings.dontAskCloseAction = nextSettings.closeAction !== 'ask'
@@ -92,6 +93,7 @@ export function createSettingsPage({
     if (form.elements['enableObjectDrinkAssist']) form.elements['enableObjectDrinkAssist'].checked = !!settings.enableObjectDrinkAssist
     form.elements['autoStartOnBoot'].checked = !!settings.autoStartOnBoot
     form.elements['startMinimized'].checked = !!settings.startMinimized
+    if (form.elements['debugMode']) form.elements['debugMode'].checked = !!settings.debugMode
     if (form.elements['closeAction']) {
       const selected = settings.closeAction || defaults.closeAction
       Array.from(form.elements['closeAction']).forEach(radio => {

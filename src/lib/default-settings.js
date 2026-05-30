@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   startMinimized: false,
   closeAction: 'ask',
   dontAskCloseAction: false,
+  debugMode: false,
   eyeBasedBlinkDetection: false,
   presenceStateStabilization: false,
   enable3dEarWeighting: false

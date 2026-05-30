@@ -110,10 +110,10 @@
             </span>
             <span class="preference-copy">
               <span class="preference-title">显示捕获轮廓</span>
-              <span class="preference-description">显示检测模型捕获到的人脸、姿态和辅助轮廓</span>
+              <span class="preference-description">显示检测模型捕获到的人脸、姿态和辅助轮廓，需在高级选项中打开调试模式</span>
             </span>
             <span class="switch-control">
-              <input type="checkbox" id="toggleOverlay" checked />
+              <input type="checkbox" id="toggleOverlay" />
               <span class="switch-track"></span>
             </span>
           </label>
@@ -487,6 +487,31 @@
               <span class="settings-config-title">检测间隔</span>
               <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
               <span class="settings-config-description">两次检测循环之间的间隔，单位毫秒，范围 50-1000</span>
+            </label>
+          </div>
+          <div class="preference-list">
+            <label class="preference-row">
+              <span class="preference-icon preference-icon-warning" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3v4" />
+                  <path d="M12 17v4" />
+                  <path d="M3 12h4" />
+                  <path d="M17 12h4" />
+                  <path d="M5.6 5.6l2.8 2.8" />
+                  <path d="M15.6 15.6l2.8 2.8" />
+                  <path d="M18.4 5.6l-2.8 2.8" />
+                  <path d="M8.4 15.6l-2.8 2.8" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </span>
+              <span class="preference-copy">
+                <span class="preference-title">打开调试模式</span>
+                <span class="preference-description">调试模式用于调试校准部分检测功能逻辑的准确性，需重启应用才生效</span>
+              </span>
+              <span class="switch-control">
+                <input type="checkbox" name="debugMode" />
+                <span class="switch-track"></span>
+              </span>
             </label>
           </div>
         </div>

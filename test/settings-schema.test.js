@@ -56,6 +56,7 @@ describe('settings schema', () => {
   it('preserves valid values and coerces invalid booleans to defaults', () => {
     const settings = normalizeSettings({
       showFloatingBall: false,
+      debugMode: true,
       monitorDnd: 'true',
       mode: 'dnd',
       closeAction: 'minimize',
@@ -66,6 +67,7 @@ describe('settings schema', () => {
     }, DEFAULT_SETTINGS)
 
     expect(settings.showFloatingBall).toBe(false)
+    expect(settings.debugMode).toBe(true)
     expect(settings.monitorDnd).toBe(DEFAULT_SETTINGS.monitorDnd)
     expect(settings.mode).toBe('dnd')
     expect(settings.closeAction).toBe('minimize')
@@ -73,6 +75,13 @@ describe('settings schema', () => {
     expect(settings.floatingBackgroundColor).toBe('#aBc123')
     expect(settings.floatingWindowX).toBe(120)
     expect(settings.floatingWindowY).toBe(-30)
+  })
+
+  it('keeps debug mode disabled by default', () => {
+    const settings = normalizeSettings({}, DEFAULT_SETTINGS)
+
+    expect(DEFAULT_SETTINGS.debugMode).toBe(false)
+    expect(settings.debugMode).toBe(false)
   })
 
   it('does not remember close actions when the selected action is ask', () => {

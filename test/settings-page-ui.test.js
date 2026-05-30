@@ -44,6 +44,7 @@ function baseSettings() {
     enableObjectDrinkAssist: false,
     autoStartOnBoot: false,
     startMinimized: true,
+    debugMode: false,
     closeAction: 'ask'
   }
 }
@@ -77,6 +78,7 @@ function createElements(overrides = {}) {
     enableObjectDrinkAssist: input('', true),
     autoStartOnBoot: input('', true),
     startMinimized: input('', false),
+    debugMode: input('', true),
     closeAction: { value: 'minimize' },
     ...overrides
   }
@@ -118,6 +120,7 @@ describe('settings page adapter', () => {
       enableObjectDrinkAssist: true,
       autoStartOnBoot: true,
       startMinimized: false,
+      debugMode: true,
       closeAction: 'minimize',
       dontAskCloseAction: true
     })
@@ -141,6 +144,7 @@ describe('settings page adapter', () => {
 
     expect(elements.blinkTimeoutSec.value).toBe(30)
     expect(elements.showFloatingBall.checked).toBe(false)
+    expect(elements.debugMode.checked).toBe(false)
     expect(closeRadios[1].checked).toBe(true)
     expect(setUnsavedChanges).toHaveBeenCalledWith(false)
   })

@@ -119,6 +119,7 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toContain('mode-toggle-icon')
+    expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
     expect(indexHtml).toContain('status-card-grid')
     expect(indexHtml).toContain('常规检测')
@@ -167,6 +168,7 @@ describe('UI DOM contract', () => {
       'showFloatingBallOnMain',
       'autoStartOnBoot',
       'startMinimized',
+      'debugMode',
       'closeAction',
       'workTimeMorningStart',
       'workTimeMorningEnd',

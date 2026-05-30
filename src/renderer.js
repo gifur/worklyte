@@ -21,6 +21,7 @@ import { createConfirmDialog, DIALOG_CANCEL_RESPONSE } from './ui/confirm-dialog
 import { createNavigation } from './ui/navigation.js'
 import { createSettingsPage } from './ui/settings-page.js'
 import { createStatsPage } from './ui/stats-page.js'
+import { applyDebugModeAtLaunch } from './ui/debug-mode.js'
 import { createCameraController } from './lib/camera-controller.js'
 import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
 import { createReminderService } from './lib/reminder-service.js'
@@ -454,6 +455,7 @@ function applyDelay(minutesOrMidnight) {
 const DEFAULTS = DEFAULT_SETTINGS
 
 let settings = {}
+let debugModeEnabledAtLaunch = false
 let currentMode = 'detect'
 let currentDndSource = null
 let manualDndActive = false
@@ -2857,6 +2859,14 @@ function updateDrinkStatus() {
 
 async function setup () {
   settings = await loadSettings()
+  debugModeEnabledAtLaunch = !!settings.debugMode
+  applyDebugModeAtLaunch({
+    enabled: debugModeEnabledAtLaunch,
+    navDiagnostics,
+    drinkTemplateSummaryEl,
+    toggleOverlay,
+    clearOverlay
+  })
   // instantiate focusStateDetector with loaded settings
   try {
     focusStateDetector = new FocusStateDetector({ confirmFrames: settings.focusConfirmFrames || DEFAULTS.focusConfirmFrames })

@@ -47,6 +47,10 @@ select {
   font: inherit;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
@@ -179,6 +183,9 @@ select:focus-visible {
   border-radius: calc(var(--radius) + 4px);
   background: hsl(var(--card) / 0.72);
   backdrop-filter: blur(18px);
+}
+.secondary-nav:has([hidden]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .secondary-nav .nav-item {
   border-color: transparent;
@@ -480,6 +487,13 @@ select:focus-visible {
 .switch-control input:focus-visible + .switch-track {
   outline: 2px solid hsl(var(--ring) / 0.42);
   outline-offset: 3px;
+}
+.switch-control input:disabled {
+  cursor: not-allowed;
+}
+.switch-control input:disabled + .switch-track {
+  opacity: 0.52;
+  box-shadow: none;
 }
 .preference-segmented {
   display: grid;
