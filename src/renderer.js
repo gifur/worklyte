@@ -22,6 +22,7 @@ import { createNavigation } from './ui/navigation.js'
 import { createSettingsPage } from './ui/settings-page.js'
 import { createStatsPage } from './ui/stats-page.js'
 import { applyDebugModeAtLaunch } from './ui/debug-mode.js'
+import { createLoadingOverlay } from './ui/loading-overlay.js'
 import { createCameraController } from './lib/camera-controller.js'
 import { shouldUseObjectDetectorForDrink } from './lib/detection-policy.js'
 import { createReminderService } from './lib/reminder-service.js'
@@ -94,14 +95,10 @@ const delayCycleLabel = document.getElementById('delayCycleLabel')
 const delayCountdownText = document.getElementById('delayCountdownText')
 
 topBarActions?.appendChild(openSettingsHubBtn)
+const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
 
 function hideStartupOverlay() {
-  if (!startupOverlay) return
-  startupOverlay.classList.add('startup-overlay-hidden')
-  startupOverlay.setAttribute('aria-hidden', 'true')
-  setTimeout(() => {
-    startupOverlay.remove()
-  }, 320)
+  loadingOverlay.hide(startupOverlay)
 }
 
 function wait(ms) {

@@ -84,71 +84,89 @@ select:focus-visible {
 .status-message.error {
   background: hsl(var(--destructive));
 }
-.startup-overlay {
+/*
+ * 通用加载过渡遮罩：
+ * 当前用于应用启动期间覆盖“查找摄像头、打开摄像头、加载模型、启动检测”等耗时阶段；
+ * 后续所有较长耗时操作也应复用这套 loading overlay，而不是新增一次性遮罩样式。
+ */
+.loading-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  display: grid;
-  place-items: center;
-  background: hsl(var(--background) / 0.52);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(241 232 255 / 0.25);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   color: hsl(var(--foreground));
   transition: opacity 0.28s ease, visibility 0.28s ease;
 }
-.startup-overlay-hidden {
+.loading-overlay-hidden {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
-.startup-content {
+.loading-content {
   display: grid;
   justify-items: center;
-  gap: 18px;
-  transform: translateY(-4vh);
-  animation: startup-fade-in 1s ease-out;
+  animation: loading-fade-in 1s ease-out;
 }
-.startup-visual {
-  width: 150px;
+.loading-visual {
+  width: 140px;
   height: auto;
-  display: grid;
-  place-items: center;
   position: relative;
+  display: block;
+  margin-bottom: -10px;
   transform-origin: bottom center;
-  animation: startup-feather-flutter 2.5s ease-in-out infinite alternate;
+  animation: loading-feather-flutter 3s ease-in-out infinite alternate;
 }
-.startup-visual img {
-  position: relative;
+.loading-visual img {
   display: block;
   width: 100%;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 8px rgb(139 92 246 / 0.2));
+  filter: drop-shadow(0 0 12px rgb(139 92 246 / 0.25));
 }
-.startup-text {
-  color: hsl(var(--muted-foreground));
-  font-size: 1rem;
-  letter-spacing: 0;
+.loading-feather-gray {
+  filter: grayscale(100%) drop-shadow(0 0 12px rgb(139 92 246 / 0.18));
+  opacity: 0.3;
 }
-@keyframes startup-feather-flutter {
+.loading-feather-color {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: loading-feather-fill 8s linear infinite;
+}
+@keyframes loading-feather-flutter {
   0% {
-    transform: rotate(-6deg) translateY(0);
-  }
-  50% {
-    transform: rotate(0deg) translateY(-3px);
+    transform: rotate(-5deg) translateY(0);
   }
   100% {
-    transform: rotate(6deg) translateY(0);
+    transform: rotate(5deg) translateY(-4px);
   }
 }
-@keyframes startup-fade-in {
+@keyframes loading-feather-fill {
+  0% {
+    clip-path: inset(100% 0 0 0);
+  }
+  80% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes loading-fade-in {
   from {
     opacity: 0;
-    transform: translateY(-4vh) scale(0.95);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translateY(-4vh) scale(1);
+    transform: scale(1);
   }
 }
 .container {
@@ -170,6 +188,7 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   min-width: 120px;
 }
 .brand {
