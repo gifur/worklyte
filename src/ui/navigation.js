@@ -3,6 +3,11 @@ import logger from '../lib/logger.js'
 export function createNavigation({
   pages,
   navItems,
+  mainPage,
+  secondaryPage,
+  openSecondaryButton,
+  backButton,
+  defaultSecondaryPage = 'settingsPage',
   settingsPage,
   hasUnsavedChanges = () => false,
   confirmDiscardChanges = async () => true,
@@ -15,7 +20,7 @@ export function createNavigation({
       const shouldProceed = await confirmDiscardChanges()
       if (!shouldProceed) {
         logger.info('Page switch cancelled due to unsaved settings changes')
-        return
+        return false
       }
     }
 
@@ -31,15 +36,34 @@ export function createNavigation({
 
     if (pageId === 'settingsPage') onDiagnosticsPageShown()
     if (pageId === 'statsPage') onStatsPageSelected()
-    logger.info(`页面切换到：${pageId}`)
+    logger.info(`Page switched to: ${pageId}`)
+    return true
+  }
+
+  async function showSecondaryPage(pageId = defaultSecondaryPage) {
+    if (pageId === 'settingsPage') onSettingsPageSelected()
+    const switched = await showPage(pageId)
+    if (!switched) return false
+    if (mainPage) mainPage.classList.remove('active')
+    if (secondaryPage) secondaryPage.classList.add('active')
+    return true
+  }
+
+  async function showMainPage() {
+    if (settingsPage && settingsPage.classList.contains('active') && hasUnsavedChanges()) {
+      const shouldProceed = await confirmDiscardChanges()
+      if (!shouldProceed) {
+        logger.info('Return to main page cancelled due to unsaved settings changes')
+        return false
+      }
+    }
+    if (secondaryPage) secondaryPage.classList.remove('active')
+    if (mainPage) mainPage.classList.add('active')
+    logger.info('Page switched to: mainPage')
+    return true
   }
 
   function attachNavEvents() {
-    if (navItems.mainPage) {
-      navItems.mainPage.addEventListener('click', () => {
-        showPage('mainPage')
-      })
-    }
     if (navItems.settingsPage) {
       navItems.settingsPage.addEventListener('click', () => {
         onSettingsPageSelected()
@@ -58,8 +82,20 @@ export function createNavigation({
     }
   }
 
+  function attachRootEvents() {
+    openSecondaryButton?.addEventListener('click', () => {
+      return showSecondaryPage(defaultSecondaryPage)
+    })
+    backButton?.addEventListener('click', () => {
+      return showMainPage()
+    })
+  }
+
   return {
     showPage,
+    showSecondaryPage,
+    showMainPage,
+    attachRootEvents,
     attachNavEvents
   }
 }

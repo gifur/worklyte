@@ -20,6 +20,7 @@
 <body>
   <div class="container">
     <div id="statusMessage" class="status-message" aria-hidden="true"></div>
+    <section id="mainPage" class="page active">
     <div class="top-bar">
       <header>
         <div class="brand">
@@ -29,16 +30,10 @@
             <p class="subtitle">轻工作，慢健康</p>
           </div>
         </div>
+        <button id="openSettingsHubBtn" class="icon-button" type="button" aria-label="打开设置">⚙</button>
       </header>
-      <nav class="app-nav" role="navigation" aria-label="主导航">
-        <button id="navMain" class="nav-item active">主界面</button>
-        <button id="navSettings" class="nav-item">设置</button>
-        <button id="navStats" class="nav-item">统计</button>
-        <button id="navAbout" class="nav-item">关于</button>
-      </nav>
     </div>
 
-    <section id="mainPage" class="page active">
       <section class="mode-bar">
         <div class="mode-panel">
           <span>当前模式：</span>
@@ -113,7 +108,20 @@
       </div>
     </section>
 
-    <section id="settingsPage" class="page">
+    <section id="secondaryPage" class="page">
+      <div class="secondary-shell">
+        <header class="secondary-header">
+          <button id="backToMainBtn" class="icon-button secondary-back" type="button" aria-label="返回主页面">←</button>
+          <h2 id="secondaryTitle">设置</h2>
+        </header>
+        <nav class="secondary-nav" role="navigation" aria-label="设置导航">
+          <button id="navSettings" class="nav-item active" type="button">设置</button>
+          <button id="navStats" class="nav-item" type="button">统计</button>
+          <button id="navAbout" class="nav-item" type="button">关于</button>
+        </nav>
+      </div>
+
+    <section id="settingsPage" class="page active">
       <div class="page-header">
         <h2>应用设置</h2>
         <p>调整检测行为和提醒阈值。</p>
@@ -336,6 +344,7 @@
           <img id="donationQRCode" src="../assets/QRCode.png" alt="打赏二维码" class="donation-qr" />
         </div>
       </div>
+    </section>
     </section>
   </div>
 

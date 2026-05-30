@@ -28,14 +28,17 @@ describe('UI DOM contract', () => {
       'btnStop',
       'toggleVideo',
       'toggleOverlay',
-      'navMain',
       'navSettings',
       'navStats',
       'navAbout',
       'mainPage',
+      'secondaryPage',
       'settingsPage',
       'statsPage',
-      'aboutPage'
+      'aboutPage',
+      'openSettingsHubBtn',
+      'backToMainBtn',
+      'secondaryTitle'
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))

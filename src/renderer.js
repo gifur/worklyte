@@ -43,11 +43,13 @@ const btnStart = document.getElementById('btnStart')
 const btnStop = document.getElementById('btnStop')
 const toggleVideo = document.getElementById('toggleVideo')
 const toggleOverlay = document.getElementById('toggleOverlay')
-const navMain = document.getElementById('navMain')
+const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
+const backToMainBtn = document.getElementById('backToMainBtn')
 const navSettings = document.getElementById('navSettings')
 const navStats = document.getElementById('navStats')
 const navAbout = document.getElementById('navAbout')
 const mainPage = document.getElementById('mainPage')
+const secondaryPage = document.getElementById('secondaryPage')
 const settingsPage = document.getElementById('settingsPage')
 const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
@@ -896,6 +898,7 @@ function attachEvents () {
   })
 
   navigationController.attachNavEvents()
+  navigationController.attachRootEvents()
   settingsPageController.attachDirtyTracking()
   mainView.attachRefreshDiagnostics(updateDiagnosticsDetailsUI)
 
@@ -1162,17 +1165,19 @@ const notifyReminder = reminderService.notifyReminder
 
 const navigationController = createNavigation({
   pages: {
-    mainPage,
     settingsPage,
     statsPage,
     aboutPage
   },
   navItems: {
-    mainPage: navMain,
     settingsPage: navSettings,
     statsPage: navStats,
     aboutPage: navAbout
   },
+  mainPage,
+  secondaryPage,
+  openSecondaryButton: openSettingsHubBtn,
+  backButton: backToMainBtn,
   settingsPage,
   hasUnsavedChanges: () => hasUnsavedSettingsChanges,
   confirmDiscardChanges: () => showModalDialog({
@@ -1190,7 +1195,6 @@ const navigationController = createNavigation({
   },
   onDiagnosticsPageShown: updateDiagnosticsDetailsUI
 })
-const showPage = navigationController.showPage
 
 const cameraController = createCameraController({
   video,
@@ -2878,7 +2882,6 @@ async function setup () {
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
-  if (typeof showPage === 'function') showPage('mainPage')
   void autoStartCamera().catch(err => {
     logger.warn('Auto camera start failed', err)
   })

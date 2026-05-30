@@ -18,14 +18,19 @@ These nodes are part of runtime behavior, not only visual layout:
 
 Page and navigation IDs are used by `src/ui/navigation.js` and `src/renderer.js`:
 
-- `navMain`
 - `navSettings`
 - `navStats`
 - `navAbout`
 - `mainPage`
+- `secondaryPage`
 - `settingsPage`
 - `statsPage`
 - `aboutPage`
+- `openSettingsHubBtn`
+- `backToMainBtn`
+- `secondaryTitle`
+
+`navMain` is intentionally not part of the contract. The main page is no longer a peer navigation item; it is the top-level home view. Settings, statistics, and about are shown inside `secondaryPage`.
 
 ## Mode Controls
 

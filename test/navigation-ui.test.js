@@ -28,13 +28,11 @@ function element(id) {
 describe('navigation adapter', () => {
   it('switches active page and nav item without touching page business logic', async () => {
     const pages = {
-      mainPage: element('mainPage'),
       settingsPage: element('settingsPage'),
       statsPage: element('statsPage'),
       aboutPage: element('aboutPage')
     }
     const navItems = {
-      mainPage: element('navMain'),
       settingsPage: element('navSettings'),
       statsPage: element('navStats'),
       aboutPage: element('navAbout')
@@ -50,7 +48,7 @@ describe('navigation adapter', () => {
     await navigation.showPage('statsPage')
 
     expect(pages.statsPage.classList.contains('active')).toBe(true)
-    expect(pages.mainPage.classList.contains('active')).toBe(false)
+    expect(pages.settingsPage.classList.contains('active')).toBe(false)
     expect(navItems.statsPage.classList.contains('active')).toBe(true)
     expect(onStatsPageSelected).toHaveBeenCalledTimes(1)
   })
@@ -83,13 +81,11 @@ describe('navigation adapter', () => {
 
   it('wires nav click handlers to page switching callbacks', () => {
     const pages = {
-      mainPage: element('mainPage'),
       settingsPage: element('settingsPage'),
       statsPage: element('statsPage'),
       aboutPage: element('aboutPage')
     }
     const navItems = {
-      mainPage: element('navMain'),
       settingsPage: element('navSettings'),
       statsPage: element('navStats'),
       aboutPage: element('navAbout')
@@ -107,5 +103,74 @@ describe('navigation adapter', () => {
 
     expect(onSettingsPageSelected).toHaveBeenCalledTimes(1)
     expect(pages.settingsPage.classList.contains('active')).toBe(true)
+  })
+
+  it('opens secondary settings hub and returns to the main page', async () => {
+    const mainPage = element('mainPage')
+    const secondaryPage = element('secondaryPage')
+    mainPage.classList.add('active')
+    const openSecondaryButton = element('openSettingsHubBtn')
+    const backButton = element('backToMainBtn')
+    const pages = {
+      settingsPage: element('settingsPage'),
+      statsPage: element('statsPage'),
+      aboutPage: element('aboutPage')
+    }
+    const navItems = {
+      settingsPage: element('navSettings'),
+      statsPage: element('navStats'),
+      aboutPage: element('navAbout')
+    }
+    const onSettingsPageSelected = vi.fn()
+    const navigation = createNavigation({
+      pages,
+      navItems,
+      mainPage,
+      secondaryPage,
+      openSecondaryButton,
+      backButton,
+      settingsPage: pages.settingsPage,
+      onSettingsPageSelected
+    })
+
+    navigation.attachRootEvents()
+    await openSecondaryButton.listeners.click()
+
+    expect(mainPage.classList.contains('active')).toBe(false)
+    expect(secondaryPage.classList.contains('active')).toBe(true)
+    expect(pages.settingsPage.classList.contains('active')).toBe(true)
+    expect(onSettingsPageSelected).toHaveBeenCalledTimes(1)
+
+    await backButton.listeners.click()
+
+    expect(mainPage.classList.contains('active')).toBe(true)
+    expect(secondaryPage.classList.contains('active')).toBe(false)
+  })
+
+  it('blocks returning to main when dirty settings are not discarded', async () => {
+    const mainPage = element('mainPage')
+    const secondaryPage = element('secondaryPage')
+    secondaryPage.classList.add('active')
+    const pages = {
+      settingsPage: element('settingsPage')
+    }
+    pages.settingsPage.classList.add('active')
+    const confirmDiscardChanges = vi.fn(async () => false)
+    const navigation = createNavigation({
+      pages,
+      navItems: {},
+      mainPage,
+      secondaryPage,
+      settingsPage: pages.settingsPage,
+      hasUnsavedChanges: () => true,
+      confirmDiscardChanges
+    })
+
+    const result = await navigation.showMainPage()
+
+    expect(result).toBe(false)
+    expect(confirmDiscardChanges).toHaveBeenCalledTimes(1)
+    expect(secondaryPage.classList.contains('active')).toBe(true)
+    expect(mainPage.classList.contains('active')).toBe(false)
   })
 })
