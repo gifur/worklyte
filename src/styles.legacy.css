@@ -1254,7 +1254,8 @@ button.secondary:disabled {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-items: stretch;
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -1266,21 +1267,43 @@ button.secondary:disabled {
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(18px);
 }
-.card h2 {
-  margin: 0 0 12px;
-  font-size: 1rem;
-  color: hsl(var(--foreground));
+.status-card {
+  display: grid;
+  grid-template-rows: auto auto minmax(2.35rem, auto);
+  gap: 10px;
+  min-height: 154px;
 }
-.card div {
-  font-size: 1.15rem;
+.card h2 {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.status-card-value {
+  min-height: 3.65rem;
+  max-height: 3.65rem;
+  overflow: hidden;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.35;
   color: hsl(var(--card-foreground));
+  overflow-wrap: anywhere;
+}
+.status-card-value:empty::before {
+  content: "-";
+  color: hsl(var(--muted-foreground));
 }
 .card .card-diagnostic {
-  margin-top: 8px;
+  min-height: 2.35rem;
+  max-height: 2.35rem;
+  overflow: hidden;
+  margin-top: 0;
   font-size: 0.82rem;
   line-height: 1.35;
   color: hsl(var(--muted-foreground));
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .card .card-diagnostic.warning {
   color: hsl(var(--warning));

@@ -110,6 +110,18 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
+    expect(indexHtml).toContain('status-card-grid')
+    ;[
+      'statusPresence',
+      'statusFocus',
+      'statusBlink',
+      'statusDrink',
+      'statusSit',
+      'statusActivity',
+      'statusWorkTime'
+    ].forEach(id => {
+      expect(indexHtml).toMatch(new RegExp(`\\bid=["']${id}["'][^>]*\\bclass=["'][^"']*\\bstatus-card-value\\b`))
+    })
     expect(hasId(indexHtml, 'delayMode')).toBe(false)
     expect(hasId(indexHtml, 'delayButton')).toBe(false)
     ;['--', 'delay-cycle-icon', 'M505.563429 49.298286'].forEach(text => expect(indexHtml).toContain(text))
