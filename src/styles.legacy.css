@@ -120,8 +120,8 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   background: rgb(248 245 255 / 0.34);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   color: hsl(var(--foreground));
   transition: opacity 0.28s ease, visibility 0.28s ease;
 }
@@ -2003,23 +2003,36 @@ button.secondary:disabled {
   white-space: nowrap;
 }
 .worktime-progress-track {
-  height: 7px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  height: 32px;
   overflow: hidden;
-  border-radius: 999px;
+  background: transparent;
+}
+.worktime-progress-segment {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
   background: hsl(var(--muted));
 }
-.worktime-progress-fill {
+.worktime-progress-segment::before {
+  content: "";
   display: block;
+  width: var(--worktime-segment-fill, 0%);
   height: 100%;
-  min-width: 0;
   border-radius: inherit;
   transition: width 0.25s ease;
 }
+.worktime-progress-segment-normal::before,
 .worktime-progress-fill-normal {
-  background: hsl(var(--primary));
+  background: color-mix(in srgb, hsl(var(--primary)) 55%, white);
 }
+.worktime-progress-segment-overtime::before,
 .worktime-progress-fill-overtime {
-  background: hsl(var(--warning));
+  background: color-mix(in srgb, hsl(var(--warning)) 55%, white);
 }
 .activity-summary {
   display: flex;

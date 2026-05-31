@@ -128,7 +128,7 @@
           <button type="button" id="registerPrimaryFaceBtn" class="primary">登记当前用户</button>
           <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
         </div>
-        <div id="primaryFaceStatus" class="primary-status-callout">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。</div>
+        <div id="primaryFaceStatus" class="primary-status-callout">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测</div>
         <div class="main-controls-actions">
           <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>
           <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板和防误判样本">重置喝水模板</button>
@@ -177,11 +177,61 @@
           <div id="statusWorkTime" class="status-card-value worktime-progress-list">
             <div class="worktime-progress-item">
               <div class="worktime-progress-header"><span>正常工作</span><strong>0秒</strong></div>
-              <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-normal" style="width: 0%"></span></div>
+              <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="正常工作进度">
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-normal" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+              </div>
             </div>
             <div class="worktime-progress-item">
               <div class="worktime-progress-header"><span>加班时长</span><strong>0秒</strong></div>
-              <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-overtime" style="width: 0%"></span></div>
+              <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="加班时长进度">
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+                <span class="worktime-progress-segment worktime-progress-segment-overtime" style="--worktime-segment-fill: 0%" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
           <div id="statusActivity" class="activity-summary">
@@ -630,7 +680,7 @@
       <section class="stats-chart">
         <div class="chart-header">
           <h3>趋势折线图</h3>
-          <p>横轴显示日期，纵轴展示各项统计数据的变化趋势。</p>
+          <p>横轴显示日期，纵轴展示各项统计数据的变化趋势</p>
         </div>
         <div class="chart-wrapper">
           <canvas id="statsLineChart"></canvas>
@@ -640,7 +690,7 @@
         <div class="details-header">
           <div>
             <h3>日期明细</h3>
-            <p id="detailsDescription">展示选定周期内每天的统计明细，数据为 0 的项不会显示。</p>
+            <p id="detailsDescription">展示选定周期内每天的统计明细，数据为 0 的项不会显示</p>
           </div>
         </div>
         <div id="detailsGrid" class="details-grid"></div>
@@ -676,7 +726,7 @@
         <section class="onboarding-step active" data-onboarding-step>
           <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="onboarding-logo" />
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
-          <p class="onboarding-desc">Worklyte 是一款专注于工作健康监测的桌面应用，它可以提醒您及时眨眼、喝水、起身活动，同时自动记录工作时长与加班时长，帮您逐步养成健康的办公习惯。</p>
+          <p class="onboarding-desc">Worklyte 是一款专注于工作健康监测的桌面应用，它可以提醒您及时眨眼、喝水、起身活动，同时自动记录工作时长与加班时长，帮您逐步养成健康的办公习惯</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">核心功能一览</h2>
@@ -707,11 +757,11 @@
               <span><strong>时长统计</strong><small>记录工作与加班</small></span>
             </div>
           </div>
-          <p class="onboarding-desc onboarding-desc-compact">同时支持勿扰、延后监测、后台静默运行等模式，使用更随心。</p>
+          <p class="onboarding-desc onboarding-desc-compact">同时支持勿扰、延后监测、后台静默运行等模式，使用更随心</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">隐私安全说明</h2>
-          <p class="onboarding-desc">Worklyte 依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用。</p>
+          <p class="onboarding-desc">Worklyte 依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">摄像头建议安装位置</h2>
@@ -720,7 +770,7 @@
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="camera-check" hidden>
           <h2 class="onboarding-title">摄像头检测与回显</h2>
-          <p class="onboarding-desc">如果您电脑上已连接摄像头，并且已按照刚才所示意的方式摆放摄像头。接下来我们将验证摄像头的可用性并开始利用摄像头进行个性化的配置，如果您不想现在立即处理，我们可以跳过该环节。</p>
+          <p class="onboarding-desc">如果您电脑上已连接摄像头，并且已按照刚才所示意的方式摆放摄像头。接下来我们将验证摄像头的可用性并开始利用摄像头进行个性化的配置，如果您不想现在立即处理，我们可以跳过该环节</p>
           <div class="onboarding-preview-frame">
             <video id="onboardingCameraPreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
             <div id="onboardingCameraPlaceholder" class="onboarding-preview-placeholder">等待摄像头开启</div>

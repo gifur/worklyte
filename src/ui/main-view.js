@@ -5,6 +5,8 @@ const MODE_TOGGLE_ICONS = {
 }
 
 const WORKTIME_PROGRESS_TOTAL_MINUTES = 12 * 60
+const WORKTIME_PROGRESS_SEGMENTS = 24
+const WORKTIME_PROGRESS_SEGMENT_MINUTES = WORKTIME_PROGRESS_TOTAL_MINUTES / WORKTIME_PROGRESS_SEGMENTS
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -45,6 +47,16 @@ function getProgressPercent(durationText) {
   return Math.min(100, (parseDurationToMinutes(durationText) / WORKTIME_PROGRESS_TOTAL_MINUTES) * 100)
 }
 
+function renderProgressSegments(durationText, variant) {
+  const minutes = Math.min(WORKTIME_PROGRESS_TOTAL_MINUTES, parseDurationToMinutes(durationText))
+  return Array.from({ length: WORKTIME_PROGRESS_SEGMENTS }, (_, index) => {
+    const segmentStart = index * WORKTIME_PROGRESS_SEGMENT_MINUTES
+    const fillRatio = Math.min(1, Math.max(0, (minutes - segmentStart) / WORKTIME_PROGRESS_SEGMENT_MINUTES))
+    const fillPercent = (fillRatio * 100).toFixed(2)
+    return `<span class="worktime-progress-segment worktime-progress-segment-${variant}" style="--worktime-segment-fill: ${fillPercent}%" aria-hidden="true"></span>`
+  }).join('')
+}
+
 function renderWorkTimeStatus(element, text) {
   if (!element) return
   const normal = getStatusValue(text, '正常')
@@ -55,11 +67,11 @@ function renderWorkTimeStatus(element, text) {
   element.innerHTML = `
     <div class="worktime-progress-item">
       <div class="worktime-progress-header"><span>正常工作</span><strong>${escapeHtml(normal)}</strong></div>
-      <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-normal" style="width: ${normalPercent}%"></span></div>
+      <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${normalPercent}" aria-label="正常工作进度">${renderProgressSegments(normal, 'normal')}</div>
     </div>
     <div class="worktime-progress-item">
       <div class="worktime-progress-header"><span>加班时长</span><strong>${escapeHtml(overtime)}</strong></div>
-      <div class="worktime-progress-track"><span class="worktime-progress-fill worktime-progress-fill-overtime" style="width: ${overtimePercent}%"></span></div>
+      <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${overtimePercent}" aria-label="加班时长进度">${renderProgressSegments(overtime, 'overtime')}</div>
     </div>
   `
 }
