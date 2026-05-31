@@ -87,4 +87,60 @@ describe('onboarding guide controller', () => {
     expect(await guide.maybeShow()).toBe(false)
     expect(modal.hidden).toBe(true)
   })
+
+  it('supports direct step navigation and step change callbacks', () => {
+    const onStepChange = vi.fn()
+    const guide = createOnboardingGuide({
+      modal: elementStub(),
+      steps: [elementStub(), elementStub(), elementStub()],
+      progressLine: elementStub(),
+      prevBtn: elementStub(),
+      nextBtn: elementStub(),
+      completeBtn: elementStub(),
+      onStepChange
+    })
+
+    guide.attach()
+    guide.show()
+    guide.goToStep(1)
+    expect(guide.getCurrentStep()).toBe(1)
+    guide.goToLastStep()
+    expect(guide.getCurrentStep()).toBe(2)
+    expect(onStepChange).toHaveBeenLastCalledWith(2, expect.anything())
+  })
+
+  it('lets custom next handlers intercept default advance', async () => {
+    const onNext = vi.fn().mockResolvedValue(false)
+    const guide = createOnboardingGuide({
+      modal: elementStub(),
+      steps: [elementStub(), elementStub()],
+      nextBtn: elementStub(),
+      onNext
+    })
+
+    guide.attach()
+    guide.show()
+    await guide.next()
+
+    expect(onNext).toHaveBeenCalled()
+    expect(guide.getCurrentStep()).toBe(0)
+  })
+
+  it('lets custom previous handlers return to a recorded step', async () => {
+    const onPrev = vi.fn().mockResolvedValue(1)
+    const guide = createOnboardingGuide({
+      modal: elementStub(),
+      steps: [elementStub(), elementStub(), elementStub()],
+      prevBtn: elementStub(),
+      onPrev
+    })
+
+    guide.attach()
+    guide.show()
+    guide.goToLastStep()
+    await guide.prev()
+
+    expect(onPrev).toHaveBeenCalled()
+    expect(guide.getCurrentStep()).toBe(1)
+  })
 })

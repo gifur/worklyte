@@ -120,13 +120,32 @@ describe('UI DOM contract', () => {
       'onboardingProgressLine',
       'onboardingPrevBtn',
       'onboardingNextBtn',
+      'onboardingSkipBtn',
       'onboardingCompleteBtn'
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
+    ;[
+      'onboardingCameraPreview',
+      'onboardingCameraPlaceholder',
+      'onboardingCameraStatus',
+      'onboardingPrimaryFacePreview',
+      'onboardingPrimaryFacePlaceholder',
+      'onboardingPrimaryFaceStatus',
+      'onboardingDrinkTemplatePreview',
+      'onboardingDrinkTemplatePlaceholder',
+      'onboardingDrinkTemplateStatus'
+    ].forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(indexHtml).toContain('data-onboarding-step')
     expect(indexHtml).toContain('欢迎使用 Worklyte')
+    expect(indexHtml).toMatch(/<img\b(?=[^>]*\bsrc=["']\.\.\/assets\/app-icons\/icon\.ico["'])(?=[^>]*\bclass=["']onboarding-logo["'])[^>]*>/)
     expect(indexHtml).toContain('隐私安全说明')
+    expect(indexHtml).toContain('摄像头检测与回显')
+    expect(indexHtml).toContain('登记当前使用用户')
+    expect(indexHtml).toContain('录制喝水动作模板')
+    expect(indexHtml).toContain('data-onboarding-kind="camera-check"')
+    expect(indexHtml).toContain('data-onboarding-kind="primary-face"')
+    expect(indexHtml).toContain('data-onboarding-kind="drink-template"')
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)

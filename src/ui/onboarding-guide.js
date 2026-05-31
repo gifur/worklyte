@@ -8,6 +8,9 @@ export function createOnboardingGuide({
   storeKey,
   getStoreItem,
   setStoreItem,
+  onStepChange,
+  onNext,
+  onPrev,
   logger = console
 } = {}) {
   let currentStep = 0
@@ -33,6 +36,7 @@ export function createOnboardingGuide({
       nextBtn.textContent = '下一步'
     }
     if (completeBtn) completeBtn.hidden = currentStep < steps.length - 1
+    onStepChange?.(currentStep, steps[currentStep])
   }
 
   function show() {
@@ -47,14 +51,57 @@ export function createOnboardingGuide({
     setVisible(false)
   }
 
-  function next() {
+  function goToStep(index) {
+    const nextStep = Math.max(0, Math.min(steps.length - 1, index))
+    if (nextStep !== currentStep) {
+      currentStep = nextStep
+      update()
+    }
+  }
+
+  function goToLastStep() {
+    goToStep(steps.length - 1)
+  }
+
+  function advance() {
     if (currentStep < steps.length - 1) {
       currentStep += 1
       update()
     }
   }
 
-  function prev() {
+  async function next() {
+    if (onNext) {
+      const result = await onNext({
+        currentStep,
+        currentStepEl: steps[currentStep],
+        advance,
+        goToStep,
+        goToLastStep
+      })
+      if (result === false) return
+      if (Number.isInteger(result)) {
+        goToStep(result)
+        return
+      }
+    }
+    advance()
+  }
+
+  async function prev() {
+    if (onPrev) {
+      const result = await onPrev({
+        currentStep,
+        currentStepEl: steps[currentStep],
+        goToStep,
+        goToLastStep
+      })
+      if (result === false) return
+      if (Number.isInteger(result)) {
+        goToStep(result)
+        return
+      }
+    }
     if (currentStep > 0) {
       currentStep -= 1
       update()
@@ -92,8 +139,8 @@ export function createOnboardingGuide({
   }
 
   function attach() {
-    prevBtn?.addEventListener('click', prev)
-    nextBtn?.addEventListener('click', next)
+    prevBtn?.addEventListener('click', () => { prev().catch(() => {}) })
+    nextBtn?.addEventListener('click', () => { next().catch(() => {}) })
     completeBtn?.addEventListener('click', () => { complete().catch(() => {}) })
     update()
     hide()
@@ -107,6 +154,8 @@ export function createOnboardingGuide({
     hide,
     next,
     prev,
+    goToStep,
+    goToLastStep,
     complete,
     getCurrentStep: () => currentStep
   }

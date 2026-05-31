@@ -667,6 +667,7 @@
       </div>
       <div class="onboarding-body">
         <section class="onboarding-step active" data-onboarding-step>
+          <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="onboarding-logo" />
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
           <p class="onboarding-desc">Worklyte 是一款专注于工作健康监测的桌面应用，它可以提醒您及时眨眼、喝水、起身活动，同时自动记录工作时长与加班时长，帮您逐步养成健康的办公习惯。</p>
         </section>
@@ -710,15 +711,49 @@
           <p class="onboarding-desc">为了能够准确监测您的活动，建议将摄像头摆放在您的正前方，推荐安装位置引导示意图如下（选择其一即可）：</p>
           <img class="onboarding-camera-image" src="../assets/tuorial_camrea_pos.jpg" alt="摄像头建议安装在用户正前方的示意图" />
         </section>
-        <section class="onboarding-step" data-onboarding-step hidden>
-          <div class="onboarding-success" aria-hidden="true">✓</div>
+        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="camera-check" hidden>
+          <h2 class="onboarding-title">摄像头检测与回显</h2>
+          <p class="onboarding-desc">如果您电脑上已连接摄像头，并且已按照刚才所示意的方式摆放摄像头。接下来我们将验证摄像头的可用性并开始利用摄像头进行个性化的配置，如果您不想现在立即处理，我们可以跳过该环节。</p>
+          <div class="onboarding-preview-frame">
+            <video id="onboardingCameraPreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
+            <div id="onboardingCameraPlaceholder" class="onboarding-preview-placeholder">等待摄像头开启</div>
+          </div>
+          <div id="onboardingCameraStatus" class="onboarding-step-status" role="status"></div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="primary-face" hidden>
+          <h2 class="onboarding-title">登记当前使用用户</h2>
+          <p class="onboarding-desc">登记以锁定当前使用的用户。后面所有监测活动都将先匹配锁定的用户</br>适用于多人办公场所，避免误将您的同事或路过的人计入您的健康统计中。如果您不想现在锁定，后续可以在应用相关入口再锁定。（程序仅会获取您的脸部特征因子记录）</p>
+          <div class="onboarding-preview-frame">
+            <video id="onboardingPrimaryFacePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
+            <div id="onboardingPrimaryFacePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
+          </div>
+          <div id="onboardingPrimaryFaceStatus" class="onboarding-step-status" role="status"></div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="drink-template" hidden>
+          <h2 class="onboarding-title">录制喝水动作模板</h2>
+          <p class="onboarding-desc">录制喝水动作是为了更精准地捕获您的喝水行为</br>建议录制1-3个您常用的不同的喝水动作（速度/方向/水杯）作为<span class="onboarding-emphasis-blue">正向样本</span>。如果您不想现在录制，后续可以在应用相关入口再录制</p>
+          <div class="onboarding-preview-frame">
+            <video id="onboardingDrinkTemplatePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
+            <div id="onboardingDrinkTemplatePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
+          </div>
+          <div id="onboardingDrinkTemplateStatus" class="onboarding-step-status" role="status"></div>
+        </section>
+        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="complete" hidden>
+          <div class="onboarding-success" aria-hidden="true">
+            <svg viewBox="0 0 1024 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <path d="M512 177.8c45.1 0 88.9 8.8 130.1 26.2 39.8 16.8 75.5 40.9 106.2 71.6 30.7 30.7 54.8 66.4 71.6 106.2 17.4 41.2 26.2 84.9 26.2 130.1s-8.8 88.9-26.2 130.1c-16.8 39.8-40.9 75.5-71.6 106.2-30.7 30.7-66.4 54.8-106.2 71.6C600.9 837.2 557.2 846 512 846s-88.9-8.8-130.1-26.2c-39.8-16.8-75.5-40.9-106.2-71.6-30.7-30.7-54.8-66.4-71.6-106.2-17.4-41.2-26.2-84.9-26.2-130.1s8.8-88.9 26.2-130.1c16.8-39.8 40.9-75.5 71.6-106.2 30.7-30.7 66.4-54.8 106.2-71.6 41.2-17.3 85-26.2 130.1-26.2m0-50c-212.2 0-384.2 172-384.2 384.2s172 384.2 384.2 384.2 384.2-172 384.2-384.2-172-384.2-384.2-384.2z" fill="#0a89ff"></path>
+              <path d="M738.7 399.6c-15.5-20.5-44.7-24.4-65.2-8.9l-237 183.4-71.8-80.4c-16.5-19.7-45.8-22.4-65.5-5.9-19.7 16.5-22.4 45.8-5.9 65.5L391 665.8c10.2 12.2 25.2 17.8 39.9 16.5 10.3 0.3 20.8-2.7 29.6-9.5l269.4-208.1c20.3-15.5 24.3-44.7 8.8-65.1z" fill="#0a89ff"></path>
+            </svg>
+          </div>
           <h2 class="onboarding-title">引导完成</h2>
           <p class="onboarding-desc onboarding-desc-center">我们已经成功完成向导，更多功能将等您来探索，如有建议也欢迎反馈。呵护自身的健康，让我们从现在开始吧！</p>
         </section>
       </div>
       <div class="onboarding-actions">
         <button id="onboardingPrevBtn" class="secondary" type="button">上一步</button>
+        <span class="onboarding-action-spacer" aria-hidden="true"></span>
         <button id="onboardingNextBtn" class="primary" type="button">下一步</button>
+        <button id="onboardingSkipBtn" class="secondary" type="button" hidden>暂时跳过</button>
         <button id="onboardingCompleteBtn" class="primary" type="button" hidden>开始使用</button>
       </div>
     </div>
