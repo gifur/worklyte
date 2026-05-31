@@ -17,6 +17,8 @@ export function createCameraController({
   showStatusMessage = () => {},
   hideStatusMessage = () => {},
   notifyReminder = () => {},
+  showNoCameraDialog = () => {},
+  deferNotice = fn => setTimeout(fn, 0),
   setDiagnosticStatus = () => {},
   onCameraStateChange = () => {},
   getErrorMessage = err => err?.message || String(err)
@@ -57,7 +59,7 @@ export function createCameraController({
 
     try {
       if (cams.length === 0) {
-        notifyReminder('Worklyte', '未识别到摄像头，请接入摄像头')
+        deferNotice(() => showNoCameraDialog())
         return false
       }
 

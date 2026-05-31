@@ -1257,6 +1257,14 @@ const cameraController = createCameraController({
   showStatusMessage,
   hideStatusMessage,
   notifyReminder,
+  showNoCameraDialog: () => showModalDialog({
+    title: '未检测到摄像头',
+    message: '未检测到可用摄像头，请接入摄像头后重试。',
+    buttons: [
+      { label: '知道了', class: 'primary' }
+    ],
+    showCheckbox: false
+  }),
   setDiagnosticStatus,
   onCameraStateChange: updateCameraToggleButton,
   getErrorMessage

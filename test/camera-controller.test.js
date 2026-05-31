@@ -34,7 +34,13 @@ function createVideoStub() {
   }
 }
 
-function createController({ cameras = [], stream = null, onCameraStateChange = vi.fn() } = {}) {
+function createController({
+  cameras = [],
+  stream = null,
+  onCameraStateChange = vi.fn(),
+  notifyReminder = vi.fn(),
+  showNoCameraDialog = vi.fn()
+} = {}) {
   const video = createVideoStub()
   const cameraSelect = createSelectStub()
   const mediaStream = stream || {
@@ -63,10 +69,13 @@ function createController({ cameras = [], stream = null, onCameraStateChange = v
     getCurrentMode: () => 'dnd',
     startDetectionLoop: vi.fn(),
     stopDetectionLoop: vi.fn(),
+    notifyReminder,
+    showNoCameraDialog,
+    deferNotice: fn => fn(),
     onCameraStateChange
   })
 
-  return { controller, video, cameraSelect, onCameraStateChange, mediaStream }
+  return { controller, video, cameraSelect, onCameraStateChange, mediaStream, notifyReminder, showNoCameraDialog }
 }
 
 afterEach(() => {
@@ -128,5 +137,15 @@ describe('camera controller UI state', () => {
       isRunning: false,
       isUnavailable: true
     })
+  })
+
+  it('shows an in-page no-camera dialog instead of a system reminder when no cameras are found', async () => {
+    const { controller, notifyReminder, showNoCameraDialog } = createController({ cameras: [] })
+
+    const started = await controller.autoStartCamera()
+
+    expect(started).toBe(false)
+    expect(showNoCameraDialog).toHaveBeenCalledTimes(1)
+    expect(notifyReminder).not.toHaveBeenCalled()
   })
 })
