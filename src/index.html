@@ -659,6 +659,66 @@
     </section>
   </div>
 
+  <div id="onboardingGuide" class="onboarding-guide" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+    <div class="onboarding-backdrop"></div>
+    <div class="onboarding-card">
+      <div class="onboarding-progress" aria-hidden="true">
+        <span id="onboardingProgressLine" class="onboarding-progress-line"></span>
+      </div>
+      <div class="onboarding-body">
+        <section class="onboarding-step active" data-onboarding-step>
+          <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
+          <p class="onboarding-desc">Worklyte 是一款专注于工作健康监测的桌面应用，它可以提醒您及时眨眼、喝水、起身活动，同时自动记录工作时长与加班时长，帮您逐步养成健康的办公习惯。</p>
+        </section>
+        <section class="onboarding-step" data-onboarding-step hidden>
+          <h2 class="onboarding-title">核心功能一览</h2>
+          <p class="onboarding-desc">Worklyte 支持多种实用提醒与检测模式，灵活适配您的办公场景：</p>
+          <div class="onboarding-feature-grid">
+            <div class="onboarding-feature">
+              <span class="onboarding-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+              </span>
+              <span><strong>眨眼提醒</strong><small>缓解眼部疲劳</small></span>
+            </div>
+            <div class="onboarding-feature">
+              <span class="onboarding-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M8 3h8l1 4v10a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V7z" /><path d="M7 7h10" /></svg>
+              </span>
+              <span><strong>喝水提醒</strong><small>及时补充水分</small></span>
+            </div>
+            <div class="onboarding-feature">
+              <span class="onboarding-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><circle cx="7" cy="5" r="2" /><path d="M7 7v6h6" /><path d="M13 13l4 6" /><path d="M5 21v-8" /><path d="M14 6h5" /></svg>
+              </span>
+              <span><strong>久坐提醒</strong><small>定时起身活动</small></span>
+            </div>
+            <div class="onboarding-feature">
+              <span class="onboarding-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 16v-5" /><path d="M12 16V8" /><path d="M16 16v-7" /></svg>
+              </span>
+              <span><strong>时长统计</strong><small>记录工作与加班</small></span>
+            </div>
+          </div>
+          <p class="onboarding-desc onboarding-desc-compact">同时支持勿扰、延后监测、后台静默运行等模式，使用更随心。</p>
+        </section>
+        <section class="onboarding-step" data-onboarding-step hidden>
+          <h2 class="onboarding-title">隐私安全说明</h2>
+          <p class="onboarding-desc">Worklyte 依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用。</p>
+        </section>
+        <section class="onboarding-step" data-onboarding-step hidden>
+          <div class="onboarding-success" aria-hidden="true">✓</div>
+          <h2 class="onboarding-title">引导完成</h2>
+          <p class="onboarding-desc onboarding-desc-center">更多功能等您探索，如有建议也欢迎反馈。呵护自身的健康，让我们从现在开始吧！</p>
+        </section>
+      </div>
+      <div class="onboarding-actions">
+        <button id="onboardingPrevBtn" class="secondary" type="button">上一步</button>
+        <button id="onboardingNextBtn" class="primary" type="button">下一步</button>
+        <button id="onboardingCompleteBtn" class="primary" type="button" hidden>开始使用</button>
+      </div>
+    </div>
+  </div>
+
   <div id="confirmModal" class="confirm-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
     <div class="confirm-backdrop"></div>
     <div class="confirm-panel">

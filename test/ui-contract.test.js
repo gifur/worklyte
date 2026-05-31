@@ -115,10 +115,18 @@ describe('UI DOM contract', () => {
       'confirmCheckboxLabel',
       'confirmCheckbox',
       'confirmCheckboxText',
-      'confirmActions'
+      'confirmActions',
+      'onboardingGuide',
+      'onboardingProgressLine',
+      'onboardingPrevBtn',
+      'onboardingNextBtn',
+      'onboardingCompleteBtn'
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
+    expect(indexHtml).toContain('data-onboarding-step')
+    expect(indexHtml).toContain('欢迎使用 Worklyte')
+    expect(indexHtml).toContain('隐私安全说明')
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)

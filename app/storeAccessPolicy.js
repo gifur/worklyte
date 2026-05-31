@@ -5,7 +5,8 @@ export const RUNTIME_STORE_KEYS = Object.freeze([
   'worklyte.lastAbsent',
   'worklyte.presence',
   'worklyte.primaryFace',
-  'worklyte.drinkActionTemplates'
+  'worklyte.drinkActionTemplates',
+  'worklyte.onboardingGuideCompleted'
 ])
 
 const RUNTIME_STORE_KEY_SET = new Set(RUNTIME_STORE_KEYS)

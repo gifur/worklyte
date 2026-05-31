@@ -35,10 +35,12 @@ import { createDetectionScheduler } from './lib/detection-scheduler.js'
 import { createDetectionLoopController } from './lib/detection-loop.js'
 import { getActivityPolicy } from './lib/activity-policy.js'
 import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
+import { createOnboardingGuide } from './ui/onboarding-guide.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
 const STARTUP_OVERLAY_POLL_MS = 100
+const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
 
 const startupOverlay = document.getElementById('startupOverlay')
 const video = document.getElementById('video')
@@ -96,9 +98,15 @@ const delayCountdownText = document.getElementById('delayCountdownText')
 
 topBarActions?.appendChild(openSettingsHubBtn)
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
+let currentStartupOverlay = startupOverlay
 
 function hideStartupOverlay() {
-  loadingOverlay.hide(startupOverlay)
+  loadingOverlay.hide(currentStartupOverlay)
+  currentStartupOverlay = null
+}
+
+function showStartupOverlay() {
+  currentStartupOverlay = loadingOverlay.show()
 }
 
 function wait(ms) {
@@ -138,6 +146,12 @@ const confirmCheckboxLabel = document.getElementById('confirmCheckboxLabel')
 const confirmCheckbox = document.getElementById('confirmCheckbox')
 const confirmCheckboxText = document.getElementById('confirmCheckboxText')
 const confirmActions = document.getElementById('confirmActions')
+const onboardingGuideEl = document.getElementById('onboardingGuide')
+const onboardingProgressLine = document.getElementById('onboardingProgressLine')
+const onboardingPrevBtn = document.getElementById('onboardingPrevBtn')
+const onboardingNextBtn = document.getElementById('onboardingNextBtn')
+const onboardingCompleteBtn = document.getElementById('onboardingCompleteBtn')
+const onboardingSteps = Array.from(document.querySelectorAll('[data-onboarding-step]'))
 
 const mainView = createMainView({
   elements: {
@@ -187,6 +201,18 @@ const showModalDialog = confirmDialog.show
 const openConfirmDialog = confirmDialog.openConfirm
 const openCloseDialog = confirmDialog.openClose
 const initializeConfirmDialog = confirmDialog.initialize
+const onboardingGuide = createOnboardingGuide({
+  modal: onboardingGuideEl,
+  steps: onboardingSteps,
+  progressLine: onboardingProgressLine,
+  prevBtn: onboardingPrevBtn,
+  nextBtn: onboardingNextBtn,
+  completeBtn: onboardingCompleteBtn,
+  storeKey: ONBOARDING_GUIDE_COMPLETED_KEY,
+  getStoreItem,
+  setStoreItem,
+  logger
+})
 const limitedLogger = createRateLimitedLogger(logger)
 let hasUnsavedSettingsChanges = false
 const dailyStatsCache = createDailyStatsCache({
@@ -2915,6 +2941,13 @@ function updateDrinkStatus() {
 }
 
 async function setup () {
+  onboardingGuide.attach()
+  if (!(await onboardingGuide.hasCompleted())) {
+    hideStartupOverlay()
+    await onboardingGuide.maybeShow()
+    showStartupOverlay()
+  }
+
   settings = await loadSettings()
   debugModeEnabledAtLaunch = !!settings.debugMode
   applyDebugModeAtLaunch({
