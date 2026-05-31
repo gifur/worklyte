@@ -38,13 +38,11 @@ function createDocumentStub() {
 }
 
 describe('main view adapter', () => {
-  it('updates mode text without changing business state', () => {
-    const modeStatus = createElementStub()
+  it('updates mode action without exposing static mode text', () => {
     const toggleModeBtn = createElementStub()
-    const view = createMainView({ elements: { modeStatus, toggleModeBtn } })
+    const view = createMainView({ elements: { toggleModeBtn } })
 
     view.updateMode({ label: '检测', manualDndActive: false })
-    expect(modeStatus.textContent).toBe('检测')
     expect(toggleModeBtn.textContent).toBe('')
     expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('切换到勿扰')
     expect(toggleModeBtn.getAttribute('aria-label')).toBe('切换到勿扰')
@@ -52,7 +50,6 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 1109 1024"')
 
     view.updateMode({ label: '勿扰', manualDndActive: true })
-    expect(modeStatus.textContent).toBe('勿扰')
     expect(toggleModeBtn.textContent).toBe('')
     expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('切换到检测')
     expect(toggleModeBtn.getAttribute('aria-label')).toBe('切换到检测')

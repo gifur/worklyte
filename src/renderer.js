@@ -90,11 +90,11 @@ const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
 const diagnosticsDetailsEl = document.getElementById('diagnosticsDetails')
 const refreshDiagnosticsBtn = document.getElementById('refreshDiagnosticsBtn')
 const autoStartStatusEl = document.getElementById('autoStartStatus')
-const modeStatus = document.getElementById('modeStatus')
 const toggleModeBtn = document.getElementById('toggleMode')
 const delayCycleButton = document.getElementById('delayCycleButton')
 const delayCycleLabel = document.getElementById('delayCycleLabel')
 const delayCountdownText = document.getElementById('delayCountdownText')
+const delayHoverText = document.getElementById('delayHoverText')
 
 topBarActions?.appendChild(openSettingsHubBtn)
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
@@ -179,7 +179,6 @@ const mainView = createMainView({
     diagSit,
     diagFocus,
     diagnosticsDetailsEl,
-    modeStatus,
     toggleModeBtn,
     mainControlsMenuBtn,
     refreshDiagnosticsBtn,
@@ -375,6 +374,7 @@ function getCurrentActivityPolicy(now = Date.now()) {
 
 function clearDelayMode() {
   delayEndTime = null
+  clearDelayHoverInfo()
   if (delayTimer) {
     clearTimeout(delayTimer)
     delayTimer = null
@@ -407,6 +407,59 @@ function getModeDisplayText(now = Date.now()) {
   if (settings.monitorDnd && systemDndActive) parts.push('系统勿扰')
   if (isDelayActive(now)) parts.push(`延后剩余 ${formatDelayRemaining(now)}`)
   return parts.length ? parts.join(' · ') : '检测'
+}
+
+function getDelayHoverInfo(now = Date.now()) {
+  if (!isDelayActive(now) || !delayEndTime) return ''
+  const endTime = new Date(delayEndTime).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+  return `延迟剩余 ${formatDelayRemaining(now)}，至 ${endTime}`
+}
+
+function clearDelayHoverInfo() {
+  if (delayHoverRefreshTimer) {
+    clearInterval(delayHoverRefreshTimer)
+    delayHoverRefreshTimer = null
+  }
+  if (delayHoverText) {
+    delayHoverText.classList.add('is-hiding')
+    delayHoverText.classList.remove('is-visible')
+    if (delayHoverHideTimer) clearTimeout(delayHoverHideTimer)
+    delayHoverHideTimer = setTimeout(() => {
+      delayHoverHideTimer = null
+      if (!delayHoverText.classList.contains('is-visible')) {
+        delayHoverText.textContent = ''
+        delayHoverText.classList.remove('is-hiding')
+      }
+    }, 180)
+  }
+}
+
+function updateDelayHoverInfo() {
+  if (!delayHoverText) return
+  const text = getDelayHoverInfo()
+  if (!text) {
+    clearDelayHoverInfo()
+    return
+  }
+  if (delayHoverHideTimer) {
+    clearTimeout(delayHoverHideTimer)
+    delayHoverHideTimer = null
+  }
+  delayHoverText.classList.remove('is-hiding')
+  delayHoverText.textContent = text
+  requestAnimationFrame(() => {
+    delayHoverText.classList.add('is-visible')
+  })
+}
+
+function showDelayHoverInfo() {
+  updateDelayHoverInfo()
+  if (!delayHoverText || !delayHoverText.textContent) return
+  if (delayHoverRefreshTimer) clearInterval(delayHoverRefreshTimer)
+  delayHoverRefreshTimer = setInterval(updateDelayHoverInfo, 1000)
 }
 
 function getModeState() {
@@ -478,6 +531,7 @@ function checkDelayEnd() {
   if (now >= delayEndTime) {
     logger.info('delay ended, restoring detect mode')
     clearDelayMode()
+    clearDelayHoverInfo()
     showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
     detectionScheduler.markUserOperation(now)
     motionActivityTracker.markActive(now)
@@ -553,6 +607,8 @@ let systemDndActive = false
 let delayEndTime = null
 let delayTimer = null
 let delayRefreshTimer = null
+let delayHoverRefreshTimer = null
+let delayHoverHideTimer = null
 let detectionLoop = null
 let coreModelsLoadPromise = null
 let modelsLoaded = false
@@ -1095,6 +1151,10 @@ function attachEvents () {
     applyDelay,
     restoreDetect: () => setMode('detect', 'restore')
   }).attach()
+  delayCycleButton?.addEventListener('mouseenter', showDelayHoverInfo)
+  delayCycleButton?.addEventListener('mouseleave', clearDelayHoverInfo)
+  delayCycleButton?.addEventListener('focus', showDelayHoverInfo)
+  delayCycleButton?.addEventListener('blur', clearDelayHoverInfo)
 
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({

@@ -162,8 +162,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     setText(statusEls[key], getDisplayStatusText(key, text), options)
   }
 
-  function updateMode({ label, manualDndActive, delayActive = false }) {
-    setText(elements.modeStatus, label)
+  function updateMode({ manualDndActive, delayActive = false }) {
     const action = delayActive ? 'delay' : (manualDndActive ? 'detect' : 'dnd')
     const tooltip = manualDndActive ? '切换到检测' : '切换到勿扰'
     const effectiveTooltip = delayActive ? '延迟中，暂不可用' : tooltip

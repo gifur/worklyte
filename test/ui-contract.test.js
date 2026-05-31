@@ -53,27 +53,28 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
     const controlsPosition = indexHtml.indexOf('class="controls"')
     const cameraButtonPosition = indexHtml.indexOf('id="btnStart"')
-    const modePosition = indexHtml.indexOf('id="modeStatus"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
     const settingsButtonPosition = indexHtml.indexOf('id="openSettingsHubBtn"')
     const delayCountdownPosition = indexHtml.indexOf('id="delayCountdownText"')
+    const delayHoverPosition = indexHtml.indexOf('id="delayHoverText"')
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
       cameraButtonPosition,
-      modePosition,
       modeTogglePosition,
       delayButtonPosition,
       settingsButtonPosition,
+      delayHoverPosition,
       menuButtonPosition
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
-    expect(modePosition).toBeGreaterThan(delayButtonPosition)
-    expect(modePosition).toBeGreaterThan(delayCountdownPosition)
+    expect(delayHoverPosition).toBeGreaterThan(delayButtonPosition)
+    expect(delayHoverPosition).toBeGreaterThan(delayCountdownPosition)
     expect(indexHtml).toContain('delay-status-slot')
-    expect(indexHtml).toContain('mode-inline-status')
+    expect(indexHtml).toContain('delay-hover-text')
+    expect(indexHtml).not.toContain('当前模式：')
     expect(modeTogglePosition).toBeLessThan(menuButtonPosition)
     expect(delayButtonPosition).toBeLessThan(menuButtonPosition)
     const panelPosition = indexHtml.indexOf('id="mainControlsPanel"')
@@ -89,11 +90,11 @@ describe('UI DOM contract', () => {
 
   it('keeps mode, status, diagnostics, and dialog ids', () => {
     const ids = [
-      'modeStatus',
       'toggleMode',
       'delayCycleButton',
       'delayCycleLabel',
       'delayCountdownText',
+      'delayHoverText',
       'statusPresence',
       'statusFocus',
       'statusBlink',

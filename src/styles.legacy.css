@@ -845,7 +845,7 @@ select:focus-visible {
   color: #ef4444;
 }
 .mode-toggle-button[data-mode-action="dnd"] .mode-toggle-icon {
-  animation: mode-toggle-breathe 1.8s ease-in-out infinite;
+  animation: none;
 }
 .mode-toggle-button[data-mode-action="detect"] {
   color: #515151;
@@ -881,7 +881,7 @@ select:focus-visible {
   z-index: 20;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity 0.16s ease;
 }
 .mode-toggle-button[data-tooltip]::before {
   content: attr(data-tooltip);
@@ -896,33 +896,39 @@ select:focus-visible {
   line-height: 1.2;
   white-space: nowrap;
   box-shadow: var(--shadow-card);
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 0);
 }
 .mode-toggle-button[data-tooltip]::after {
   content: "";
   bottom: calc(100% + 5px);
   border: 5px solid transparent;
   border-top-color: hsl(var(--foreground));
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 0);
 }
 .mode-toggle-button[data-tooltip]:hover::before,
 .mode-toggle-button[data-tooltip]:hover::after,
 .mode-toggle-button[data-tooltip]:focus-visible::before,
 .mode-toggle-button[data-tooltip]:focus-visible::after {
   opacity: 1;
-  transform: translate(-50%, 0);
 }
 .delay-cycle-group {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  position: relative;
 }
 .delay-status-slot {
-  display: inline-flex;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 15;
+  display: block;
   align-items: center;
   justify-content: flex-start;
-  min-width: 112px;
-  min-height: 30px;
+  min-width: 0;
+  min-height: 20px;
+  pointer-events: none;
+  transform: none;
 }
 .delay-cycle-button {
   display: inline-flex;
@@ -995,7 +1001,7 @@ select:focus-visible {
   z-index: 20;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity 0.16s ease;
 }
 .delay-cycle-button[data-tooltip]::before,
 .settings-hub-button[data-tooltip]::before {
@@ -1011,7 +1017,7 @@ select:focus-visible {
   line-height: 1.2;
   white-space: nowrap;
   box-shadow: var(--shadow-card);
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 0);
 }
 .delay-cycle-button[data-tooltip]::after,
 .settings-hub-button[data-tooltip]::after {
@@ -1019,7 +1025,7 @@ select:focus-visible {
   bottom: calc(100% + 5px);
   border: 5px solid transparent;
   border-top-color: hsl(var(--foreground));
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, 0);
 }
 .settings-hub-button[data-tooltip]::before {
   top: calc(100% + 10px);
@@ -1040,7 +1046,6 @@ select:focus-visible {
 .settings-hub-button[data-tooltip]:focus-visible::before,
 .settings-hub-button[data-tooltip]:focus-visible::after {
   opacity: 1;
-  transform: translate(-50%, 0);
 }
 .delay-cycle-button svg {
   width: 21px;
@@ -1060,21 +1065,58 @@ select:focus-visible {
 .delay-countdown-text {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: hsl(var(--accent) / 0.72);
-  color: hsl(var(--accent-foreground));
+  box-sizing: border-box;
+  max-width: min(260px, calc(100vw - 48px));
+  min-height: 20px;
+  padding: 7px 10px;
+  border: 1px solid hsl(var(--primary) / 0.14);
+  border-radius: var(--radius);
+  background: hsl(var(--accent) / 0.58);
+  box-shadow: 0 8px 20px hsl(var(--primary) / 0.06);
+  overflow: hidden;
+  opacity: 0;
+  color: hsl(var(--muted-foreground));
   font-size: 0.84rem;
   font-weight: 500;
   line-height: 1.2;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
-.delay-countdown-text:empty {
-  display: none;
+.delay-countdown-text:not(:empty) {
+  opacity: 1;
+  transform: translateY(0);
 }
-.delay-countdown-text:not(:empty) + .mode-inline-status {
-  display: none;
+.delay-countdown-text:not(:empty) + .delay-hover-text {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.delay-hover-text {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: min(260px, calc(100vw - 48px));
+  min-height: 20px;
+  padding: 7px 10px;
+  border: 1px solid hsl(var(--primary) / 0.14);
+  border-radius: var(--radius);
+  background: hsl(var(--accent) / 0.58);
+  box-shadow: 0 8px 20px hsl(var(--primary) / 0.06);
+  overflow: hidden;
+  opacity: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.delay-hover-text.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 .checkbox-label {
   display: inline !important;
