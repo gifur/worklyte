@@ -15,6 +15,13 @@ export function createNavigation({
   onStatsPageSelected = () => {},
   onDiagnosticsPageShown = () => {}
 }) {
+  function playPageEnter(page) {
+    if (!page) return
+    page.classList.remove('motion-page-enter')
+    void page.offsetWidth
+    page.classList.add('motion-page-enter')
+  }
+
   async function showPage(pageId) {
     if (settingsPage && settingsPage.classList.contains('active') && hasUnsavedChanges() && pageId !== 'settingsPage') {
       const shouldProceed = await confirmDiscardChanges()
@@ -28,6 +35,7 @@ export function createNavigation({
       if (!page) return
       page.classList.toggle('active', page.id === pageId)
     })
+    playPageEnter(pages[pageId])
 
     Object.entries(navItems).forEach(([page, nav]) => {
       if (!nav) return
@@ -45,7 +53,10 @@ export function createNavigation({
     const switched = await showPage(pageId)
     if (!switched) return false
     if (mainPage) mainPage.classList.remove('active')
-    if (secondaryPage) secondaryPage.classList.add('active')
+    if (secondaryPage) {
+      secondaryPage.classList.add('active')
+      playPageEnter(secondaryPage)
+    }
     return true
   }
 
@@ -58,7 +69,10 @@ export function createNavigation({
       }
     }
     if (secondaryPage) secondaryPage.classList.remove('active')
-    if (mainPage) mainPage.classList.add('active')
+    if (mainPage) {
+      mainPage.classList.add('active')
+      playPageEnter(mainPage)
+    }
     logger.info('Page switched to: mainPage')
     return true
   }

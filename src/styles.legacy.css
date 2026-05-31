@@ -24,6 +24,8 @@
   --surface-solid: hsl(var(--card));
   --shadow-card: 0 1px 2px hsl(220 20% 10% / 0.05), 0 12px 32px hsl(220 20% 10% / 0.06);
   --shadow-popover: 0 24px 60px hsl(220 20% 10% / 0.16);
+  --motion-page-duration: 200ms;
+  --motion-local-duration: 150ms;
 }
 
 html {
@@ -56,6 +58,26 @@ input:focus-visible,
 select:focus-visible {
   outline: 2px solid hsl(var(--ring) / 0.42);
   outline-offset: 2px;
+}
+
+@keyframes motion-opacity-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .status-message {
@@ -246,6 +268,11 @@ select:focus-visible {
 .page.active {
   display: block;
 }
+
+.page.motion-page-enter {
+  animation: motion-opacity-in var(--motion-page-duration) ease both;
+}
+
 #mainPage.page.active {
   display: flex;
   flex-direction: column;
@@ -1180,6 +1207,7 @@ select:focus-visible {
 
 .onboarding-step.active {
   display: block;
+  animation: motion-opacity-in var(--motion-page-duration) ease both;
 }
 
 .onboarding-logo {
@@ -1391,6 +1419,14 @@ select:focus-visible {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .page.motion-page-enter,
+  .onboarding-step.active,
+  .confirm-modal:not(.hidden) .confirm-panel {
+    animation: none !important;
+  }
+}
+
 .confirm-modal {
   position: fixed;
   inset: 0;
@@ -1424,6 +1460,10 @@ select:focus-visible {
   background: hsl(var(--card));
   box-shadow: var(--shadow-popover);
   border: 1px solid hsl(var(--border));
+}
+
+.confirm-modal:not(.hidden) .confirm-panel {
+  animation: motion-pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .confirm-icon {
