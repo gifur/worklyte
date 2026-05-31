@@ -246,6 +246,25 @@ select:focus-visible {
 .page.active {
   display: block;
 }
+#mainPage.page.active {
+  display: flex;
+  flex-direction: column;
+}
+#mainPage .top-bar {
+  order: 0;
+}
+#mainPage .controls {
+  order: 1;
+}
+#mainPage .status-card-grid {
+  order: 2;
+}
+#mainPage .main-controls-panel {
+  order: 3;
+}
+#mainPage .video-pane {
+  order: 4;
+}
 .secondary-shell {
   display: grid;
   gap: 18px;
@@ -1287,7 +1306,7 @@ select:focus-visible {
 .main-controls-panel {
   display: grid;
   gap: 16px;
-  margin: -8px 0 20px;
+  margin: 0 0 20px;
   padding: 18px;
   border: 1px solid hsl(var(--border) / 0.78);
   border-radius: calc(var(--radius) + 6px);
