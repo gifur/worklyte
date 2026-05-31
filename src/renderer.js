@@ -344,15 +344,22 @@ function isDetectionPaused(now = Date.now()) {
   return getCurrentActivityPolicy(now).detectionPaused
 }
 
+function isOnboardingSessionActive() {
+  return onboardingSessionActive && Boolean(onboardingGuideEl && !onboardingGuideEl.hidden)
+}
+
 function areRemindersMuted(now = Date.now()) {
+  if (isOnboardingSessionActive()) return true
   return getCurrentActivityPolicy(now).remindersMuted
 }
 
 function shouldRecordReminderStats(now = Date.now()) {
+  if (isOnboardingSessionActive()) return false
   return getCurrentActivityPolicy(now).recordReminderStats
 }
 
 function isStatsPaused(now = Date.now()) {
+  if (isOnboardingSessionActive()) return true
   return getCurrentActivityPolicy(now).statsPaused
 }
 
@@ -568,6 +575,9 @@ const motionActivityTracker = createMotionActivityTracker()
 const detectionScheduler = createDetectionScheduler()
 let lastOnboardingPersonalizationRefreshAt = 0
 let onboardingCompleteReturnStep = null
+let onboardingSessionActive = false
+let onboardingPrimaryFaceLockInProgress = false
+let onboardingPrimaryFaceStatusHoldUntil = 0
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: mainView.diagnosticEls,
@@ -1373,6 +1383,15 @@ function setOnboardingStepStatus(element, message, tone = '') {
   element.classList.toggle('error', tone === 'error')
 }
 
+function setOnboardingPrimaryFaceStatus(message, tone = '', { holdMs = 0 } = {}) {
+  setOnboardingStepStatus(onboardingPrimaryFaceStatus, message, tone)
+  onboardingPrimaryFaceStatusHoldUntil = holdMs > 0 ? Date.now() + holdMs : 0
+}
+
+function shouldPreserveOnboardingPrimaryFaceStatus(now = Date.now()) {
+  return onboardingPrimaryFaceLockInProgress || now < onboardingPrimaryFaceStatusHoldUntil
+}
+
 function setButtonVariant(button, variant) {
   if (!button) return
   button.classList.toggle('primary', variant === 'primary')
@@ -1391,18 +1410,56 @@ async function syncOnboardingPreview(preview, placeholder) {
     preview.muted = true
     preview.setAttribute('playsinline', '')
     preview.setAttribute('autoplay', '')
-    try {
-      await preview.play()
-    } catch (err) {
-      logger.warn('Failed to play onboarding camera preview', err)
+    if (preview.paused || preview.readyState < 2) {
+      try {
+        await preview.play()
+      } catch (err) {
+        logger.warn('Failed to play onboarding camera preview', err)
+      }
     }
   }
 }
 
+function clearOnboardingPreview(preview, placeholder) {
+  if (!preview) return
+  if (preview.srcObject) {
+    preview.pause()
+    preview.srcObject = null
+  }
+  const frame = preview.closest?.('.onboarding-preview-frame')
+  frame?.setAttribute('data-preview-running', 'false')
+  if (placeholder) placeholder.hidden = false
+}
+
+function getOnboardingPreviewTargets() {
+  return [
+    {
+      kind: 'camera-check',
+      preview: onboardingCameraPreview,
+      placeholder: onboardingCameraPlaceholder
+    },
+    {
+      kind: 'primary-face',
+      preview: onboardingPrimaryFacePreview,
+      placeholder: onboardingPrimaryFacePlaceholder
+    },
+    {
+      kind: 'drink-template',
+      preview: onboardingDrinkTemplatePreview,
+      placeholder: onboardingDrinkTemplatePlaceholder
+    }
+  ]
+}
+
 function syncOnboardingPreviews() {
-  void syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
-  void syncOnboardingPreview(onboardingPrimaryFacePreview, onboardingPrimaryFacePlaceholder)
-  void syncOnboardingPreview(onboardingDrinkTemplatePreview, onboardingDrinkTemplatePlaceholder)
+  const activeKind = getCurrentOnboardingStepKind()
+  for (const target of getOnboardingPreviewTargets()) {
+    if (target.kind === activeKind) {
+      void syncOnboardingPreview(target.preview, target.placeholder)
+    } else {
+      clearOnboardingPreview(target.preview, target.placeholder)
+    }
+  }
 }
 
 function getOnboardingPersonalizationState() {
@@ -1453,7 +1510,8 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   if (onboardingSkipBtn) {
     const skipVisible = ['camera-check', 'primary-face', 'drink-template'].includes(kind)
     onboardingSkipBtn.hidden = !skipVisible
-    onboardingSkipBtn.disabled = kind === 'drink-template' && (drinkTrainingActive || drinkTrainingTimers.length > 0)
+    onboardingSkipBtn.disabled = (kind === 'drink-template' && (drinkTrainingActive || drinkTrainingTimers.length > 0)) ||
+      (kind === 'primary-face' && onboardingPrimaryFaceLockInProgress)
     const skipIsNextAction = (kind === 'primary-face' && state.primaryFaceRegistered) ||
       (kind === 'drink-template' && state.drinkPositiveCount > 0)
     onboardingSkipBtn.textContent = skipIsNextAction ? '下一步' : '暂时跳过'
@@ -1467,6 +1525,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
       onboardingNextBtn.textContent = state.cameraRunning ? '下一步' : '开启摄像头'
     } else if (kind === 'primary-face') {
       onboardingNextBtn.textContent = '拍照锁定'
+      onboardingNextBtn.disabled = onboardingPrimaryFaceLockInProgress
     } else if (kind === 'drink-template') {
       onboardingNextBtn.textContent = getOnboardingDrinkActionLabel()
       onboardingNextBtn.disabled = drinkTrainingTimers.length > 0 && !drinkTrainingActive
@@ -1486,6 +1545,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
       setOnboardingStepStatus(onboardingCameraStatus, '已检测到摄像头设备，点击“开启摄像头”开始回显')
     }
   } else if (kind === 'primary-face') {
+    if (shouldPreserveOnboardingPrimaryFaceStatus()) return
     if (!state.cameraRunning) {
       setOnboardingStepStatus(onboardingPrimaryFaceStatus, '未打开摄像头，请回到上一步开启摄像头', 'error')
     } else if (state.primaryFaceRegistered) {
@@ -1527,16 +1587,28 @@ async function startOnboardingCamera() {
 }
 
 async function lockPrimaryFaceFromOnboarding() {
-  setOnboardingStepStatus(onboardingPrimaryFaceStatus, '正在拍照并生成当前用户特征，请稍候...')
+  const hadRegisteredFace = faceLock.isFaceApiDescriptorPayload(primaryFace)
+  onboardingPrimaryFaceLockInProgress = true
+  updateOnboardingPersonalizationUI({ preserveStatus: true })
+  setOnboardingPrimaryFaceStatus(
+    hadRegisteredFace ? '正在重新拍照并更新当前用户特征，请稍候...' : '正在拍照并生成当前用户特征，请稍候...',
+    '',
+    { holdMs: 5000 }
+  )
   try {
     await lockPrimaryFaceFromCurrentFrame()
-    setOnboardingStepStatus(onboardingPrimaryFaceStatus, '当前使用用户锁定成功。', 'positive')
-    showTimedStatusMessage('当前使用用户锁定成功', 'positive', 2500)
+    const lockedAt = new Date().toLocaleTimeString()
+    const message = hadRegisteredFace
+      ? `当前使用用户已重新锁定（${lockedAt}），新的脸部特征已覆盖旧记录。`
+      : `当前使用用户锁定成功（${lockedAt}）。`
+    setOnboardingPrimaryFaceStatus(message, 'positive', { holdMs: 8000 })
+    showTimedStatusMessage(hadRegisteredFace ? '当前使用用户已重新锁定' : '当前使用用户锁定成功', 'positive', 2500)
   } catch (err) {
     logger.warn('Onboarding primary face lock failed', err)
-    setOnboardingStepStatus(onboardingPrimaryFaceStatus, getErrorMessage(err), 'error')
+    setOnboardingPrimaryFaceStatus(getErrorMessage(err), 'error', { holdMs: 6000 })
   } finally {
-    updateOnboardingPersonalizationUI()
+    onboardingPrimaryFaceLockInProgress = false
+    updateOnboardingPersonalizationUI({ preserveStatus: true })
   }
 }
 
@@ -1699,7 +1771,7 @@ async function onFaceResults(results) {
     if (stabilized.committed) {
       logger.info(`[PRESENCE] Committing stabilized state change to: ${stabilized.nextPresence ? '有人' : '无人'}`)
       updatePresence(stabilized.nextPresence)
-      if (!stabilized.nextPresence && now - lastFaceSeenTime > 1000) {
+      if (!isOnboardingSessionActive() && !stabilized.nextPresence && now - lastFaceSeenTime > 1000) {
         setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
       }
       presenceCommittedThisFrame = true
@@ -1716,7 +1788,7 @@ async function onFaceResults(results) {
     updateFaceSittingSignal(null, now)
     if (!hasFace && !settings.presenceStateStabilization) {
       const now = Date.now()
-      if (now - lastFaceSeenTime > 1000) {
+      if (!isOnboardingSessionActive() && now - lastFaceSeenTime > 1000) {
         // Throttled write to avoid frequent store writes on jittery detection
         setStoreItemThrottled('worklyte.lastAbsent', { at: now }, 30 * 1000)
       }
@@ -1865,6 +1937,7 @@ function updatePresence (present) {
   mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
 
   const now = Date.now()
+  const suppressBackgroundStats = isOnboardingSessionActive()
   // If no change, just update display and return
   if (present === isPresent) {
     // Still update lastPresenceChangeTime to avoid stale durations on long runs
@@ -1877,8 +1950,10 @@ function updatePresence (present) {
   const duration = now - lastPresenceChangeTime
   if (isPresent) {
     // present -> absent
-    presenceDuration += duration
-    lastAbsenceTime = now
+    if (!suppressBackgroundStats) {
+      presenceDuration += duration
+      lastAbsenceTime = now
+    }
     logger.info('[PRESENCE] Transition: present -> absent, resetting blink and sitting timers')
     resetBlinkTimer()
     clearSittingTimer()
@@ -1892,8 +1967,10 @@ function updatePresence (present) {
     }
   } else {
     // absent -> present
-    absenceDuration += duration
-    lastPresenceTime = now
+    if (!suppressBackgroundStats) {
+      absenceDuration += duration
+      lastPresenceTime = now
+    }
     logger.info('[PRESENCE] Transition: absent -> present, resetting blink timer and drink timer')
     resetBlinkTimer()
     // Reset drink timer so reminders don't fire for absence period
@@ -1905,7 +1982,9 @@ function updatePresence (present) {
   }
 
   // Persist a simple presence marker for external inspection when absent
-  if (!present) {
+  if (suppressBackgroundStats) {
+    logger.info('[PRESENCE] Onboarding active, skipping presence stats and marker writes')
+  } else if (!present) {
     getStoreItem('worklyte.presence').then(last => {
       if (!last) {
         setStoreItem('worklyte.presence', { leftAt: now }).catch(() => {})
@@ -2014,6 +2093,24 @@ function clearSittingTimer() {
   sitReminderActive = false
   lastSitReminderAt = null
   logHotPath('debug', '[SITTING] Cleared sitting timer due to absence')
+}
+
+function resetPostOnboardingHealthTimers(now = Date.now()) {
+  worktimeTracker.consumeElapsedMinutes(now)
+  resetBlinkTimer()
+  lastDrinkTime = now
+  lastFaceSeenTime = now
+  lastPresenceChangeTime = now
+  clearSittingTimer()
+  motionActivityTracker.markActive(now)
+  if (isPresent) {
+    deleteStoreItem('worklyte.presence').catch(() => {})
+  }
+  updateBlinkStatus()
+  updateDrinkStatus()
+  updateSitting(false)
+  updateActivityDisplay()
+  sendFloatingData(true)
 }
 
 function resetSittingTimer() {
@@ -3347,9 +3444,15 @@ async function setup () {
   })
 
   if (!(await onboardingGuide.hasCompleted())) {
+    onboardingSessionActive = true
     hideStartupOverlay()
-    await onboardingGuide.maybeShow()
-    showStartupOverlay()
+    try {
+      await onboardingGuide.maybeShow()
+    } finally {
+      onboardingSessionActive = false
+      resetPostOnboardingHealthTimers()
+      showStartupOverlay()
+    }
   }
 
   const cameraStarted = video?.srcObject
