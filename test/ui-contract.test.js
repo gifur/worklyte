@@ -102,6 +102,11 @@ describe('UI DOM contract', () => {
       'statusSit',
       'statusActivity',
       'statusWorkTime',
+      'startupObservationCard',
+      'startupObservationToggle',
+      'startupObservationBody',
+      'startupObservationDetails',
+      'startupObservationTimeline',
       'drinkTemplateSummary',
       'diagPresence',
       'diagFocus',
@@ -159,6 +164,12 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/\bid=["']drinkTemplateSummary["'][^>]*\bclass=["'][^"']*\bdrink-template-summary\b/)
     expect(indexHtml).toMatch(/<article\b[^>]*\bclass=["'][^"']*\bstatus-card-wide\b[^"']*["'][^>]*>\s*<h2>工作时间统计<\/h2>/)
     expect(indexHtml).toContain('worktime-progress-list')
+    expect(indexHtml).toMatch(/<article\b(?=[^>]*\bid=["']startupObservationCard["'])(?=[^>]*\bhidden\b)[^>]*>/)
+    expect(indexHtml).toContain('startup-observation-card')
+    expect(indexHtml).toContain('startup-observation-header')
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']startupObservationToggle["'])(?=[^>]*\baria-expanded=["']true["'])(?=[^>]*\baria-controls=["']startupObservationBody["'])[^>]*>/)
+    expect(indexHtml).toContain('startup-observation-body')
+    expect(indexHtml).toContain('startup-observation-timeline')
     expect(indexHtml).toMatch(/\bid=["']statusActivity["'][^>]*\bclass=["'][^"']*\bactivity-summary\b/)
     ;[
       'statusPresence',

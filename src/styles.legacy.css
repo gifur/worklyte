@@ -2034,6 +2034,93 @@ button.secondary:disabled {
   color: hsl(var(--foreground));
   font-weight: 650;
 }
+.startup-observation-card {
+  grid-column: 1 / -1;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+}
+.startup-observation-card-collapsed {
+  min-height: auto;
+}
+.startup-observation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.startup-observation-toggle {
+  flex: 0 0 auto;
+  min-width: 64px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
+  cursor: pointer;
+  padding: 7px 12px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.startup-observation-toggle:hover {
+  border-color: hsl(var(--primary) / 0.42);
+  background: hsl(var(--accent));
+}
+.startup-observation-body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.startup-observation-details,
+.startup-observation-timeline {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.startup-observation-timeline {
+  padding: 0;
+  list-style: none;
+}
+.startup-observation-row,
+.startup-observation-timeline li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.9fr) minmax(0, 1.6fr);
+  gap: 12px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--muted) / 0.48);
+}
+.startup-observation-label,
+.startup-observation-time {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.startup-observation-label {
+  color: hsl(var(--foreground));
+  font-weight: 650;
+}
+.startup-observation-time {
+  color: hsl(var(--muted-foreground));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.startup-observation-timeline li time {
+  color: hsl(var(--primary));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.startup-observation-timeline li span {
+  min-width: 0;
+  color: hsl(var(--muted-foreground));
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
 .status-card-value:empty::before {
   content: "-";
   color: hsl(var(--muted-foreground));

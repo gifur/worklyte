@@ -20,6 +20,7 @@ export function createModelManager({
   timeoutMs = 15000
 } = {}) {
   const scriptLoadPromises = new Map()
+  let mediaPipeSolutionInitPromise = Promise.resolve()
   const state = {
     faceMesh: null,
     poseDetector: null,
@@ -66,6 +67,18 @@ export function createModelManager({
     })
   }
 
+  function runMediaPipeSolutionInit(fn) {
+    const previous = mediaPipeSolutionInitPromise
+    const current = previous.catch(() => {}).then(fn)
+    const queued = current.finally(() => {
+      if (mediaPipeSolutionInitPromise === queued) {
+        mediaPipeSolutionInitPromise = Promise.resolve()
+      }
+    })
+    mediaPipeSolutionInitPromise = queued
+    return current
+  }
+
   async function ensureTensorFlowRuntimeLoaded() {
     if (state.tfRuntimeLoadPromise) return state.tfRuntimeLoadPromise
     state.tfRuntimeLoadPromise = (async () => {
@@ -89,6 +102,7 @@ export function createModelManager({
     setDiagnosticStatus('faceMesh', 'loading', '人脸模型加载中')
     state.faceLoadPromise = (async () => {
       try {
+        return await runMediaPipeSolutionInit(async () => {
         if (!win.FaceMesh) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.faceMesh), 'FaceMesh script loading')
         if (!win.FaceMesh) {
           throw new Error('FaceMesh script did not expose window.FaceMesh')
@@ -99,7 +113,7 @@ export function createModelManager({
 
         state.faceMesh.setOptions({
           maxNumFaces: 1,
-          refineLandmarks: true,
+          refineLandmarks: false,
           minDetectionConfidence: 0.5,
           minTrackingConfidence: 0.5
         })
@@ -109,6 +123,7 @@ export function createModelManager({
         state.modelsLoaded = true
         setDiagnosticStatus('faceMesh', 'ready', '人脸模型已加载')
         return state.faceMesh
+        })
       } catch (err) {
         state.faceMesh = null
         state.modelsLoaded = false
@@ -197,6 +212,7 @@ export function createModelManager({
     setDiagnosticStatus('holistic', 'loading', '个性化喝水模型加载中')
     state.holisticLoadPromise = (async () => {
       try {
+        return await runMediaPipeSolutionInit(async () => {
         if (!win.Holistic) await withTimeout(loadLocalScript(LOCAL_SCRIPT_PATHS.holistic), 'Holistic script loading')
         if (!win.Holistic) {
           log.warn && log.warn('[HOLISTIC] MediaPipe Holistic is not available; personalized drink detection disabled')
@@ -219,6 +235,7 @@ export function createModelManager({
         log.info && log.info('[HOLISTIC] MediaPipe Holistic initialized')
         setDiagnosticStatus('holistic', 'ready', '个性化喝水模型已加载')
         return state.holistic
+        })
       } catch (err) {
         state.holistic = null
         state.holisticUnavailable = true

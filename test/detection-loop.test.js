@@ -91,6 +91,12 @@ function createDeps(overrides = {}) {
       error: vi.fn()
     },
     logHotPath: vi.fn(),
+    onStartupDetectionLoopStarted: vi.fn(),
+    onStartupDetectionTickStart: vi.fn(),
+    onStartupVideoNotReady: vi.fn(),
+    onStartupFaceMeshSendStart: vi.fn(),
+    onStartupFaceMeshSendEnd: vi.fn(),
+    onStartupFaceMeshSendError: vi.fn(),
     getVisibilityState: () => 'visible',
     now: () => at,
     faceMesh: {
@@ -175,5 +181,35 @@ describe('detection loop controller', () => {
     expect(deps.faceMesh.send).not.toHaveBeenCalled()
     expect(deps.sendFloatingData).toHaveBeenCalledWith(true)
     expect(deps.flushPerformanceWrites).toHaveBeenCalledTimes(1)
+  })
+
+  it('emits startup observation hooks around loop tick and FaceMesh send', async () => {
+    const { deps, controller } = createDeps()
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.onStartupDetectionLoopStarted).toHaveBeenCalledTimes(1)
+    expect(deps.onStartupDetectionTickStart).toHaveBeenCalledTimes(1)
+    expect(deps.onStartupFaceMeshSendStart).toHaveBeenCalledTimes(1)
+    expect(deps.onStartupFaceMeshSendEnd).toHaveBeenCalledTimes(1)
+    expect(deps.onStartupFaceMeshSendError).not.toHaveBeenCalled()
+
+    controller.stop()
+  })
+
+  it('emits startup video-not-ready hook before detection work', async () => {
+    const { deps, controller } = createDeps({
+      video: { readyState: 0, paused: false }
+    })
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.onStartupDetectionTickStart).toHaveBeenCalledTimes(1)
+    expect(deps.onStartupVideoNotReady).toHaveBeenCalledWith(0)
+    expect(deps.faceMesh.send).not.toHaveBeenCalled()
+
+    controller.stop()
   })
 })

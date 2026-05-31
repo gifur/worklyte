@@ -2,6 +2,7 @@ export function applyDebugModeAtLaunch({
   enabled,
   navDiagnostics,
   drinkTemplateSummaryEl,
+  startupObservationCard,
   toggleOverlay,
   clearOverlay = () => {}
 } = {}) {
@@ -15,6 +16,11 @@ export function applyDebugModeAtLaunch({
   if (drinkTemplateSummaryEl) {
     drinkTemplateSummaryEl.hidden = !debugEnabled
     drinkTemplateSummaryEl.setAttribute?.('aria-hidden', String(!debugEnabled))
+  }
+
+  if (startupObservationCard) {
+    startupObservationCard.hidden = !debugEnabled
+    startupObservationCard.setAttribute?.('aria-hidden', String(!debugEnabled))
   }
 
   if (toggleOverlay) {

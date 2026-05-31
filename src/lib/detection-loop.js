@@ -48,6 +48,12 @@ export function createDetectionLoopController({
   logger,
   limitedLogger,
   logHotPath,
+  onStartupDetectionLoopStarted = () => {},
+  onStartupDetectionTickStart = () => {},
+  onStartupVideoNotReady = () => {},
+  onStartupFaceMeshSendStart = () => {},
+  onStartupFaceMeshSendEnd = () => {},
+  onStartupFaceMeshSendError = () => {},
   getVisibilityState = () => document.visibilityState,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
@@ -117,9 +123,11 @@ export function createDetectionLoopController({
     }
     active = true
     logger.info('startDetectionLoop triggered')
+    onStartupDetectionLoopStarted()
 
     const detectionCallback = async () => {
       if (!active) return
+      onStartupDetectionTickStart()
 
       if (getVisibilityState() === 'hidden') {
         logHotPath('debug', 'document hidden, continuing background detection')
@@ -138,6 +146,7 @@ export function createDetectionLoopController({
 
         if (video.readyState < 2) {
           logHotPath('debug', 'video not ready, retrying detection tick')
+          onStartupVideoNotReady(video.readyState)
           return
         }
 
@@ -166,8 +175,11 @@ export function createDetectionLoopController({
         const currentFaceMesh = getFaceMesh()
         if (currentFaceMesh) {
           try {
+            onStartupFaceMeshSendStart()
             await currentFaceMesh.send({ image: video })
+            onStartupFaceMeshSendEnd()
           } catch (err) {
+            onStartupFaceMeshSendError(err)
             setDiagnosticStatus('faceMesh', 'unavailable', `人脸检测运行失败：${getErrorMessage(err)}`)
             limitedLogger.warn('face-mesh-send-error', 10 * 1000, 'faceMesh.send error', err)
             setCurrentFaceLandmarks(null)

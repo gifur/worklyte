@@ -83,6 +83,11 @@ const diagSit = document.getElementById('diagSit')
 const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
+const startupObservationCard = document.getElementById('startupObservationCard')
+const startupObservationToggle = document.getElementById('startupObservationToggle')
+const startupObservationBody = document.getElementById('startupObservationBody')
+const startupObservationDetails = document.getElementById('startupObservationDetails')
+const startupObservationTimeline = document.getElementById('startupObservationTimeline')
 const drinkTemplateSummaryEl = document.getElementById('drinkTemplateSummary')
 const statusMessage = document.getElementById('statusMessage')
 const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
@@ -111,6 +116,204 @@ function showStartupOverlay() {
 
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function setStartupObservationCollapsed(collapsed) {
+  if (!startupObservationCard || !startupObservationToggle || !startupObservationBody) return
+  startupObservationCard.classList.toggle('startup-observation-card-collapsed', collapsed)
+  startupObservationBody.hidden = collapsed
+  startupObservationToggle.setAttribute('aria-expanded', String(!collapsed))
+  startupObservationToggle.textContent = collapsed ? '展开' : '收起'
+}
+
+startupObservationToggle?.addEventListener('click', () => {
+  setStartupObservationCollapsed(startupObservationToggle.getAttribute('aria-expanded') !== 'false')
+})
+
+const startupClock = {
+  originWallMs: Date.now() - (globalThis.performance?.now?.() || 0),
+  originPerfMs: globalThis.performance?.now?.() || 0,
+  steps: new Map(),
+  timeline: []
+}
+
+function getStartupPerfMs() {
+  return globalThis.performance?.now?.() || (Date.now() - startupClock.originWallMs)
+}
+
+function getStartupWallMs(perfMs = getStartupPerfMs()) {
+  return startupClock.originWallMs + perfMs
+}
+
+function formatStartupTimestamp(wallMs) {
+  if (!Number.isFinite(wallMs)) return '-'
+  const date = new Date(wallMs)
+  const pad = (value, size = 2) => String(value).padStart(size, '0')
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
+}
+
+function formatStartupDuration(ms) {
+  if (!Number.isFinite(ms)) return '-'
+  return `${Math.round(ms)}ms`
+}
+
+function appendStartupText(parent, tagName, className, text) {
+  const el = document.createElement(tagName)
+  el.className = className
+  el.textContent = text
+  parent.appendChild(el)
+  return el
+}
+
+function renderStartupObservation() {
+  if (!startupObservationDetails || !startupObservationTimeline) return
+
+  const detailRows = Array.from(startupClock.steps.values()).map(step => {
+    const row = document.createElement('div')
+    row.className = 'startup-observation-row'
+    appendStartupText(row, 'span', 'startup-observation-label', step.label)
+
+    const startText = formatStartupTimestamp(step.startWallMs)
+    const endText = step.endWallMs ? formatStartupTimestamp(step.endWallMs) : '进行中'
+    const durationText = step.endPerfMs ? formatStartupDuration(step.endPerfMs - step.startPerfMs) : '进行中'
+    const statusText = step.status && step.status !== 'ok' ? `，${step.status}` : ''
+    appendStartupText(row, 'span', 'startup-observation-time', `开始 ${startText} / 结束 ${endText} / 耗时 ${durationText}${statusText}`)
+    return row
+  })
+
+  const timelineRows = startupClock.timeline.map(item => {
+    const row = document.createElement('li')
+    const time = document.createElement('time')
+    time.textContent = `+${formatStartupDuration(item.perfMs - startupClock.originPerfMs)}`
+    row.appendChild(time)
+    appendStartupText(row, 'span', '', item.detail ? `${item.label}：${item.detail}` : item.label)
+    return row
+  })
+
+  startupObservationDetails.replaceChildren(...detailRows)
+  startupObservationTimeline.replaceChildren(...timelineRows)
+}
+
+function recordStartupEvent(label, detail = '') {
+  const perfMs = getStartupPerfMs()
+  startupClock.timeline.push({
+    label,
+    detail,
+    perfMs,
+    wallMs: getStartupWallMs(perfMs)
+  })
+  renderStartupObservation()
+}
+
+function startStartupStep(id, label) {
+  if (startupClock.steps.has(id)) return
+  const perfMs = getStartupPerfMs()
+  startupClock.steps.set(id, {
+    id,
+    label,
+    startPerfMs: perfMs,
+    startWallMs: getStartupWallMs(perfMs),
+    endPerfMs: null,
+    endWallMs: null,
+    status: 'running'
+  })
+  recordStartupEvent(`${label}开始`)
+}
+
+function isStartupStepEnded(id) {
+  return Boolean(startupClock.steps.get(id)?.endPerfMs)
+}
+
+function endStartupStep(id, status = 'ok') {
+  const step = startupClock.steps.get(id)
+  if (!step || step.endPerfMs) return
+  const perfMs = getStartupPerfMs()
+  step.endPerfMs = perfMs
+  step.endWallMs = getStartupWallMs(perfMs)
+  step.status = status
+  recordStartupEvent(`${step.label}结束`, `耗时 ${formatStartupDuration(step.endPerfMs - step.startPerfMs)}`)
+}
+
+async function observeStartupStep(id, label, fn) {
+  startStartupStep(id, label)
+  try {
+    const result = await fn()
+    endStartupStep(id, 'ok')
+    return result
+  } catch (err) {
+    endStartupStep(id, 'error')
+    throw err
+  }
+}
+
+recordStartupEvent('Renderer 脚本开始执行')
+
+let startupVideoNotReadyLogged = false
+let startupPrimaryPresenceFastCommitUsed = false
+
+function markStartupDetectionLoopStarted() {
+  recordStartupEvent('检测循环已启动')
+  startStartupStep('firstDetectionTick', '等待首次检测 tick')
+  startStartupStep('videoReadyForDetection', '等待检测视频帧就绪')
+}
+
+function markStartupDetectionTickStart() {
+  if (!isStartupStepEnded('firstDetectionTick')) {
+    endStartupStep('firstDetectionTick', 'ok')
+  }
+}
+
+function markStartupVideoNotReady(readyState) {
+  if (startupVideoNotReadyLogged) return
+  startupVideoNotReadyLogged = true
+  recordStartupEvent('检测 tick 视频未就绪', `readyState=${readyState}`)
+}
+
+function markStartupFaceMeshSendStart() {
+  if (!isStartupStepEnded('videoReadyForDetection')) {
+    endStartupStep('videoReadyForDetection', `readyState=${video?.readyState ?? '-'}`)
+  }
+  startStartupStep('firstFaceMeshSend', '首次 FaceMesh send')
+  startStartupStep('firstFaceMeshResults', '等待首次 FaceMesh 回调')
+}
+
+function markStartupFaceMeshSendEnd() {
+  endStartupStep('firstFaceMeshSend', 'ok')
+}
+
+function markStartupFaceMeshSendError(err) {
+  endStartupStep('firstFaceMeshSend', 'error')
+  endStartupStep('firstFaceMeshResults', 'error')
+  recordStartupEvent('首次 FaceMesh send 失败', getErrorMessage(err))
+}
+
+function markStartupFaceMeshResults(rawHasFace) {
+  if (!isStartupStepEnded('firstFaceMeshResults')) {
+    endStartupStep('firstFaceMeshResults', rawHasFace ? '有人脸' : '无人脸')
+    recordStartupEvent('首次 FaceMesh raw 结果', rawHasFace ? 'rawHasFace=true' : 'rawHasFace=false')
+  }
+}
+
+function canFastCommitStartupPrimaryPresence(rawHasFace) {
+  return !startupPrimaryPresenceFastCommitUsed &&
+    settings.presenceStateStabilization &&
+    rawHasFace &&
+    !isPresent &&
+    faceLock.isFaceApiDescriptorPayload(primaryFace) &&
+    primaryMatch &&
+    isStartupStepEnded('firstPrimaryFaceMatch')
+}
+
+function warmupFaceApiForPrimaryLock() {
+  if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) return Promise.resolve(false)
+  return observeStartupStep('faceApiWarmup', 'face-api 当前用户锁定模型预热', async () => {
+    const modelBaseUrl = await getFaceApiModelBaseUrl()
+    if (!modelBaseUrl) return false
+    return faceLock.initFaceApi(modelBaseUrl, {
+      win: window,
+      timeoutMs: MODEL_LOAD_TIMEOUT_MS
+    })
+  })
 }
 
 async function waitForStartupDetectionReady({ timeoutMs = STARTUP_OVERLAY_MAX_WAIT_MS } = {}) {
@@ -823,14 +1026,16 @@ window.addEventListener('beforeunload', () => {
 })
 
 function loadPackageInfo() {
-  if (!window.electronAPI?.getPackageInfo) return
-  window.electronAPI.getPackageInfo().then(info => {
+  if (!window.electronAPI?.getPackageInfo) return Promise.resolve(null)
+  return window.electronAPI.getPackageInfo().then(info => {
     if (info) {
       mainView.setAboutInfo(info)
       logger.info('Loaded package info:', info)
     }
+    return info
   }).catch(err => {
     logger.warn('Failed to load package info', err)
+    return null
   })
 }
 
@@ -910,24 +1115,37 @@ function triggerPrimaryFaceMatchCheck(now, intervalMs = PRIMARY_FACE_API_CHECK_I
   if (now - lastPrimaryFaceCheckAt < intervalMs) return primaryMatch
 
   lastPrimaryFaceCheckAt = now
+  const firstPrimaryMatchAttempt = !startupClock.steps.has('firstPrimaryFaceMatch')
+  startStartupStep('firstPrimaryFaceMatch', '首次当前用户锁定匹配')
+  if (firstPrimaryMatchAttempt) recordStartupEvent('当前用户锁定匹配开始')
   primaryFaceCheckInFlight = (async () => {
+    startStartupStep('firstPrimaryFaceDescriptor', '首次当前帧 face-api descriptor')
     const cand = await createPrimaryFaceDescriptorFromVideo()
+    endStartupStep('firstPrimaryFaceDescriptor', cand ? 'ok' : 'no-face')
     if (!cand) {
       primaryMatch = false
       lastPrimaryFaceDistance = Infinity
+      endStartupStep('firstPrimaryFaceMatch', 'no-face')
       return false
     }
     const dist = faceLock.compareDescriptors(cand, primaryFace.descriptor)
     lastPrimaryFaceDistance = dist
     primaryMatch = dist <= (primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD)
+    endStartupStep('firstPrimaryFaceMatch', primaryMatch ? 'matched' : 'not-matched')
+    if (firstPrimaryMatchAttempt) {
+      recordStartupEvent('当前用户锁定匹配结果', `distance=${dist.toFixed(3)} matched=${primaryMatch}`)
+    }
     logHotPath('debug', '[FACE-LOCK] face-api primary match distance', dist, 'matched?', primaryMatch)
     return primaryMatch
   })().catch(err => {
     logger.warn('Face-lock face-api compare failed', err)
     primaryMatch = false
     lastPrimaryFaceDistance = Infinity
+    endStartupStep('firstPrimaryFaceDescriptor', 'error')
+    endStartupStep('firstPrimaryFaceMatch', 'error')
     return false
   }).finally(() => {
+    lastPrimaryFaceCheckAt = Date.now()
     primaryFaceCheckInFlight = null
   })
 
@@ -1625,6 +1843,8 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
 
 async function startOnboardingCamera() {
   if (!onboardingNextBtn) return false
+  let started = false
+  startStartupStep('onboardingCamera', '新手向导开启摄像头')
   onboardingNextBtn.disabled = true
   setOnboardingStepStatus(onboardingCameraStatus, '正在检测并开启摄像头...')
   try {
@@ -1636,12 +1856,14 @@ async function startOnboardingCamera() {
     await startCamera()
     await syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
     setOnboardingStepStatus(onboardingCameraStatus, '摄像头开启成功，画面已回显。', 'positive')
+    started = true
     return true
   } catch (err) {
     logger.warn('Onboarding camera start failed', err)
     setOnboardingStepStatus(onboardingCameraStatus, `摄像头打开失败：${getErrorMessage(err)}`, 'error')
     return false
   } finally {
+    endStartupStep('onboardingCamera', started ? 'ok' : 'failed')
     updateOnboardingPersonalizationUI({ preserveStatus: true })
   }
 }
@@ -1793,7 +2015,13 @@ detectionLoop = createDetectionLoopController({
   detectionScheduler,
   logger,
   limitedLogger,
-  logHotPath
+  logHotPath,
+  onStartupDetectionLoopStarted: markStartupDetectionLoopStarted,
+  onStartupDetectionTickStart: markStartupDetectionTickStart,
+  onStartupVideoNotReady: markStartupVideoNotReady,
+  onStartupFaceMeshSendStart: markStartupFaceMeshSendStart,
+  onStartupFaceMeshSendEnd: markStartupFaceMeshSendEnd,
+  onStartupFaceMeshSendError: markStartupFaceMeshSendError
 })
 
 async function onFaceResults(results) {
@@ -1801,6 +2029,7 @@ async function onFaceResults(results) {
   const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
   const rawHasFace = !!landmarks
   lastRawHasFace = rawHasFace
+  markStartupFaceMeshResults(rawHasFace)
   if (rawHasFace) {
     motionActivityTracker.update(landmarks, {
       now,
@@ -1826,6 +2055,14 @@ async function onFaceResults(results) {
 
   let shouldProcessFaceFrame = hasFace
   let presenceCommittedThisFrame = false
+  if (canFastCommitStartupPrimaryPresence(rawHasFace)) {
+    startupPrimaryPresenceFastCommitUsed = true
+    presenceStabilizer.reset()
+    recordStartupEvent('启动期当前用户锁定快速提交有人')
+    updatePresence(true)
+    presenceCommittedThisFrame = true
+    shouldProcessFaceFrame = true
+  } else
   if (settings.presenceStateStabilization) {
     const stabilized = presenceStabilizer.update(hasFace, isPresent, now)
     if (stabilized.committed) {
@@ -1995,6 +2232,9 @@ function stopDetectionLoop () {
 }
 function updatePresence (present) {
   mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
+  if (startupClock.steps.get('firstPresence') && !startupClock.steps.get('firstPresence').endPerfMs) {
+    endStartupStep('firstPresence', present ? '有人' : '无人')
+  }
 
   const now = Date.now()
   const suppressBackgroundStats = isOnboardingSessionActive()
@@ -3418,18 +3658,22 @@ function updateDrinkStatus() {
 }
 
 async function setup () {
+  startStartupStep('setup', '启动初始化总耗时')
+  startStartupStep('firstPresence', '等待首次有人/无人显示')
   onboardingGuide.attach()
   onboardingSkipBtn?.addEventListener('click', skipOnboardingPersonalizationStep)
 
-  settings = await loadSettings()
+  settings = await observeStartupStep('settings', '读取设置', loadSettings)
   debugModeEnabledAtLaunch = !!settings.debugMode
   applyDebugModeAtLaunch({
     enabled: debugModeEnabledAtLaunch,
     navDiagnostics,
     drinkTemplateSummaryEl,
+    startupObservationCard,
     toggleOverlay,
     clearOverlay
   })
+  recordStartupEvent('调试模式状态已应用', debugModeEnabledAtLaunch ? '开启' : '关闭')
   // instantiate focusStateDetector with loaded settings
   try {
     focusStateDetector = new FocusStateDetector({ confirmFrames: settings.focusConfirmFrames || DEFAULTS.focusConfirmFrames })
@@ -3443,15 +3687,31 @@ async function setup () {
   currentMode = manualDndActive ? 'dnd' : 'detect'
   updateModeUI()
   publishModeState()
-  await loadPackageInfo()
+
+  if (currentMode === 'detect') {
+    void observeStartupStep('faceMeshWarmup', 'FaceMesh 预热', loadModels).catch(err => {
+      logger.warn('FaceMesh warmup failed during startup', err)
+      return null
+    })
+  }
+
+  void observeStartupStep('packageInfo', '读取应用信息', loadPackageInfo)
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
-  await loadPrimaryFaceFromStore()
+  const primaryFaceLoadPromise = observeStartupStep('primaryFace', '读取当前用户锁定', loadPrimaryFaceFromStore)
+  void primaryFaceLoadPromise
+    .then(() => warmupFaceApiForPrimaryLock())
+    .catch(err => {
+      logger.warn('face-api primary lock warmup failed during startup', err)
+    })
   attachEvents()
-  await loadDrinkActionTemplates()
-  if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
-    void ensureHolisticModelLoaded()
-  }
+  recordStartupEvent('主界面事件已绑定')
+  const drinkTemplatesLoadPromise = observeStartupStep('drinkTemplates', '读取喝水动作模板', async () => {
+    await loadDrinkActionTemplates()
+    if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
+      void ensureHolisticModelLoaded()
+    }
+  })
   initializeConfirmDialog()
   attachRendererIpcHandlers({
     electronAPI: window.electronAPI,
@@ -3482,7 +3742,13 @@ async function setup () {
   })
   resizeCanvas(640, 480)
   populateSettingsForm()
-  await loadDailyStats()
+  recordStartupEvent('设置表单已填充')
+  const dailyStatsLoadPromise = observeStartupStep('dailyStats', '读取每日统计', loadDailyStats)
+  await observeStartupStep('localState', '本地状态并行加载', () => Promise.allSettled([
+    primaryFaceLoadPromise,
+    drinkTemplatesLoadPromise,
+    dailyStatsLoadPromise
+  ]))
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
@@ -3503,31 +3769,43 @@ async function setup () {
     }
   })
 
-  if (!(await onboardingGuide.hasCompleted())) {
-    onboardingSessionActive = true
-    hideStartupOverlay()
-    try {
-      await onboardingGuide.maybeShow()
-    } finally {
-      onboardingSessionActive = false
-      resetPostOnboardingHealthTimers()
-      showStartupOverlay()
-    }
+  // Startup invariant: first-run onboarding owns camera startup. Model warmup may
+  // happen earlier, but normal auto-start must wait until the guide is done.
+  const onboardingCompleted = await observeStartupStep('onboardingState', '读取新手向导状态', () => onboardingGuide.hasCompleted())
+  if (!onboardingCompleted) {
+    await observeStartupStep('onboardingGuide', '新手向导流程', async () => {
+      onboardingSessionActive = true
+      hideStartupOverlay()
+      try {
+        await onboardingGuide.maybeShow()
+      } finally {
+        onboardingSessionActive = false
+        resetPostOnboardingHealthTimers()
+        showStartupOverlay()
+      }
+    })
+  } else {
+    recordStartupEvent('新手向导已完成，跳过')
   }
 
   const cameraStarted = video?.srcObject
     ? true
-    : await autoStartCamera().catch(err => {
+    : await observeStartupStep('autoStartCamera', '自动开启摄像头', () => autoStartCamera().catch(err => {
         logger.warn('Auto camera start failed', err)
         return false
-      })
+      }))
+  if (video?.srcObject) {
+    recordStartupEvent('摄像头流已就绪', cameraStarted ? '已打开' : '未打开')
+  }
   if (cameraStarted && currentMode === 'detect') {
-    const startupState = await waitForStartupDetectionReady()
+    const startupState = await observeStartupStep('detectionReady', '等待检测循环就绪', () => waitForStartupDetectionReady())
     if (startupState !== 'ready') {
       logger.warn(`Startup overlay dismissed before detection loop became active: ${startupState}`)
+      recordStartupEvent('检测循环等待结束', startupState)
     }
   }
   hideStartupOverlay()
+  recordStartupEvent('启动遮罩已隐藏')
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
@@ -3538,6 +3816,7 @@ async function setup () {
     }
     //await window.electronAPI.minimizeToTray()
   }
+  endStartupStep('setup', 'ok')
 }
 
 async function updateWorkTime() {

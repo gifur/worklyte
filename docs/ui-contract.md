@@ -2,6 +2,11 @@
 
 This document lists DOM contracts that are used by the renderer, UI adapters, floating window, and tests. Visual refactors may change layout, text, classes, and surrounding markup, but must preserve these IDs, form names, and runtime surfaces unless the corresponding JavaScript contract is updated in the same change.
 
+## Important Principles
+
+- Startup ordering must preserve onboarding camera ownership. It is safe to preload models and local state before the guide, but do not auto-start the main detection camera before the first-run onboarding guide has had a chance to run. The onboarding guide depends on camera access for camera validation, live preview, primary-face registration, and drink-template recording.
+- The shared `video` stream is the single camera source for both onboarding previews and normal detection. Startup optimizations must keep `startOnboardingCamera()`, `syncOnboardingPreview()`, and the later `autoStartCamera()` flow compatible with an already-open stream.
+
 ## Main Window Runtime Surfaces
 
 These nodes are part of runtime behavior, not only visual layout:
@@ -56,6 +61,11 @@ Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status u
 - `statusSit`
 - `statusActivity`
 - `statusWorkTime`
+- `startupObservationCard`
+- `startupObservationToggle`
+- `startupObservationBody`
+- `startupObservationDetails`
+- `startupObservationTimeline`
 - `diagPresence`
 - `diagFocus`
 - `diagBlink`
