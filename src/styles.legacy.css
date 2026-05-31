@@ -1279,6 +1279,7 @@ select:focus-visible {
   min-width: 12px;
 }
 .main-controls-menu {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 46px;
@@ -1303,6 +1304,11 @@ select:focus-visible {
 .main-controls-menu[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
+.main-controls-menu-needs-setup[aria-expanded="false"] svg path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: setup-menu-arrow-push 5s ease-in-out infinite;
+}
 .main-controls-panel {
   display: grid;
   gap: 16px;
@@ -1326,7 +1332,51 @@ select:focus-visible {
   background: hsl(var(--card));
 }
 .main-controls-actions button {
+  position: relative;
   min-height: 48px;
+}
+.setup-guidance-needed {
+  box-shadow: 0 0 0 1px hsl(var(--warning) / 0.42), 0 10px 24px hsl(var(--warning) / 0.18) !important;
+  animation: setup-target-pulse 1.8s ease-in-out infinite;
+}
+.setup-guidance-needed::after {
+  content: attr(data-guide-label);
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  z-index: 1;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: hsl(var(--warning));
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px hsl(var(--warning) / 0.24);
+}
+@keyframes setup-menu-arrow-push {
+  0%,
+  6.66%,
+  13.33%,
+  20%,
+  100% {
+    transform: translateY(0);
+  }
+  3.33%,
+  10%,
+  16.66% {
+    transform: translateY(5px);
+  }
+}
+@keyframes setup-target-pulse {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
 }
 @media (max-width: 640px) {
   .controls-spacer {

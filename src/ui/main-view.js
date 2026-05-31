@@ -126,6 +126,30 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     if (preWrap && element.style) element.style.whiteSpace = 'pre-wrap'
   }
 
+  function toggleClass(element, className, enabled) {
+    if (!element) return
+    if (element.classList?.toggle) {
+      element.classList.toggle(className, Boolean(enabled))
+      return
+    }
+
+    const names = new Set(String(element.className || '').split(/\s+/).filter(Boolean))
+    if (enabled) names.add(className)
+    else names.delete(className)
+    element.className = Array.from(names).join(' ')
+  }
+
+  function setDataAttribute(element, name, value) {
+    if (!element) return
+    if (value == null || value === '') {
+      if (element.removeAttribute) element.removeAttribute(`data-${name}`)
+      else if (element.dataset) delete element.dataset[name]
+      return
+    }
+    if (element.dataset) element.dataset[name] = value
+    else element.setAttribute?.(`data-${name}`, value)
+  }
+
   function getDisplayStatusText(key, text) {
     if (key === 'presence') return stripStatusPrefix(text, ['状态'])
     if (key === 'blink') return stripStatusPrefix(text, ['未眨眼'])
@@ -188,6 +212,15 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     )))
   }
 
+  function updateSetupGuidance({ needsPrimaryFace = false, needsDrinkTemplate = false } = {}) {
+    const hasGuidance = Boolean(needsPrimaryFace || needsDrinkTemplate)
+    toggleClass(elements.mainControlsMenuBtn, 'main-controls-menu-needs-setup', hasGuidance)
+    toggleClass(elements.registerPrimaryFaceBtn, 'setup-guidance-needed', needsPrimaryFace)
+    toggleClass(elements.trainDrinkActionMainBtn, 'setup-guidance-needed', needsDrinkTemplate)
+    setDataAttribute(elements.registerPrimaryFaceBtn, 'guideLabel', needsPrimaryFace ? '建议设置' : '')
+    setDataAttribute(elements.trainDrinkActionMainBtn, 'guideLabel', needsDrinkTemplate ? '建议设置' : '')
+  }
+
   return {
     statusEls,
     diagnosticEls,
@@ -197,6 +230,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     attachRefreshDiagnostics,
     attachModeToggle,
     renderDiagnosticsDetails,
+    updateSetupGuidance,
     setPresenceStatus: text => setStatus('presence', text),
     setBlinkStatus: text => setStatus('blink', text),
     setDrinkStatus: text => renderDrinkStatus(statusEls.drink, elements.drinkTemplateSummaryEl, text),

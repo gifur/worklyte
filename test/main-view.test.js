@@ -170,4 +170,38 @@ describe('main view adapter', () => {
     expect(preventDefault).toHaveBeenCalledTimes(1)
     expect(onMode).not.toHaveBeenCalled()
   })
+
+  it('marks setup guidance targets without changing their actions', () => {
+    const mainControlsMenuBtn = createElementStub()
+    const registerPrimaryFaceBtn = createElementStub()
+    const trainDrinkActionMainBtn = createElementStub()
+    const view = createMainView({
+      elements: {
+        mainControlsMenuBtn,
+        registerPrimaryFaceBtn,
+        trainDrinkActionMainBtn
+      }
+    })
+
+    view.updateSetupGuidance({ needsPrimaryFace: true, needsDrinkTemplate: false })
+
+    expect(mainControlsMenuBtn.className).toContain('main-controls-menu-needs-setup')
+    expect(registerPrimaryFaceBtn.className).toContain('setup-guidance-needed')
+    expect(registerPrimaryFaceBtn.dataset.guideLabel).toBe('建议设置')
+    expect(trainDrinkActionMainBtn.className).not.toContain('setup-guidance-needed')
+
+    view.updateSetupGuidance({ needsPrimaryFace: false, needsDrinkTemplate: true })
+
+    expect(mainControlsMenuBtn.className).toContain('main-controls-menu-needs-setup')
+    expect(registerPrimaryFaceBtn.className).not.toContain('setup-guidance-needed')
+    expect(registerPrimaryFaceBtn.dataset.guideLabel).toBeUndefined()
+    expect(trainDrinkActionMainBtn.className).toContain('setup-guidance-needed')
+    expect(trainDrinkActionMainBtn.dataset.guideLabel).toBe('建议设置')
+
+    view.updateSetupGuidance()
+
+    expect(mainControlsMenuBtn.className).not.toContain('main-controls-menu-needs-setup')
+    expect(registerPrimaryFaceBtn.className).not.toContain('setup-guidance-needed')
+    expect(trainDrinkActionMainBtn.className).not.toContain('setup-guidance-needed')
+  })
 })

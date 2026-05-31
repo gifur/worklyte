@@ -157,8 +157,10 @@ const mainView = createMainView({
     diagnosticsDetailsEl,
     modeStatus,
     toggleModeBtn,
+    mainControlsMenuBtn,
     refreshDiagnosticsBtn,
     primaryFaceStatusEl,
+    registerPrimaryFaceBtn,
     drinkTemplateStatusEl,
     trainDrinkActionMainBtn,
     aboutAuthorEl,
@@ -274,6 +276,20 @@ function updateModeUI() {
     label: getModeDisplayText(),
     manualDndActive,
     delayActive: isDelayActive()
+  })
+  updateSetupGuidanceUI()
+}
+
+function updateSetupGuidanceUI() {
+  const cameraRunning = Boolean(video?.srcObject)
+  const detectionRunning = currentMode === 'detect' && isDetectionLoopActive()
+  const shouldGuide = cameraRunning && detectionRunning
+  const needsPrimaryFace = shouldGuide && !faceLock.isFaceApiDescriptorPayload(primaryFace)
+  const needsDrinkTemplate = shouldGuide && !getDrinkTemplateGroups().hasPositive
+
+  mainView.updateSetupGuidance({
+    needsPrimaryFace,
+    needsDrinkTemplate
   })
 }
 
@@ -726,6 +742,7 @@ function updatePrimaryStatusUI() {
     primaryLockEnabled = true
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
+  updateSetupGuidanceUI()
 }
 
 async function getFaceApiModelBaseUrl() {
@@ -1289,6 +1306,7 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   btnStart.dataset.tooltip = label
   btnStart.classList.toggle('camera-toggle-running', cameraAvailable && cameraRunning)
   btnStart.classList.toggle('camera-toggle-unavailable', !cameraAvailable || cameraUnavailable)
+  updateSetupGuidanceUI()
 }
 
 detectionLoop = createDetectionLoopController({
@@ -1533,10 +1551,12 @@ async function onFaceResults(results) {
 
 function startDetectionLoop () {
   detectionLoop?.start()
+  updateSetupGuidanceUI()
 }
 
 function stopDetectionLoop () {
   detectionLoop?.stop()
+  updateSetupGuidanceUI()
 }
 function updatePresence (present) {
   mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
@@ -2145,6 +2165,7 @@ function updateDrinkTemplateStatusUI() {
     : '未学习喝水动作模板'
   mainView.setDrinkTemplateStatus(text)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = groups.totalCount === 0 || drinkTrainingActive
+  updateSetupGuidanceUI()
 }
 
 function normalizeDrinkActionTemplate(template, index = 0) {
