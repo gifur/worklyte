@@ -73,6 +73,22 @@ if (!hasSingleInstanceLock) {
 
 const FLOAT_WIDTH = 300
 const FLOAT_HEIGHT = 140
+const MAIN_WINDOW_WIDTH_RATIO = 0.6
+const MAIN_WINDOW_ASPECT_RATIO = 4 / 3
+const MAIN_WINDOW_MIN_WIDTH = 1080
+const MAIN_WINDOW_MIN_HEIGHT = 760
+
+function getDefaultMainWindowBounds(display) {
+  const { workArea } = display
+  const width = Math.round(workArea.width * MAIN_WINDOW_WIDTH_RATIO)
+  const height = Math.round(width / MAIN_WINDOW_ASPECT_RATIO)
+  return {
+    width,
+    height,
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2)
+  }
+}
 
 function pointInBounds(point, bounds) {
   return point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height
@@ -165,11 +181,11 @@ const autoLauncher = new AutoLaunch({
 })
 
 function createWindow() {
+    const mainWindowBounds = getDefaultMainWindowBounds(screen.getPrimaryDisplay())
     mainWindow = new BrowserWindow({
-        width: 1280,
-        height: 860,
-        minWidth: 1080,
-        minHeight: 760,
+        ...mainWindowBounds,
+        minWidth: Math.min(MAIN_WINDOW_MIN_WIDTH, mainWindowBounds.width),
+        minHeight: Math.min(MAIN_WINDOW_MIN_HEIGHT, mainWindowBounds.height),
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
         backgroundColor: '#f6f1f7',
