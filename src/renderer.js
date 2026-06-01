@@ -1309,6 +1309,11 @@ function attachEvents () {
     mainControlsMenuBtn.setAttribute('aria-label', nextExpanded ? '收起摄像头扩展菜单' : '展开摄像头扩展菜单')
     mainControlsPanel?.classList.toggle('hidden', !nextExpanded)
     mainControlsPanel?.setAttribute('aria-hidden', String(!nextExpanded))
+    if (nextExpanded) {
+      requestAnimationFrame(() => {
+        mainControlsPanel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      })
+    }
   })
 
   navigationController.attachNavEvents()
@@ -1915,16 +1920,18 @@ async function lockPrimaryFaceFromOnboarding() {
   onboardingPrimaryFaceLockInProgress = true
   updateOnboardingPersonalizationUI({ preserveStatus: true })
   setOnboardingPrimaryFaceStatus(
-    hadRegisteredFace ? '正在重新拍照并更新当前用户特征，请稍候...' : '正在拍照并生成当前用户特征，请稍候...',
+    hadRegisteredFace
+      ? '正在重新拍照并更新当前用户特征，请保持头部稳定，不要离开画面；出现“重新锁定成功”后再活动头部。'
+      : '正在拍照并生成当前用户特征，请保持头部稳定，不要离开画面；出现“锁定成功”后再活动头部。',
     '',
-    { holdMs: 5000 }
+    { holdMs: 10000 }
   )
   try {
     await lockPrimaryFaceFromCurrentFrame()
     const lockedAt = new Date().toLocaleTimeString()
     const message = hadRegisteredFace
-      ? `当前使用用户已重新锁定（${lockedAt}），新的脸部特征已覆盖旧记录。`
-      : `当前使用用户锁定成功（${lockedAt}）。`
+      ? `当前使用用户已重新锁定（${lockedAt}），新的脸部特征已覆盖旧记录。现在可以正常活动头部。`
+      : `当前使用用户锁定成功（${lockedAt}）。现在可以正常活动头部。`
     setOnboardingPrimaryFaceStatus(message, 'positive', { holdMs: 8000 })
     showTimedStatusMessage(hadRegisteredFace ? '当前使用用户已重新锁定' : '当前使用用户锁定成功', 'positive', 2500)
   } catch (err) {

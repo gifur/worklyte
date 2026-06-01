@@ -397,5 +397,21 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain('preview.videoWidth || video?.videoWidth')
     expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-aspect'")
     expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-width'")
+    expect(rendererJs).toContain('出现“锁定成功”后再活动头部')
+    expect(rendererJs).toContain('现在可以正常活动头部')
+  })
+
+  it('keeps main page guidance controls noticeable and reachable', () => {
+    expect(legacyCss).toContain('.mode-toggle-button[data-mode-action="dnd"] .mode-toggle-icon')
+    expect(legacyCss).toContain('animation: mode-toggle-breathe 2.8s ease-in-out infinite;')
+    expect(legacyCss).toContain('.main-controls-menu-needs-setup[aria-expanded="false"] svg')
+    expect(legacyCss).toContain('animation: setup-menu-soft-pulse 3.2s ease-in-out infinite;')
+    expect(legacyCss).not.toContain('setup-menu-arrow-push')
+    expect(rendererJs).toContain("mainControlsPanel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })")
+  })
+
+  it('styles the restart onboarding action as a warning action', () => {
+    expect(legacyCss).toContain('.settings-actions #restartOnboarding')
+    expect(legacyCss).toContain('color: hsl(var(--warning));')
   })
 })

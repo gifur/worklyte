@@ -702,6 +702,17 @@ select:focus-visible {
   justify-content: flex-end;
   gap: 12px;
 }
+
+.settings-actions #restartOnboarding {
+  color: hsl(var(--warning));
+  border-color: hsl(var(--warning) / 0.42);
+}
+
+.settings-actions #restartOnboarding:hover {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 0.08);
+  border-color: hsl(var(--warning) / 0.62);
+}
 .advanced-settings-group {
   background: hsl(var(--muted));
 }
@@ -847,7 +858,8 @@ select:focus-visible {
   color: #ef4444;
 }
 .mode-toggle-button[data-mode-action="dnd"] .mode-toggle-icon {
-  animation: none;
+  transform-origin: center;
+  animation: mode-toggle-breathe 2.8s ease-in-out infinite;
 }
 .mode-toggle-button[data-mode-action="detect"] {
   color: #515151;
@@ -1700,10 +1712,10 @@ select:focus-visible {
 .main-controls-menu[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
-.main-controls-menu-needs-setup[aria-expanded="false"] svg path {
-  transform-box: fill-box;
+.main-controls-menu-needs-setup[aria-expanded="false"] svg {
   transform-origin: center;
-  animation: setup-menu-arrow-push 5s ease-in-out infinite;
+  color: hsl(var(--warning));
+  animation: setup-menu-soft-pulse 3.2s ease-in-out infinite;
 }
 .main-controls-panel {
   display: grid;
@@ -1751,18 +1763,15 @@ select:focus-visible {
   white-space: nowrap;
   box-shadow: 0 6px 14px hsl(var(--warning) / 0.24);
 }
-@keyframes setup-menu-arrow-push {
+@keyframes setup-menu-soft-pulse {
   0%,
-  6.66%,
-  13.33%,
-  20%,
   100% {
-    transform: translateY(0);
+    opacity: 0.86;
+    transform: scale(1);
   }
-  3.33%,
-  10%,
-  16.66% {
-    transform: translateY(5px);
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
   }
 }
 @keyframes setup-target-pulse {
