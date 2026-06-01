@@ -66,6 +66,7 @@ const diagnosticsPage = document.getElementById('diagnosticsPage')
 const statsPage = document.getElementById('statsPage')
 const aboutPage = document.getElementById('aboutPage')
 const settingsForm = document.getElementById('settingsForm')
+const restartOnboardingBtn = document.getElementById('restartOnboarding')
 const restoreDefaultsBtn = document.getElementById('restoreDefaults')
 const registerPrimaryFaceBtn = document.getElementById('registerPrimaryFaceBtn')
 const clearPrimaryFaceBtn = document.getElementById('clearPrimaryFaceBtn')
@@ -1347,6 +1348,28 @@ function attachEvents () {
     }
   })
 
+  settingsPageController.attachRestartOnboarding(async () => {
+    const confirmed = await openConfirmDialog('应用将重启，并在启动后重新进入新手引导。未保存的设置更改不会自动保存，是否继续？')
+    if (!confirmed) {
+      logger.info('User cancelled restarting into onboarding guide')
+      return
+    }
+
+    logger.info('User confirmed restarting into onboarding guide')
+    showTimedStatusMessage('正在重启进入新手引导...', 'positive', 3000)
+    try {
+      if (window.electronAPI?.restartOnboarding) {
+        await window.electronAPI.restartOnboarding()
+      } else {
+        await setStoreItem(ONBOARDING_GUIDE_COMPLETED_KEY, false)
+        window.location.reload()
+      }
+    } catch (err) {
+      logger.warn('Failed to restart into onboarding guide', err)
+      showTimedStatusMessage('重启进入新手引导失败，请重试', 'error', 3000)
+    }
+  })
+
   toggleVideo.addEventListener('change', () => {
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
@@ -1511,6 +1534,7 @@ const presenceStabilizer = createPresenceStabilizer()
 const settingsPageController = createSettingsPage({
   form: settingsForm,
   autoStartStatusEl,
+  restartOnboardingBtn,
   restoreDefaultsBtn,
   defaults: DEFAULTS,
   getSettings: () => settings,
@@ -1676,6 +1700,20 @@ function setButtonVariant(button, variant) {
   button.classList.toggle('secondary', variant === 'secondary')
 }
 
+function updateOnboardingPreviewAspect(preview) {
+  if (!preview) return
+  const frame = preview.closest?.('.onboarding-preview-frame')
+  if (!frame) return
+  const width = Number(preview.videoWidth || video?.videoWidth || 0)
+  const height = Number(preview.videoHeight || video?.videoHeight || 0)
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return
+  const compact = window.innerHeight <= 820
+  const maxHeight = Math.min(compact ? 280 : 300, window.innerHeight * (compact ? 0.34 : 0.36))
+  const frameWidth = Math.max(240, Math.round(maxHeight * (width / height)))
+  frame.style.setProperty('--onboarding-preview-aspect', `${width} / ${height}`)
+  frame.style.setProperty('--onboarding-preview-width', `${frameWidth}px`)
+}
+
 async function syncOnboardingPreview(preview, placeholder) {
   if (!preview) return
   const stream = video?.srcObject || null
@@ -1688,9 +1726,12 @@ async function syncOnboardingPreview(preview, placeholder) {
     preview.muted = true
     preview.setAttribute('playsinline', '')
     preview.setAttribute('autoplay', '')
+    preview.onloadedmetadata = () => updateOnboardingPreviewAspect(preview)
+    updateOnboardingPreviewAspect(preview)
     if (preview.paused || preview.readyState < 2) {
       try {
         await preview.play()
+        updateOnboardingPreviewAspect(preview)
       } catch (err) {
         logger.warn('Failed to play onboarding camera preview', err)
       }
@@ -1704,6 +1745,7 @@ function clearOnboardingPreview(preview, placeholder) {
     preview.pause()
     preview.srcObject = null
   }
+  preview.onloadedmetadata = null
   const frame = preview.closest?.('.onboarding-preview-frame')
   frame?.setAttribute('data-preview-running', 'false')
   if (placeholder) placeholder.hidden = false

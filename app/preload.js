@@ -46,6 +46,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   resetSettings: async () => {
     return ipcRenderer.invoke('reset-settings')
   },
+  restartOnboarding: async () => {
+    return ipcRenderer.invoke('restart-onboarding')
+  },
   minimizeToTray: async () => {
     return ipcRenderer.invoke('minimize-to-tray')
   },

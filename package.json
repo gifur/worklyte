@@ -71,6 +71,7 @@
       "assets/app-icons/trayon.jpeg",
       "assets/models/**/*",
       "assets/QRCode.png",
+      "assets/tuorial_camrea_pos.jpg",
       "assets/face-api.min.js",
       "!**/*.map",
       "!node_modules/**/*.html",

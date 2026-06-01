@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 const rootDir = path.resolve(import.meta.dirname, '..')
 const indexHtml = fs.readFileSync(path.join(rootDir, 'src/index.html'), 'utf8')
 const floatingHtml = fs.readFileSync(path.join(rootDir, 'src/floating.html'), 'utf8')
+const legacyCss = fs.readFileSync(path.join(rootDir, 'src/styles.legacy.css'), 'utf8')
+const rendererJs = fs.readFileSync(path.join(rootDir, 'src/renderer.js'), 'utf8')
 
 function hasId(html, id) {
   return new RegExp(`\\bid=["']${id}["']`).test(html)
@@ -222,6 +224,7 @@ describe('UI DOM contract', () => {
     ;['ask', 'quit', 'minimize'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     ;[
       'autoStartStatus',
+      'restartOnboarding',
       'restoreDefaults',
       'drinkTemplateStatus',
       'registerPrimaryFaceBtn',
@@ -231,6 +234,7 @@ describe('UI DOM contract', () => {
       'resetDrinkActionTemplatesBtn'
     ].forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(indexHtml).toContain('primary-status-callout')
+    expect(indexHtml.indexOf('id="restartOnboarding"')).toBeLessThan(indexHtml.indexOf('id="restoreDefaults"'))
   })
 
   it('keeps settings page section order', () => {
@@ -375,5 +379,23 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(floatingHtml, id), id).toBe(true))
     expect(floatingHtml).toContain('-webkit-app-region: drag')
     expect(floatingHtml).toContain('-webkit-app-region: no-drag')
+  })
+
+  it('keeps onboarding controls visible within compact startup windows', () => {
+    expect(legacyCss).toContain('.onboarding-card')
+    expect(legacyCss).toContain('flex-direction: column;')
+    expect(legacyCss).toContain('width: min(640px, 100%);')
+    expect(legacyCss).not.toContain('min-height: min(640px, calc(100vh - 24px));')
+    expect(legacyCss).toContain('overflow-y: auto;')
+    expect(legacyCss).toContain('.onboarding-actions')
+    expect(legacyCss).toContain('flex: none;')
+    expect(legacyCss).toContain('aspect-ratio: var(--onboarding-preview-aspect);')
+    expect(legacyCss).toContain('width: min(100%, var(--onboarding-preview-width));')
+    expect(legacyCss).toContain('object-fit: contain;')
+    expect(legacyCss).toContain('@media (max-height: 820px)')
+    expect(rendererJs).toContain('function updateOnboardingPreviewAspect(preview)')
+    expect(rendererJs).toContain('preview.videoWidth || video?.videoWidth')
+    expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-aspect'")
+    expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-width'")
   })
 })

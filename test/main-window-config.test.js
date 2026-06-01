@@ -19,4 +19,15 @@ describe('main window configuration', () => {
     expect(mainJs).toContain('y: workArea.y + Math.round((workArea.height - height) / 2)')
     expect(mainJs).toContain('...mainWindowBounds')
   })
+
+  it('can restart into onboarding while forcing the main window visible', () => {
+    expect(mainJs).toContain("const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'")
+    expect(mainJs).toContain("const RESTART_ONBOARDING_REQUESTED_KEY = 'worklyte.restartOnboardingRequested'")
+    expect(mainJs).toContain('const restartOnboardingRequested = store.get(RESTART_ONBOARDING_REQUESTED_KEY) === true')
+    expect(mainJs).toContain("show: restartOnboardingRequested || !store.get('startMinimized')")
+    expect(mainJs).toContain("ipcMain.handle('restart-onboarding'")
+    expect(mainJs).toContain('store.set(ONBOARDING_GUIDE_COMPLETED_KEY, false)')
+    expect(mainJs).toContain('store.set(RESTART_ONBOARDING_REQUESTED_KEY, true)')
+    expect(mainJs).toContain('app.relaunch()')
+  })
 })

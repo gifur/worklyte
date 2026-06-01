@@ -1,6 +1,7 @@
 export function createSettingsPage({
   form,
   autoStartStatusEl,
+  restartOnboardingBtn,
   restoreDefaultsBtn,
   defaults,
   getSettings,
@@ -120,12 +121,17 @@ export function createSettingsPage({
     restoreDefaultsBtn?.addEventListener('click', handler)
   }
 
+  function attachRestartOnboarding(handler) {
+    restartOnboardingBtn?.addEventListener('click', handler)
+  }
+
   return {
     applySettingsFromForm,
     populateSettingsForm,
     updateAutoStartStatus,
     attachDirtyTracking,
     attachSubmit,
-    attachRestoreDefaults
+    attachRestoreDefaults,
+    attachRestartOnboarding
   }
 }

@@ -149,16 +149,19 @@ describe('settings page adapter', () => {
     expect(setUnsavedChanges).toHaveBeenCalledWith(false)
   })
 
-  it('wires submit, restore, dirty tracking, and autostart status through UI-only callbacks', () => {
+  it('wires submit, restore, onboarding restart, dirty tracking, and autostart status through UI-only callbacks', () => {
     const form = createForm(createElements())
     const autoStartStatusEl = { className: '', title: '' }
+    const restartOnboardingBtn = { listeners: {}, addEventListener(event, handler) { this.listeners[event] = handler } }
     const restoreDefaultsBtn = { listeners: {}, addEventListener(event, handler) { this.listeners[event] = handler } }
     const onSubmit = vi.fn()
     const onRestore = vi.fn()
+    const onRestartOnboarding = vi.fn()
     const setUnsavedChanges = vi.fn()
     const page = createSettingsPage({
       form,
       autoStartStatusEl,
+      restartOnboardingBtn,
       restoreDefaultsBtn,
       defaults: baseSettings(),
       getSettings: () => ({ ...baseSettings(), autoStartOnBoot: true }),
@@ -168,15 +171,18 @@ describe('settings page adapter', () => {
 
     page.attachSubmit(onSubmit)
     page.attachRestoreDefaults(onRestore)
+    page.attachRestartOnboarding(onRestartOnboarding)
     page.attachDirtyTracking()
     page.updateAutoStartStatus()
 
     form.listeners.submit('event')
     form.listeners.change()
+    restartOnboardingBtn.listeners.click()
     restoreDefaultsBtn.listeners.click()
 
     expect(onSubmit).toHaveBeenCalledWith('event')
     expect(setUnsavedChanges).toHaveBeenCalledWith(true)
+    expect(onRestartOnboarding).toHaveBeenCalledTimes(1)
     expect(onRestore).toHaveBeenCalledTimes(1)
     expect(autoStartStatusEl.className).toBe('status-indicator success')
   })

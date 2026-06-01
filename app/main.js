@@ -39,6 +39,8 @@ const modelServer = createModelServer({
 const activeNotifications = new Map()
 let nextNotificationId = 0
 const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
+const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
+const RESTART_ONBOARDING_REQUESTED_KEY = 'worklyte.restartOnboardingRequested'
 
 function getModelServerUrl () {
   return modelServer.getUrl()
@@ -182,6 +184,10 @@ const autoLauncher = new AutoLaunch({
 
 function createWindow() {
     const mainWindowBounds = getDefaultMainWindowBounds(screen.getPrimaryDisplay())
+    const restartOnboardingRequested = store.get(RESTART_ONBOARDING_REQUESTED_KEY) === true
+    if (restartOnboardingRequested) {
+      store.delete(RESTART_ONBOARDING_REQUESTED_KEY)
+    }
     mainWindow = new BrowserWindow({
         ...mainWindowBounds,
         minWidth: Math.min(MAIN_WINDOW_MIN_WIDTH, mainWindowBounds.width),
@@ -189,7 +195,7 @@ function createWindow() {
         icon: path.join(__dirname, '../assets/app-icons/icon.ico'),
         autoHideMenuBar: true,
         backgroundColor: '#f6f1f7',
-        show: !store.get('startMinimized'), // 根据设置决定是否显示窗口
+        show: restartOnboardingRequested || !store.get('startMinimized'), // 根据设置决定是否显示窗口
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -597,6 +603,16 @@ ipcMain.handle('reset-settings', async () => {
     logger.warn('Auto-launch reset failed (this is normal on some systems):', error.message)
   }
   return normalized
+})
+
+ipcMain.handle('restart-onboarding', () => {
+  logger.info('Restarting app into onboarding guide')
+  store.set(ONBOARDING_GUIDE_COMPLETED_KEY, false)
+  store.set(RESTART_ONBOARDING_REQUESTED_KEY, true)
+  app.relaunch()
+  appIsQuiting = true
+  app.quit()
+  return true
 })
 
 ipcMain.handle('get-package-info', () => {
