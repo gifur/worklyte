@@ -1468,6 +1468,9 @@ let lastEyesDetectedTime = Date.now()
 let sittingStart = null
 let sitReminderActive = false
 let lastSitReminderAt = null
+let lastSittingUpdateAt = null
+let lastFaceSittingEvaluationAt = null
+let lastPoseSittingEvaluationAt = null
 let lastPoseSitting = null
 let faceSittingSignal = false
 let poseSittingSignal = false
@@ -2371,6 +2374,14 @@ function getSittingStabilizationOptions() {
   }
 }
 
+function getSittingUpdateIntervalMs() {
+  return Math.max(250, Number(settings.sittingUpdateIntervalMs || DEFAULTS.sittingUpdateIntervalMs))
+}
+
+function shouldSkipSittingEvaluation(lastEvaluationAt, now) {
+  return lastEvaluationAt !== null && now - lastEvaluationAt < getSittingUpdateIntervalMs()
+}
+
 function getPoseSittingSignalMaxAgeMs() {
   const poseIntervalMs = Number(settings.poseDetectionIntervalMs || DEFAULTS.poseDetectionIntervalMs)
   return Math.max(2000, poseIntervalMs * 3)
@@ -2381,10 +2392,19 @@ function resetSittingDetectionState() {
   poseSittingSignal = false
   lastPoseSittingSignalAt = 0
   lastPoseSitting = null
+  lastSittingUpdateAt = null
+  lastFaceSittingEvaluationAt = null
+  lastPoseSittingEvaluationAt = null
   sittingStabilizer.reset(false)
 }
 
-function updateSittingFromSignals(now = Date.now()) {
+function updateSittingFromSignals(now = Date.now(), { force = false } = {}) {
+  const currentSitting = sittingStabilizer.getSnapshot().current
+  if (!force && shouldSkipSittingEvaluation(lastSittingUpdateAt, now)) {
+    return currentSitting
+  }
+
+  lastSittingUpdateAt = now
   const poseSignalFresh = lastPoseSittingSignalAt > 0 && now - lastPoseSittingSignalAt <= getPoseSittingSignalMaxAgeMs()
   const rawSitting = isPresent && (faceSittingSignal || (poseSignalFresh && poseSittingSignal))
   const stabilized = sittingStabilizer.update(rawSitting, now, getSittingStabilizationOptions())
@@ -2413,9 +2433,14 @@ function updateSittingFromSignals(now = Date.now()) {
 function updateFaceSittingSignal(landmarks, now = Date.now()) {
   if (!isPresent || !landmarks) {
     faceSittingSignal = false
-    return updateSittingFromSignals(now)
+    return updateSittingFromSignals(now, { force: !isPresent })
   }
 
+  if (shouldSkipSittingEvaluation(lastFaceSittingEvaluationAt, now)) {
+    return sittingStabilizer.getSnapshot().current
+  }
+
+  lastFaceSittingEvaluationAt = now
   const faceBox = getFaceBoundingBox(landmarks)
   const ratioThreshold = settings.sitFaceHeightRatioThreshold ?? DEFAULTS.sitFaceHeightRatioThreshold
   const faceHeightRatio = overlay.height > 0 ? faceBox.height / overlay.height : 0
@@ -3474,6 +3499,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
 
 // Use pose landmarks to determine whether the user is sitting.
 function detectSittingByPose (pose) {
+  const now = Date.now()
   // Do not perform sitting detection when no user is present
   if (!isPresent) {
     logHotPath('debug', '[POSE] Skipping sitting detection because no user is present')
@@ -3482,6 +3508,11 @@ function detectSittingByPose (pose) {
     return null
   }
 
+  if (shouldSkipSittingEvaluation(lastPoseSittingEvaluationAt, now)) {
+    return lastPoseSitting
+  }
+
+  lastPoseSittingEvaluationAt = now
   const res = evaluateSittingFromPose(pose, toPixelPoint, overlay.height, {
     torsoRatioThreshold: settings.sitTorsoRatioThreshold || DEFAULTS.sitTorsoRatioThreshold,
     kneeHipRatio: settings.sitKneeHipRatioThreshold || DEFAULTS.sitKneeHipRatioThreshold
@@ -3493,7 +3524,7 @@ function detectSittingByPose (pose) {
   }
   lastPoseSitting = res.isSitting
   logHotPath('debug', '[POSE] Sitting detection (delegated)', res)
-  updatePoseSittingSignal(res.isSitting)
+  updatePoseSittingSignal(res.isSitting, now)
   return res.isSitting
 }
 

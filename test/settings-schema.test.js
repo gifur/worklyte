@@ -21,7 +21,8 @@ describe('settings schema', () => {
       floatingOpacity: 0,
       focusConfirmFrames: 2.6,
       sitFaceHeightRatioThreshold: 0.05,
-      sitConfirmMs: 2500.6
+      sitConfirmMs: 2500.6,
+      sittingUpdateIntervalMs: 100.4
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(120)
@@ -29,6 +30,7 @@ describe('settings schema', () => {
     expect(settings.focusConfirmFrames).toBe(3)
     expect(settings.sitFaceHeightRatioThreshold).toBe(0.1)
     expect(settings.sitConfirmMs).toBe(2501)
+    expect(settings.sittingUpdateIntervalMs).toBe(250)
   })
 
   it('normalizes enum time color and nullable coordinate values', () => {
@@ -99,7 +101,8 @@ describe('settings schema', () => {
       showFloatingBall: false,
       sitTorsoRatioThreshold: 0.24,
       sitKneeHipRatioThreshold: 0.2,
-      sitReleaseMs: 7000
+      sitReleaseMs: 7000,
+      sittingUpdateIntervalMs: 1200
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(60)
@@ -109,5 +112,6 @@ describe('settings schema', () => {
     expect(settings.sitTorsoRatioThreshold).toBe(0.24)
     expect(settings.sitKneeHipRatioThreshold).toBe(0.2)
     expect(settings.sitReleaseMs).toBe(7000)
+    expect(settings.sittingUpdateIntervalMs).toBe(1200)
   })
 })

@@ -54,6 +54,8 @@ Used for detection/DND mode display and postponing detection:
 
 Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status updates:
 
+`startupObservationCard` is intentionally appended after `diagnosticsDetails` inside `diagnosticsPage`; keep the startup observation DOM in the diagnostics panel, not on the main page.
+
 - `statusPresence`
 - `statusFocus`
 - `statusBlink`

@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sitKneeHipRatioThreshold: 0.22,
   sitConfirmMs: 3000,
   sitReleaseMs: 5000,
+  sittingUpdateIntervalMs: 1000,
   focusPixelThreshold: 30,
   yawThresholdDeg: 15,
   focusConfirmFrames: 3,

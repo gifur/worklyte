@@ -755,6 +755,9 @@ select:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;
 }
+#diagnosticsPage .startup-observation-card {
+  margin-top: 18px;
+}
 .diagnostics-detail-item {
   display: grid;
   gap: 4px;

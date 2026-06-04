@@ -8,6 +8,7 @@ const NUMBER_RULES = Object.freeze({
   sitKneeHipRatioThreshold: { min: 0.05, max: 0.5 },
   sitConfirmMs: { min: 0, max: 30000, integer: true },
   sitReleaseMs: { min: 0, max: 30000, integer: true },
+  sittingUpdateIntervalMs: { min: 250, max: 10000, integer: true },
   focusPixelThreshold: { min: 1, max: 300 },
   yawThresholdDeg: { min: 1, max: 90 },
   focusConfirmFrames: { min: 1, max: 60, integer: true },
