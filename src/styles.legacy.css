@@ -375,7 +375,8 @@ select:focus-visible {
   font-size: 0.95rem;
   color: hsl(var(--foreground));
 }
-.settings-form input {
+.settings-form input,
+.settings-form select {
   padding: 10px 12px;
   border-radius: var(--radius);
   border: 1px solid hsl(var(--input));
@@ -444,7 +445,8 @@ select:focus-visible {
   font-size: 0.88rem;
   line-height: 1.5;
 }
-.settings-form .settings-config-item input {
+.settings-form .settings-config-item input,
+.settings-form .settings-config-item select {
   min-height: 46px;
   border-color: hsl(var(--border));
   border-radius: calc(var(--radius) + 4px);

@@ -24,6 +24,13 @@ function baseSettings() {
     sitKneeHipRatioThreshold: 0.3,
     sitConfirmMs: 1500,
     sitReleaseMs: 1000,
+    detectionEnvironment: 'daylight',
+    nightIdleInactiveSec: 20,
+    nightIdleAwaySec: 300,
+    nightPollIntervalMs: 1000,
+    nightInputReminderMin: 30,
+    nightEyeRestReminderMin: 5,
+    nightDrinkReminderMin: 10,
     workTimeMorningStart: '09:00',
     workTimeMorningEnd: '12:00',
     workTimeAfternoonStart: '14:00',
@@ -58,6 +65,13 @@ function createElements(overrides = {}) {
     sitKneeHipRatioThreshold: input('0.35'),
     sitConfirmMs: input('2000'),
     sitReleaseMs: input('1200'),
+    detectionEnvironment: { value: 'night' },
+    nightIdleInactiveSec: input('15'),
+    nightIdleAwaySec: input('600'),
+    nightPollIntervalMs: input('1500'),
+    nightInputReminderMin: input('35'),
+    nightEyeRestReminderMin: input('6'),
+    nightDrinkReminderMin: input('12'),
     workTimeMorningStart: input('08:30'),
     workTimeMorningEnd: input('11:30'),
     workTimeAfternoonStart: input('13:30'),
@@ -102,6 +116,13 @@ describe('settings page adapter', () => {
       blinkTimeoutSec: 40,
       sitTimeoutMin: 25,
       sitFaceHeightRatioThreshold: 0.25,
+      detectionEnvironment: 'night',
+      nightIdleInactiveSec: 15,
+      nightIdleAwaySec: 600,
+      nightPollIntervalMs: 1500,
+      nightInputReminderMin: 35,
+      nightEyeRestReminderMin: 6,
+      nightDrinkReminderMin: 12,
       workTimeMorningStart: '08:30',
       workTimeAfternoonEnd: '18:00',
       drinkTimeoutMin: 50,
@@ -143,6 +164,13 @@ describe('settings page adapter', () => {
     page.populateSettingsForm()
 
     expect(elements.blinkTimeoutSec.value).toBe(30)
+    expect(elements.detectionEnvironment.value).toBe('daylight')
+    expect(elements.nightIdleInactiveSec.value).toBe(20)
+    expect(elements.nightIdleAwaySec.value).toBe(300)
+    expect(elements.nightPollIntervalMs.value).toBe(1000)
+    expect(elements.nightInputReminderMin.value).toBe(30)
+    expect(elements.nightEyeRestReminderMin.value).toBe(5)
+    expect(elements.nightDrinkReminderMin.value).toBe(10)
     expect(elements.showFloatingBall.checked).toBe(false)
     expect(elements.debugMode.checked).toBe(false)
     expect(closeRadios[1].checked).toBe(true)

@@ -22,7 +22,13 @@ describe('settings schema', () => {
       focusConfirmFrames: 2.6,
       sitFaceHeightRatioThreshold: 0.05,
       sitConfirmMs: 2500.6,
-      sittingUpdateIntervalMs: 100.4
+      sittingUpdateIntervalMs: 100.4,
+      nightIdleInactiveSec: 2,
+      nightIdleAwaySec: 9999,
+      nightPollIntervalMs: 120.5,
+      nightInputReminderMin: 999,
+      nightEyeRestReminderMin: 0,
+      nightDrinkReminderMin: 12.5
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(120)
@@ -31,12 +37,19 @@ describe('settings schema', () => {
     expect(settings.sitFaceHeightRatioThreshold).toBe(0.1)
     expect(settings.sitConfirmMs).toBe(2501)
     expect(settings.sittingUpdateIntervalMs).toBe(250)
+    expect(settings.nightIdleInactiveSec).toBe(5)
+    expect(settings.nightIdleAwaySec).toBe(3600)
+    expect(settings.nightPollIntervalMs).toBe(250)
+    expect(settings.nightInputReminderMin).toBe(240)
+    expect(settings.nightEyeRestReminderMin).toBe(1)
+    expect(settings.nightDrinkReminderMin).toBe(12.5)
   })
 
   it('normalizes enum time color and nullable coordinate values', () => {
     const settings = normalizeSettings({
       mode: 'unknown',
       closeAction: 'invalid',
+      detectionEnvironment: 'invalid',
       workTimeMorningStart: '24:00',
       workTimeMorningEnd: '09:99',
       floatingBackgroundColor: 'red',
@@ -47,6 +60,7 @@ describe('settings schema', () => {
 
     expect(settings.mode).toBe(DEFAULT_SETTINGS.mode)
     expect(settings.closeAction).toBe(DEFAULT_SETTINGS.closeAction)
+    expect(settings.detectionEnvironment).toBe(DEFAULT_SETTINGS.detectionEnvironment)
     expect(settings.workTimeMorningStart).toBe(DEFAULT_SETTINGS.workTimeMorningStart)
     expect(settings.workTimeMorningEnd).toBe(DEFAULT_SETTINGS.workTimeMorningEnd)
     expect(settings.floatingBackgroundColor).toBe(DEFAULT_SETTINGS.floatingBackgroundColor)
@@ -61,6 +75,7 @@ describe('settings schema', () => {
       debugMode: true,
       monitorDnd: 'true',
       mode: 'dnd',
+      detectionEnvironment: 'night',
       closeAction: 'minimize',
       workTimeAfternoonStart: '15:30',
       floatingBackgroundColor: '#aBc123',
@@ -72,6 +87,7 @@ describe('settings schema', () => {
     expect(settings.debugMode).toBe(true)
     expect(settings.monitorDnd).toBe(DEFAULT_SETTINGS.monitorDnd)
     expect(settings.mode).toBe('dnd')
+    expect(settings.detectionEnvironment).toBe('night')
     expect(settings.closeAction).toBe('minimize')
     expect(settings.workTimeAfternoonStart).toBe('15:30')
     expect(settings.floatingBackgroundColor).toBe('#aBc123')
@@ -102,7 +118,9 @@ describe('settings schema', () => {
       sitTorsoRatioThreshold: 0.24,
       sitKneeHipRatioThreshold: 0.2,
       sitReleaseMs: 7000,
-      sittingUpdateIntervalMs: 1200
+      sittingUpdateIntervalMs: 1200,
+      detectionEnvironment: 'night',
+      nightInputReminderMin: 45
     }, DEFAULT_SETTINGS)
 
     expect(settings.blinkTimeoutSec).toBe(60)
@@ -113,5 +131,7 @@ describe('settings schema', () => {
     expect(settings.sitKneeHipRatioThreshold).toBe(0.2)
     expect(settings.sitReleaseMs).toBe(7000)
     expect(settings.sittingUpdateIntervalMs).toBe(1200)
+    expect(settings.detectionEnvironment).toBe('night')
+    expect(settings.nightInputReminderMin).toBe(45)
   })
 })

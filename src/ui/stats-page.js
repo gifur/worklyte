@@ -173,6 +173,7 @@ export function createStatsPage({
     if (elements.blinkRemindersCountEl) elements.blinkRemindersCountEl.textContent = stats.blinkReminders
     if (elements.sitRemindersCountEl) elements.sitRemindersCountEl.textContent = stats.sitReminders
     if (elements.drinkRemindersCountEl) elements.drinkRemindersCountEl.textContent = stats.drinkReminders
+    if (elements.inputRemindersCountEl) elements.inputRemindersCountEl.textContent = stats.inputReminders
     if (elements.totalWorkTimeEl) elements.totalWorkTimeEl.textContent = formatDuration(stats.workTime, 'm')
     if (elements.totalOvertimeEl) elements.totalOvertimeEl.textContent = formatDuration(stats.overtime, 'm')
   }
@@ -209,6 +210,14 @@ export function createStatsPage({
             label: '喝水提醒',
             borderColor: '#f59e0b',
             backgroundColor: 'rgba(245,158,11,0.2)',
+            tension: 0.2,
+            borderWidth: 2,
+            data: []
+          },
+          {
+            label: '输入活动提醒',
+            borderColor: '#14b8a6',
+            backgroundColor: 'rgba(20,184,166,0.2)',
             tension: 0.2,
             borderWidth: 2,
             data: []
@@ -268,6 +277,7 @@ export function createStatsPage({
     const blinkRemindersData = []
     const sitRemindersData = []
     const drinkRemindersData = []
+    const inputRemindersData = []
     const workTimeData = []
     const overtimeData = []
 
@@ -281,6 +291,7 @@ export function createStatsPage({
       blinkRemindersData.push(stats.blinkReminders || 0)
       sitRemindersData.push(stats.sitReminders || 0)
       drinkRemindersData.push(stats.drinkReminders || 0)
+      inputRemindersData.push(stats.inputReminders || 0)
       workTimeData.push(stats.workTime || 0)
       overtimeData.push(stats.overtime || 0)
       current.setDate(current.getDate() + 1)
@@ -290,8 +301,9 @@ export function createStatsPage({
     statsChart.data.datasets[0].data = blinkRemindersData
     statsChart.data.datasets[1].data = sitRemindersData
     statsChart.data.datasets[2].data = drinkRemindersData
-    statsChart.data.datasets[3].data = workTimeData
-    statsChart.data.datasets[4].data = overtimeData
+    statsChart.data.datasets[3].data = inputRemindersData
+    statsChart.data.datasets[4].data = workTimeData
+    statsChart.data.datasets[5].data = overtimeData
     statsChart.update()
     logger.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
   }
@@ -364,6 +376,7 @@ export function createStatsPage({
       if (stats.blinkReminders) details.push(`眨眼 ${stats.blinkReminders}`)
       if (stats.sitReminders) details.push(`久坐 ${stats.sitReminders}`)
       if (stats.drinkReminders) details.push(`喝水 ${stats.drinkReminders}`)
+      if (stats.inputReminders) details.push(`输入 ${stats.inputReminders}`)
       if (stats.workTime) details.push(`工作 ${stats.workTime.toFixed(0)}m`)
       if (stats.overtime) details.push(`加班 ${stats.overtime.toFixed(0)}m`)
 

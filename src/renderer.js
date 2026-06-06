@@ -35,6 +35,7 @@ import { createDetectionScheduler } from './lib/detection-scheduler.js'
 import { createDetectionLoopController } from './lib/detection-loop.js'
 import { getActivityPolicy } from './lib/activity-policy.js'
 import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
+import { createNightActivityDetector } from './lib/night-activity-detector.js'
 import { createOnboardingGuide } from './ui/onboarding-guide.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
@@ -76,11 +77,13 @@ const statusPresence = document.getElementById('statusPresence')
 const statusBlink = document.getElementById('statusBlink')
 const statusDrink = document.getElementById('statusDrink')
 const statusSit = document.getElementById('statusSit')
+const statusInputActivity = document.getElementById('statusInputActivity')
 const statusFocus = document.getElementById('statusFocus')
 const diagPresence = document.getElementById('diagPresence')
 const diagBlink = document.getElementById('diagBlink')
 const diagDrink = document.getElementById('diagDrink')
 const diagSit = document.getElementById('diagSit')
+const diagInputActivity = document.getElementById('diagInputActivity')
 const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
@@ -90,6 +93,8 @@ const startupObservationBody = document.getElementById('startupObservationBody')
 const startupObservationDetails = document.getElementById('startupObservationDetails')
 const startupObservationTimeline = document.getElementById('startupObservationTimeline')
 const drinkTemplateSummaryEl = document.getElementById('drinkTemplateSummary')
+const sitStatusRow = document.getElementById('sitStatusRow')
+const inputActivityCard = document.getElementById('inputActivityCard')
 const statusMessage = document.getElementById('statusMessage')
 const primaryFaceStatusEl = document.getElementById('primaryFaceStatus')
 const drinkTemplateStatusEl = document.getElementById('drinkTemplateStatus')
@@ -336,6 +341,7 @@ const resetAllStatsBtn = document.getElementById('resetAllStats')
 const blinkRemindersCountEl = document.getElementById('blinkRemindersCount')
 const sitRemindersCountEl = document.getElementById('sitRemindersCount')
 const drinkRemindersCountEl = document.getElementById('drinkRemindersCount')
+const inputRemindersCountEl = document.getElementById('inputRemindersCount')
 const totalWorkTimeEl = document.getElementById('totalWorkTime')
 const totalOvertimeEl = document.getElementById('totalOvertime')
 const detailsGrid = document.getElementById('detailsGrid')
@@ -373,6 +379,7 @@ const mainView = createMainView({
     statusBlink,
     statusDrink,
     statusSit,
+    statusInputActivity,
     statusFocus,
     statusWorkTime,
     statusActivity,
@@ -381,6 +388,7 @@ const mainView = createMainView({
     diagBlink,
     diagDrink,
     diagSit,
+    diagInputActivity,
     diagFocus,
     diagnosticsDetailsEl,
     toggleModeBtn,
@@ -473,7 +481,8 @@ function clearOverlay() {
 
 function buildFloatingDataPayload() {
   const worktime = worktimeTracker.getSnapshot()
-  const shouldShowPersonalTimers = currentMode === 'detect' && isPresent
+  const nightActive = isNightEnvironment() && lastNightActivitySnapshot?.state !== 'away'
+  const shouldShowPersonalTimers = currentMode === 'detect' && (isPresent || nightActive)
   const blinkSeconds = shouldShowPersonalTimers ? (Date.now() - lastBlinkTime) / 1000 : 0
   const sittingMinutes = shouldShowPersonalTimers && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
   const drinkMinutes = shouldShowPersonalTimers ? (Date.now() - lastDrinkTime) / 60000 : 0
@@ -485,7 +494,7 @@ function buildFloatingDataPayload() {
     overtime: worktime.dailyOvertime,
     mode: currentMode,
     modeLabel: getModeDisplayText(),
-    present: isPresent,
+    present: isPresent || nightActive,
     personalTimersPaused: !shouldShowPersonalTimers
   }
 }
@@ -523,6 +532,10 @@ function updateModeUI() {
 }
 
 function updateSetupGuidanceUI() {
+  if (isNightEnvironment()) {
+    mainView.updateSetupGuidance({ needsPrimaryFace: false, needsDrinkTemplate: false })
+    return
+  }
   const cameraRunning = Boolean(video?.srcObject)
   const detectionRunning = currentMode === 'detect' && isDetectionLoopActive()
   const shouldGuide = cameraRunning && detectionRunning
@@ -535,8 +548,150 @@ function updateSetupGuidanceUI() {
   })
 }
 
+function isNightEnvironment() {
+  return (settings.detectionEnvironment || DEFAULTS.detectionEnvironment) === 'night'
+}
+
+function updateDetectionEnvironmentUI() {
+  const night = isNightEnvironment()
+  if (inputActivityCard) {
+    inputActivityCard.hidden = !night
+    inputActivityCard.setAttribute?.('aria-hidden', String(!night))
+  }
+  if (sitStatusRow) sitStatusRow.hidden = night
+  if (drinkTemplateSummaryEl) drinkTemplateSummaryEl.hidden = night
+  if (night) {
+    mainView.setSitStatus('夜黑模式已关闭久坐检测')
+    mainView.setFocusStatus('夜黑模式不可用')
+  }
+}
+
 function setStatusText(key, text) {
   mainView.setStatus(key, text)
+}
+
+function getNightActivityOptions() {
+  return {
+    inactiveSec: settings.nightIdleInactiveSec ?? DEFAULTS.nightIdleInactiveSec,
+    awaySec: settings.nightIdleAwaySec ?? DEFAULTS.nightIdleAwaySec,
+    inputReminderMin: settings.nightInputReminderMin ?? DEFAULTS.nightInputReminderMin,
+    eyeRestReminderMin: settings.nightEyeRestReminderMin ?? DEFAULTS.nightEyeRestReminderMin,
+    drinkReminderMin: settings.nightDrinkReminderMin ?? DEFAULTS.nightDrinkReminderMin
+  }
+}
+
+function resetNightActivityDetector(now = Date.now()) {
+  nightActivityDetector = createNightActivityDetector(getNightActivityOptions())
+  nightActivityDetector.reset('away', now)
+  lastNightActivitySnapshot = nightActivityDetector.getSnapshot(now)
+}
+
+function getNightActivityLabel(state) {
+  if (state === 'active') return '活跃'
+  if (state === 'inactive') return '空闲'
+  if (state === 'away') return '离开'
+  return '未知'
+}
+
+function updateNightActivityStatus(snapshot = lastNightActivitySnapshot) {
+  if (!isNightEnvironment()) return
+  const stateLabel = getNightActivityLabel(snapshot?.state)
+  const activeMinutes = (snapshot?.activeSessionMs || 0) / 60000
+  mainView.setInputActivityStatus(`输入活动：${stateLabel}（连续 ${formatDuration(activeMinutes, 'm')}）`)
+}
+
+async function recordNightInputReminder() {
+  await notifyReminder('Worklyte', '已连续在电脑前活动较久，请起身活动一下', 'input')
+}
+
+async function runNightActivityTick() {
+  if (!isNightEnvironment()) return
+  if (!window.electronAPI?.getSystemIdleTime) {
+    mainView.setInputActivityStatus('输入活动：系统空闲时间不可用')
+    return
+  }
+
+  let idleSeconds = 0
+  const now = Date.now()
+  try {
+    idleSeconds = await window.electronAPI.getSystemIdleTime()
+  } catch (err) {
+    logger.warn('Failed to read system idle time', err)
+    mainView.setInputActivityStatus('输入活动：读取失败')
+    return
+  }
+
+  lastNightActivitySnapshot = nightActivityDetector.update(idleSeconds, now, getNightActivityOptions())
+  updateNightActivityStatus(lastNightActivitySnapshot)
+
+  if (isDetectionPaused(now)) {
+    sendFloatingData()
+    return
+  }
+
+  for (const event of lastNightActivitySnapshot.events) {
+    if (event.type === 'awayReset') {
+      resetBlinkTimer()
+      lastDrinkTime = now
+      clearSittingTimer()
+      logger.info('[NIGHT] Away detected; reset night health timers')
+    } else if (event.type === 'returnedFromAway') {
+      resetBlinkTimer()
+      lastDrinkTime = now
+      logger.info('[NIGHT] Activity returned after away; replanned reminders')
+    } else if (event.type === 'inputReminder') {
+      await recordNightInputReminder()
+    } else if (event.type === 'eyeRestReminder') {
+      await notifyReminder('Worklyte', '请休息眼睛，远眺放松一下')
+    } else if (event.type === 'drinkReminder') {
+      await notifyReminder('Worklyte', '请记得喝水')
+      lastDrinkTime = now
+    }
+  }
+  sendFloatingData()
+}
+
+function getNightPollIntervalMs() {
+  return Math.max(250, Number(settings.nightPollIntervalMs || DEFAULTS.nightPollIntervalMs))
+}
+
+function startNightActivityLoop() {
+  if (nightActivityTimer || !isNightEnvironment()) return
+  resetNightActivityDetector()
+  mainView.setInputActivityStatus('输入活动：启动中')
+  void runNightActivityTick()
+  nightActivityTimer = setInterval(() => {
+    void runNightActivityTick()
+  }, getNightPollIntervalMs())
+  logger.info('[NIGHT] Night activity loop started')
+}
+
+function stopNightActivityLoop() {
+  if (nightActivityTimer) {
+    clearInterval(nightActivityTimer)
+    nightActivityTimer = null
+  }
+  logger.info('[NIGHT] Night activity loop stopped')
+}
+
+function syncDetectionEnvironment(reason = '') {
+  updateDetectionEnvironmentUI()
+  if (isNightEnvironment()) {
+    stopDetectionLoop()
+    clearOverlay()
+    resetBlinkTimer()
+    clearSittingTimer()
+    lastDrinkTime = Date.now()
+    startNightActivityLoop()
+  } else {
+    stopNightActivityLoop()
+    if (currentMode === 'detect' && !isDetectionLoopActive() && video?.srcObject) {
+      startDetectionLoop()
+    }
+  }
+  updateDiagnosticsDetailsUI()
+  sendFloatingData(true)
+  if (reason) logger.info(`[ENV] detection environment synced: ${settings.detectionEnvironment} (${reason})`)
 }
 
 function isDelayActive(now = Date.now()) {
@@ -699,7 +854,7 @@ function refreshEffectiveMode(reason = '') {
       setStatusText('sit', `${label} 已暂停`)
       setStatusText('focus', `${label} 已暂停`)
     }
-    if (currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
@@ -724,7 +879,8 @@ function refreshEffectiveMode(reason = '') {
     setStatusText('blink', '正在检测...')
     setStatusText('sit', '正在检测...')
     setStatusText('focus', '正在检测...')
-    startDetectionLoop()
+    if (isNightEnvironment()) startNightActivityLoop()
+    else startDetectionLoop()
   }
   sendFloatingData(true)
 }
@@ -814,6 +970,9 @@ let delayRefreshTimer = null
 let delayHoverRefreshTimer = null
 let delayHoverHideTimer = null
 let detectionLoop = null
+let nightActivityTimer = null
+let nightActivityDetector = createNightActivityDetector()
+let lastNightActivitySnapshot = nightActivityDetector.getSnapshot()
 let coreModelsLoadPromise = null
 let modelsLoaded = false
 let poseDetector = null
@@ -938,11 +1097,14 @@ async function loadSettings () {
 async function saveSettings () {
   try {
     settings = normalizeSettings({ ...settings, mode: manualDndActive ? 'dnd' : 'detect' }, DEFAULTS)
+    await ensureUsableDetectionEnvironment()
     if (window.electronAPI && window.electronAPI.setSettings) {
       const savedSettings = await window.electronAPI.setSettings(settings)
       settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
     refreshEffectiveMode('settings')
+    syncDetectionEnvironment('settings')
+    populateSettingsForm()
     // Update auto-start status indicator
     updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
@@ -1569,6 +1731,7 @@ const statsPageController = createStatsPage({
     blinkRemindersCountEl,
     sitRemindersCountEl,
     drinkRemindersCountEl,
+    inputRemindersCountEl,
     totalWorkTimeEl,
     totalOvertimeEl,
     detailsGrid,
@@ -2373,6 +2536,23 @@ function getSittingStabilizationOptions() {
     releaseMs: settings.sitReleaseMs ?? DEFAULTS.sitReleaseMs
   }
 }
+
+async function ensureUsableDetectionEnvironment() {
+  if (settings.detectionEnvironment === 'night') return
+  try {
+    const cameras = await cameraController.listCameras()
+    if (!cameras.length) {
+      settings = normalizeSettings({ ...settings, detectionEnvironment: 'night' }, DEFAULTS)
+      logger.info('[ENV] No cameras found; switching to night detection environment')
+      if (window.electronAPI?.setSettings) {
+        await window.electronAPI.setSettings(settings)
+      }
+    }
+  } catch (err) {
+    logger.warn('Failed to inspect cameras for detection environment', err)
+  }
+}
+
 
 function getSittingUpdateIntervalMs() {
   return Math.max(250, Number(settings.sittingUpdateIntervalMs || DEFAULTS.sittingUpdateIntervalMs))
@@ -3744,6 +3924,7 @@ async function setup () {
   onboardingSkipBtn?.addEventListener('click', skipOnboardingPersonalizationStep)
 
   settings = await observeStartupStep('settings', '读取设置', loadSettings)
+  await observeStartupStep('detectionEnvironment', '检测环境检查', ensureUsableDetectionEnvironment)
   debugModeEnabledAtLaunch = !!settings.debugMode
   applyDebugModeAtLaunch({
     enabled: debugModeEnabledAtLaunch,
@@ -3768,7 +3949,7 @@ async function setup () {
   updateModeUI()
   publishModeState()
 
-  if (currentMode === 'detect') {
+  if (!isNightEnvironment() && currentMode === 'detect') {
     void observeStartupStep('faceMeshWarmup', 'FaceMesh 预热', loadModels).catch(err => {
       logger.warn('FaceMesh warmup failed during startup', err)
       return null
@@ -3832,10 +4013,11 @@ async function setup () {
   updateModeUI()
   updateAutoStartStatus() // Update auto-start status indicator
   updateDrinkStatus()
+  updateDetectionEnvironmentUI()
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
-    if (document.visibilityState === 'visible' && currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (document.visibilityState === 'visible' && !isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('restoring detection after visibility change')
       startDetectionLoop()
     }
@@ -3843,7 +4025,7 @@ async function setup () {
 
   window.addEventListener('focus', () => {
     logger.info('window focused')
-    if (currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('restoring detection after focus')
       startDetectionLoop()
     }
@@ -3868,16 +4050,21 @@ async function setup () {
     recordStartupEvent('新手向导已完成，跳过')
   }
 
-  const cameraStarted = video?.srcObject
-    ? true
-    : await observeStartupStep('autoStartCamera', '自动开启摄像头', () => autoStartCamera().catch(err => {
+  const cameraStarted = isNightEnvironment()
+    ? false
+    : (video?.srcObject
+      ? true
+      : await observeStartupStep('autoStartCamera', '自动开启摄像头', () => autoStartCamera().catch(err => {
         logger.warn('Auto camera start failed', err)
         return false
-      }))
+      })))
   if (video?.srcObject) {
     recordStartupEvent('摄像头流已就绪', cameraStarted ? '已打开' : '未打开')
   }
-  if (cameraStarted && currentMode === 'detect') {
+  if (isNightEnvironment() && currentMode === 'detect') {
+    startNightActivityLoop()
+    recordStartupEvent('夜黑模式已启动', '输入活动检测')
+  } else if (cameraStarted && currentMode === 'detect') {
     const startupState = await observeStartupStep('detectionReady', '等待检测循环就绪', () => waitForStartupDetectionReady())
     if (startupState !== 'ready') {
       logger.warn(`Startup overlay dismissed before detection loop became active: ${startupState}`)

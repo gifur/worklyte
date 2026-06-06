@@ -58,6 +58,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getModelServerUrl: async () => {
     return ipcRenderer.invoke('get-model-server-url')
   },
+  getSystemIdleTime: async () => {
+    return ipcRenderer.invoke('get-system-idle-time')
+  },
   // Scoped runtime persistence helpers.
   getRuntimeStoreItem: async (key) => {
     return ipcRenderer.invoke('runtime-store-get', key)

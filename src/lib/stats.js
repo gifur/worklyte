@@ -44,6 +44,7 @@ export async function loadDailyStatsForDate(date) {
       blinkReminders: 0,
       sitReminders: 0,
       drinkReminders: 0,
+      inputReminders: 0,
       workTime: 0,
       overtime: 0
     }
@@ -53,6 +54,7 @@ export async function loadDailyStatsForDate(date) {
       blinkReminders: 0,
       sitReminders: 0,
       drinkReminders: 0,
+      inputReminders: 0,
       workTime: 0,
       overtime: 0
     }
@@ -64,6 +66,7 @@ export async function getStatsForPeriod(startDate, endDate) {
     blinkReminders: 0,
     sitReminders: 0,
     drinkReminders: 0,
+    inputReminders: 0,
     workTime: 0,
     overtime: 0
   }
@@ -77,6 +80,7 @@ export async function getStatsForPeriod(startDate, endDate) {
     stats.blinkReminders += dailyStats.blinkReminders || 0
     stats.sitReminders += dailyStats.sitReminders || 0
     stats.drinkReminders += dailyStats.drinkReminders || 0
+    stats.inputReminders += dailyStats.inputReminders || 0
     stats.workTime += dailyStats.workTime || 0
     stats.overtime += dailyStats.overtime || 0
     current.setDate(current.getDate() + 1)

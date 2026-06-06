@@ -102,6 +102,7 @@ describe('UI DOM contract', () => {
       'statusBlink',
       'statusDrink',
       'statusSit',
+      'statusInputActivity',
       'statusActivity',
       'statusWorkTime',
       'startupObservationCard',
@@ -110,11 +111,14 @@ describe('UI DOM contract', () => {
       'startupObservationDetails',
       'startupObservationTimeline',
       'drinkTemplateSummary',
+      'sitStatusRow',
+      'inputActivityCard',
       'diagPresence',
       'diagFocus',
       'diagBlink',
       'diagDrink',
       'diagSit',
+      'diagInputActivity',
       'diagnosticsDetails',
       'statusMessage',
       'confirmModal',
@@ -182,6 +186,7 @@ describe('UI DOM contract', () => {
       'statusBlink',
       'statusDrink',
       'statusSit',
+      'statusInputActivity',
       'statusWorkTime'
     ].forEach(id => {
       expect(indexHtml).toMatch(new RegExp(`\\bid=["']${id}["'][^>]*\\bclass=["'][^"']*\\bstatus-card-value\\b`))
@@ -202,6 +207,13 @@ describe('UI DOM contract', () => {
       'sitKneeHipRatioThreshold',
       'sitConfirmMs',
       'sitReleaseMs',
+      'detectionEnvironment',
+      'nightIdleInactiveSec',
+      'nightIdleAwaySec',
+      'nightPollIntervalMs',
+      'nightInputReminderMin',
+      'nightEyeRestReminderMin',
+      'nightDrinkReminderMin',
       'drinkTimeoutMin',
       'detectionIntervalMs',
       'earThreshold',
@@ -224,7 +236,7 @@ describe('UI DOM contract', () => {
     ]
 
     names.forEach(name => expect(hasName(indexHtml, name), name).toBe(true))
-    ;['ask', 'quit', 'minimize'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
+    ;['ask', 'quit', 'minimize', 'daylight', 'night'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     ;[
       'autoStartStatus',
       'restartOnboarding',
@@ -246,6 +258,7 @@ describe('UI DOM contract', () => {
       '眨眼检测设置',
       '喝水检测设置',
       '久坐检测设置',
+      '检测环境',
       '通用检测设置',
       '高级辅助：检测稳定性',
       '窗口行为',
@@ -352,6 +365,7 @@ describe('UI DOM contract', () => {
       'blinkRemindersCount',
       'sitRemindersCount',
       'drinkRemindersCount',
+      'inputRemindersCount',
       'totalWorkTime',
       'totalOvertime',
       'detailsDescription',

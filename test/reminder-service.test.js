@@ -6,6 +6,7 @@ function createStatsApi(initialStats = {}) {
     blinkReminders: 0,
     sitReminders: 0,
     drinkReminders: 0,
+    inputReminders: 0,
     workTime: 0,
     overtime: 0,
     ...initialStats
@@ -71,6 +72,23 @@ describe('reminder service', () => {
     expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
       '2026-05-27',
       expect.objectContaining({ blinkReminders: 1 })
+    )
+  })
+
+  it('records night input reminder stats separately from visual reminders', async () => {
+    const statsApi = createStatsApi({ inputReminders: 4, sitReminders: 2 })
+    const service = createReminderService({
+      win: { electronAPI: { showNotification: vi.fn() } },
+      statsApi,
+      shouldMuteReminder: () => true,
+      shouldRecordReminder: () => true
+    })
+
+    await service.notifyReminder('Worklyte', 'input activity reminder', 'input')
+
+    expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
+      '2026-05-27',
+      expect.objectContaining({ inputReminders: 5, sitReminders: 2 })
     )
   })
 

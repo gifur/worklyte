@@ -36,6 +36,13 @@ export function createSettingsPage({
       sitKneeHipRatioThreshold: Number(form.elements['sitKneeHipRatioThreshold']?.value || settings.sitKneeHipRatioThreshold),
       sitConfirmMs: Number(form.elements['sitConfirmMs']?.value || settings.sitConfirmMs),
       sitReleaseMs: Number(form.elements['sitReleaseMs']?.value || settings.sitReleaseMs),
+      detectionEnvironment: form.elements['detectionEnvironment']?.value || settings.detectionEnvironment,
+      nightIdleInactiveSec: Number(form.elements['nightIdleInactiveSec']?.value || settings.nightIdleInactiveSec),
+      nightIdleAwaySec: Number(form.elements['nightIdleAwaySec']?.value || settings.nightIdleAwaySec),
+      nightPollIntervalMs: Number(form.elements['nightPollIntervalMs']?.value || settings.nightPollIntervalMs),
+      nightInputReminderMin: Number(form.elements['nightInputReminderMin']?.value || settings.nightInputReminderMin),
+      nightEyeRestReminderMin: Number(form.elements['nightEyeRestReminderMin']?.value || settings.nightEyeRestReminderMin),
+      nightDrinkReminderMin: Number(form.elements['nightDrinkReminderMin']?.value || settings.nightDrinkReminderMin),
       workTimeMorningStart: form.elements['workTimeMorningStart'].value || defaults.workTimeMorningStart,
       workTimeMorningEnd: form.elements['workTimeMorningEnd'].value || defaults.workTimeMorningEnd,
       workTimeAfternoonStart: form.elements['workTimeAfternoonStart'].value || defaults.workTimeAfternoonStart,
@@ -73,6 +80,13 @@ export function createSettingsPage({
     if (form.elements['sitKneeHipRatioThreshold']) form.elements['sitKneeHipRatioThreshold'].value = settings.sitKneeHipRatioThreshold
     if (form.elements['sitConfirmMs']) form.elements['sitConfirmMs'].value = settings.sitConfirmMs
     if (form.elements['sitReleaseMs']) form.elements['sitReleaseMs'].value = settings.sitReleaseMs
+    if (form.elements['detectionEnvironment']) form.elements['detectionEnvironment'].value = settings.detectionEnvironment
+    if (form.elements['nightIdleInactiveSec']) form.elements['nightIdleInactiveSec'].value = settings.nightIdleInactiveSec
+    if (form.elements['nightIdleAwaySec']) form.elements['nightIdleAwaySec'].value = settings.nightIdleAwaySec
+    if (form.elements['nightPollIntervalMs']) form.elements['nightPollIntervalMs'].value = settings.nightPollIntervalMs
+    if (form.elements['nightInputReminderMin']) form.elements['nightInputReminderMin'].value = settings.nightInputReminderMin
+    if (form.elements['nightEyeRestReminderMin']) form.elements['nightEyeRestReminderMin'].value = settings.nightEyeRestReminderMin
+    if (form.elements['nightDrinkReminderMin']) form.elements['nightDrinkReminderMin'].value = settings.nightDrinkReminderMin
     form.elements['workTimeMorningStart'].value = settings.workTimeMorningStart
     form.elements['workTimeMorningEnd'].value = settings.workTimeMorningEnd
     form.elements['workTimeAfternoonStart'].value = settings.workTimeAfternoonStart

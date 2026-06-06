@@ -86,6 +86,7 @@ export function createReminderService({
         if (type === 'blink') dailyStats.blinkReminders++
         else if (type === 'sit') dailyStats.sitReminders++
         else if (type === 'drink') dailyStats.drinkReminders++
+        else if (type === 'input') dailyStats.inputReminders = (dailyStats.inputReminders || 0) + 1
         await statsApi.saveDailyStats(today, dailyStats)
         logger.info(`[STATS] Recorded ${type} reminder for ${today}, count: ${dailyStats[type + 'Reminders']}`)
       } catch (err) {

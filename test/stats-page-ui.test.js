@@ -49,6 +49,7 @@ describe('stats page adapter', () => {
         blinkReminders: date === '2024-05-06' ? 2 : 0,
         sitReminders: 1,
         drinkReminders: 0,
+        inputReminders: 3,
         workTime: 30,
         overtime: 5
       })),
@@ -71,6 +72,7 @@ describe('stats page adapter', () => {
     expect(dayCard.children[1].children.map(child => child.textContent)).toEqual([
       '眨眼 2',
       '久坐 1',
+      '输入 3',
       '工作 30m',
       '加班 5m'
     ])
@@ -88,6 +90,7 @@ describe('stats page adapter', () => {
       blinkRemindersCountEl: createElementStub(),
       sitRemindersCountEl: createElementStub(),
       drinkRemindersCountEl: createElementStub(),
+      inputRemindersCountEl: createElementStub(),
       totalWorkTimeEl: createElementStub(),
       totalOvertimeEl: createElementStub(),
       detailsGrid: createElementStub()
@@ -97,6 +100,7 @@ describe('stats page adapter', () => {
         blinkReminders: 3,
         sitReminders: 2,
         drinkReminders: 1,
+        inputReminders: 4,
         workTime: 90,
         overtime: 15
       })),
@@ -104,6 +108,7 @@ describe('stats page adapter', () => {
         blinkReminders: 3,
         sitReminders: 2,
         drinkReminders: 1,
+        inputReminders: 4,
         workTime: 90,
         overtime: 15
       })),
@@ -124,6 +129,7 @@ describe('stats page adapter', () => {
     expect(elements.blinkRemindersCountEl.textContent).toBe(3)
     expect(elements.sitRemindersCountEl.textContent).toBe(2)
     expect(elements.drinkRemindersCountEl.textContent).toBe(1)
+    expect(elements.inputRemindersCountEl.textContent).toBe(4)
     expect(elements.totalWorkTimeEl.textContent).toBe(formatDuration(90, 'm'))
     expect(elements.totalOvertimeEl.textContent).toBe(formatDuration(15, 'm'))
   })

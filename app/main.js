@@ -15,7 +15,7 @@ import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
 import { requestRendererResponse } from './rendererRequest.js'
 
 const require = createRequire(import.meta.url)
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog, powerMonitor } = require('electron')
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
@@ -626,6 +626,10 @@ ipcMain.handle('get-package-info', () => {
 
 ipcMain.handle('get-model-server-url', () => {
   return getModelServerUrl()
+})
+
+ipcMain.handle('get-system-idle-time', () => {
+  return powerMonitor.getSystemIdleTime()
 })
 
 ipcMain.handle('minimize-to-tray', () => {

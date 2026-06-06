@@ -13,6 +13,12 @@ const NUMBER_RULES = Object.freeze({
   yawThresholdDeg: { min: 1, max: 90 },
   focusConfirmFrames: { min: 1, max: 60, integer: true },
   drinkTimeoutMin: { min: 1, max: 240 },
+  nightIdleInactiveSec: { min: 5, max: 600, integer: true },
+  nightIdleAwaySec: { min: 60, max: 3600, integer: true },
+  nightPollIntervalMs: { min: 250, max: 10000, integer: true },
+  nightInputReminderMin: { min: 1, max: 240 },
+  nightEyeRestReminderMin: { min: 1, max: 240 },
+  nightDrinkReminderMin: { min: 1, max: 240 },
   detectionIntervalMs: { min: 50, max: 5000, integer: true },
   poseDetectionFrameStride: { min: 1, max: 60, integer: true },
   objectDetectionFrameStride: { min: 1, max: 120, integer: true },
@@ -77,6 +83,7 @@ const TIME_KEYS = Object.freeze([
 
 const MODE_VALUES = new Set(['detect', 'dnd'])
 const CLOSE_ACTION_VALUES = new Set(['ask', 'quit', 'minimize'])
+const DETECTION_ENVIRONMENT_VALUES = new Set(['daylight', 'night'])
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max)
@@ -128,6 +135,7 @@ export function normalizeSettings(input = {}, defaults = DEFAULT_SETTINGS) {
   normalized.floatingWindowX = normalizeNullableNumber(source.floatingWindowX)
   normalized.floatingWindowY = normalizeNullableNumber(source.floatingWindowY)
   normalized.mode = MODE_VALUES.has(source.mode) ? source.mode : defaults.mode
+  normalized.detectionEnvironment = DETECTION_ENVIRONMENT_VALUES.has(source.detectionEnvironment) ? source.detectionEnvironment : defaults.detectionEnvironment
   normalized.closeAction = CLOSE_ACTION_VALUES.has(source.closeAction) ? source.closeAction : defaults.closeAction
   normalized.dontAskCloseAction = normalized.closeAction === 'ask' ? false : normalized.dontAskCloseAction
 

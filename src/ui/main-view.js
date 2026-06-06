@@ -119,6 +119,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     blink: elements.statusBlink,
     drink: elements.statusDrink,
     sit: elements.statusSit,
+    inputActivity: elements.statusInputActivity,
     focus: elements.statusFocus,
     workTime: elements.statusWorkTime,
     activity: elements.statusActivity
@@ -129,6 +130,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     blink: elements.diagBlink,
     drink: elements.diagDrink,
     sit: elements.diagSit,
+    inputActivity: elements.diagInputActivity,
     focus: elements.diagFocus
   }
 
@@ -166,6 +168,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     if (key === 'presence') return stripStatusPrefix(text, ['状态'])
     if (key === 'blink') return stripStatusPrefix(text, ['未眨眼'])
     if (key === 'sit') return stripStatusPrefix(text, ['久坐'])
+    if (key === 'inputActivity') return stripStatusPrefix(text, ['输入活动'])
     if (key === 'focus') return normalizePausedStatus(text)
     return text
   }
@@ -246,6 +249,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     setBlinkStatus: text => setStatus('blink', text),
     setDrinkStatus: text => renderDrinkStatus(statusEls.drink, elements.drinkTemplateSummaryEl, text),
     setSitStatus: text => setStatus('sit', text),
+    setInputActivityStatus: text => setStatus('inputActivity', text),
     setFocusStatus: text => setStatus('focus', text),
     setWorkTimeStatus: text => renderWorkTimeStatus(statusEls.workTime, text),
     setActivityStatus: text => renderActivityStatus(statusEls.activity, text),
