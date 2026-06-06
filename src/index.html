@@ -54,6 +54,11 @@
         </button>
         <span class="controls-spacer"></span>
         <div class="mode-actions">
+          <button id="detectionEnvironmentIndicator" class="environment-indicator environment-indicator-daylight" type="button" aria-label="天亮模式">
+            <svg class="environment-indicator-icon" viewBox="0 0 1217 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <path d="M558.08 460.8q16.384 31.744 16.384 70.656 0 33.792-12.8 62.976t-34.304 51.2-50.688 34.816-62.976 12.8-63.488-12.8-51.2-34.816-34.304-51.2-12.8-62.976 12.8-62.976 34.304-51.2 51.2-34.816 63.488-12.8q35.84 0 66.048 14.336t52.736 37.888q-14.336-9.216-31.744-9.216-24.576 0-41.984 17.408t-17.408 41.984q0 23.552 17.408 40.96t41.984 17.408 41.472-17.408 16.896-40.96q0-8.192-1.024-11.264zM411.648 179.2q83.968 0 154.624 26.112t130.048 65.024 108.032 83.968 88.064 83.968 70.656 65.024 56.832 26.112q-25.6 0-56.832 26.112t-71.168 66.048-88.064 85.504-107.52 85.504-130.048 66.048-154.624 26.112-155.648-26.112-132.608-66.048-110.592-85.504-89.088-85.504-69.632-66.048-50.688-26.112q20.48 0 50.688-26.112t69.632-65.024 89.088-83.968 110.592-83.968 132.608-65.024 155.648-26.112zM411.648 756.736q47.104 0 88.064-17.408t71.68-48.128 48.128-71.68 17.408-88.064q0-46.08-17.408-87.04t-48.128-71.68-71.68-48.64-88.064-17.92q-46.08 0-87.04 17.92t-71.68 48.64-48.64 71.68-17.92 87.04q0 47.104 17.92 88.064t48.64 71.68 71.68 48.128 87.04 17.408z" fill="#0a89ff"></path>
+            </svg>
+          </button>
           <button id="toggleMode" class="mode-toggle-button" type="button" aria-label="切换到勿扰" data-tooltip="切换到勿扰" data-mode-action="dnd">
             <svg class="mode-toggle-icon" viewBox="0 0 1109 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
               <path d="M557.293411 75.099832a342.117974 342.117974 0 0 1 453.388593 22.724281 332.558104 332.558104 0 0 1 94.031509 185.86895 344.7822 344.7822 0 0 1 0 104.610054 45.99708 45.99708 0 0 1-51.090453 38.552919 43.567933 43.567933 0 0 1-37.377525-50.228498 256.079143 256.079143 0 0 0 0-77.419276 245.422239 245.422239 0 0 0-69.348238-137.364363 253.649996 253.649996 0 0 0-358.651848 4.153058l-32.049073 32.049073-31.343836-31.343836a256.62766 256.62766 0 0 0-362.804906 362.804906l417.108103 417.186462a45.291844 45.291844 0 0 1-64.019786 64.019786L98.027848 593.526886A347.681505 347.681505 0 0 1 557.606849 74.943113z m467.650038 440.380901a193.234751 193.234751 0 0 1-1.332113 272.377938q-101.47567 113.621407-155.857226 168.081323a584.954346 584.954346 0 0 1-45.448563 42.00074 112.759451 112.759451 0 0 1-20.216774 13.39949 44.978405 44.978405 0 0 1-57.045782-7.365801l-208.514872-208.514872a196.682573 196.682573 0 0 1 246.127475-302.781459 192.921313 192.921313 0 0 1 242.366215 22.881001z m-211.570895 65.743697l-31.970713 32.049073-31.343837-31.343837a105.707088 105.707088 0 0 0-149.35338 149.43174l183.048005 183.048004q9.324791-8.697915 21.705606-21.078729c34.791658-34.791658 85.647033-89.643372 153.976596-166.122333a103.199581 103.199581 0 1 0-145.983917-145.983918z"></path>
@@ -251,7 +256,7 @@
         </article>
       </section>
 
-      <div class="video-pane">
+      <div id="videoPane" class="video-pane">
         <video id="video" autoplay playsinline muted></video>
         <canvas id="overlay" class="overlay"></canvas>
       </div>
@@ -273,6 +278,59 @@
 
     <section id="settingsPage" class="page active">
       <form id="settingsForm" class="settings-form">
+        <div class="settings-section" data-settings-section="检测环境">
+          <h3>检测环境</h3>
+          <div class="settings-section-stack">
+            <span class="preference-segmented environment-segmented">
+              <label>
+                <input type="radio" name="detectionEnvironment" value="daylight" />
+                <span>天亮模式</span>
+              </label>
+              <label>
+                <input type="radio" name="detectionEnvironment" value="night" />
+                <span>夜黑模式</span>
+              </label>
+            </span>
+            <p class="settings-section-description">天亮模式使用摄像头视觉检测；夜黑模式使用系统输入活动检测。无摄像头时使用夜黑模式，有摄像头时两种模式都可使用。</p>
+          </div>
+        </div>
+
+        <div class="settings-section" data-settings-section="夜黑模式设置">
+          <h3>夜黑模式设置</h3>
+          <div class="settings-config-grid settings-config-grid-two">
+            <label class="settings-config-item">
+              <span class="settings-config-title">输入检测提醒</span>
+              <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
+              <span class="settings-config-description">连续在电脑前活动达到该分钟数后提醒</span>
+            </label>
+            <label class="settings-config-item">
+              <span class="settings-config-title">轮询间隔</span>
+              <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
+              <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
+            </label>
+            <label class="settings-config-item">
+              <span class="settings-config-title">空闲阈值</span>
+              <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
+              <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲</span>
+            </label>
+            <label class="settings-config-item">
+              <span class="settings-config-title">离开阈值</span>
+              <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
+              <span class="settings-config-description">系统输入空闲达到该秒数后认为离开并重置提醒</span>
+            </label>
+            <label class="settings-config-item">
+              <span class="settings-config-title">护眼提醒</span>
+              <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
+              <span class="settings-config-description">按固定时间提醒护眼，不进入统计</span>
+            </label>
+            <label class="settings-config-item">
+              <span class="settings-config-title">喝水提醒</span>
+              <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
+              <span class="settings-config-description">按固定时间提醒喝水，不进入统计</span>
+            </label>
+          </div>
+        </div>
+
         <div class="settings-section" data-settings-section="提醒频次">
           <h3>提醒频次</h3>
           <div class="settings-config-grid">
@@ -363,50 +421,6 @@
               <span class="settings-config-title">坐姿退出</span>
               <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
               <span class="settings-config-description">连续不满足坐姿条件后退出，单位毫秒，范围 0-30000</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="settings-section" data-settings-section="检测环境">
-          <h3>检测环境</h3>
-          <div class="settings-config-grid">
-            <label class="settings-config-item">
-              <span class="settings-config-title">检测环境</span>
-              <select name="detectionEnvironment">
-                <option value="daylight">天亮模式（摄像头视觉检测）</option>
-                <option value="night">夜黑模式（系统输入活动检测）</option>
-              </select>
-              <span class="settings-config-description">无摄像头时使用夜黑模式；有摄像头时两种模式都可使用</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">夜黑空闲阈值</span>
-              <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
-              <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲，默认 20 秒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">夜黑离开阈值</span>
-              <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
-              <span class="settings-config-description">系统输入空闲达到该秒数后认为离开并重置夜黑提醒，默认 300 秒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">夜黑轮询间隔</span>
-              <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
-              <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">输入检测提醒</span>
-              <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下连续在电脑前活动达到该分钟数后提醒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">夜黑护眼提醒</span>
-              <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下按固定时间提醒护眼，不进入统计</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">夜黑喝水提醒</span>
-              <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下按固定时间提醒喝水，不进入统计</span>
             </label>
           </div>
         </div>

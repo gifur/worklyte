@@ -417,6 +417,12 @@ select:focus-visible {
   display: grid;
   gap: 10px;
 }
+.settings-section-description {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
 .settings-section .radio-group {
   margin: 0;
 }
@@ -425,6 +431,9 @@ select:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 18px 20px;
   padding: 4px 0 2px;
+}
+.settings-config-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .settings-config-item {
   display: grid;
@@ -651,6 +660,11 @@ select:focus-visible {
   border-radius: calc(var(--radius) + 4px);
   background: hsl(var(--card));
 }
+.environment-segmented {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(320px, 100%);
+  margin-top: 0;
+}
 .preference-segmented label {
   display: block;
   min-width: 0;
@@ -682,8 +696,8 @@ select:focus-visible {
 }
 .preference-segmented label:hover span {
   color: hsl(var(--foreground));
-  background: transparent !important;
-  box-shadow: inset 0 0 0 1px hsl(var(--border) / 0.36);
+  background: hsl(var(--muted));
+  box-shadow: none;
 }
 .preference-segmented input:checked + span {
   color: hsl(var(--primary-foreground));
@@ -694,6 +708,11 @@ select:focus-visible {
   color: hsl(var(--primary-foreground));
   background: hsl(var(--primary));
   box-shadow: 0 8px 18px hsl(var(--primary) / 0.22);
+}
+@supports (background: color-mix(in srgb, red, black)) {
+  .preference-segmented label:hover input:checked + span {
+    background: color-mix(in srgb, hsl(var(--primary)) 90%, black);
+  }
 }
 .preference-segmented input:focus-visible + span {
   outline: 2px solid hsl(var(--ring) / 0.42);
@@ -859,6 +878,25 @@ select:focus-visible {
 .mode-toggle-button:not(:hover):not(:focus-visible) {
   box-shadow: none;
 }
+.environment-indicator {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: default;
+  position: relative;
+}
+.environment-indicator:hover {
+  background: hsl(var(--muted));
+}
+.environment-indicator svg {
+  width: 25px;
+  height: 25px;
+}
 .mode-toggle-button[data-mode-action="dnd"] {
   color: #ef4444;
 }
@@ -894,7 +932,11 @@ select:focus-visible {
   }
 }
 .mode-toggle-button[data-tooltip]::before,
-.mode-toggle-button[data-tooltip]::after {
+.mode-toggle-button[data-tooltip]::after,
+.environment-indicator[data-tooltip]::before,
+.environment-indicator[data-tooltip]::after,
+.main-controls-menu[data-tooltip]::before,
+.main-controls-menu[data-tooltip]::after {
   position: absolute;
   left: 50%;
   z-index: 20;
@@ -902,7 +944,9 @@ select:focus-visible {
   opacity: 0;
   transition: opacity 0.16s ease;
 }
-.mode-toggle-button[data-tooltip]::before {
+.mode-toggle-button[data-tooltip]::before,
+.environment-indicator[data-tooltip]::before,
+.main-controls-menu[data-tooltip]::before {
   content: attr(data-tooltip);
   bottom: calc(100% + 10px);
   width: max-content;
@@ -917,7 +961,9 @@ select:focus-visible {
   box-shadow: var(--shadow-card);
   transform: translate(-50%, 0);
 }
-.mode-toggle-button[data-tooltip]::after {
+.mode-toggle-button[data-tooltip]::after,
+.environment-indicator[data-tooltip]::after,
+.main-controls-menu[data-tooltip]::after {
   content: "";
   bottom: calc(100% + 5px);
   border: 5px solid transparent;
@@ -927,7 +973,15 @@ select:focus-visible {
 .mode-toggle-button[data-tooltip]:hover::before,
 .mode-toggle-button[data-tooltip]:hover::after,
 .mode-toggle-button[data-tooltip]:focus-visible::before,
-.mode-toggle-button[data-tooltip]:focus-visible::after {
+.mode-toggle-button[data-tooltip]:focus-visible::after,
+.environment-indicator[data-tooltip]:hover::before,
+.environment-indicator[data-tooltip]:hover::after,
+.environment-indicator[data-tooltip]:focus-visible::before,
+.environment-indicator[data-tooltip]:focus-visible::after,
+.main-controls-menu[data-tooltip]:hover::before,
+.main-controls-menu[data-tooltip]:hover::after,
+.main-controls-menu[data-tooltip]:focus-visible::before,
+.main-controls-menu[data-tooltip]:focus-visible::after {
   opacity: 1;
 }
 .delay-cycle-group {
@@ -1717,6 +1771,11 @@ select:focus-visible {
 .main-controls-menu[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
+.main-controls-menu[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: hsl(var(--muted-foreground));
+  opacity: 0.72;
+}
 .main-controls-menu-needs-setup[aria-expanded="false"] svg {
   transform-origin: center;
   color: hsl(var(--warning));
@@ -1793,6 +1852,9 @@ select:focus-visible {
     flex-basis: 0;
   }
   .main-controls-actions {
+    grid-template-columns: 1fr;
+  }
+  .settings-config-grid-two {
     grid-template-columns: 1fr;
   }
 }
@@ -2018,6 +2080,19 @@ button.secondary:disabled {
   font-size: 1.12rem;
   line-height: 1.35;
   white-space: nowrap;
+}
+.input-activity-card .status-row {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.input-activity-card .status-row-value {
+  text-align: left;
+  white-space: normal;
+  overflow: visible;
+}
+.input-activity-card .status-card-value {
+  min-height: auto;
+  max-height: none;
 }
 .drink-template-summary {
   display: flex;

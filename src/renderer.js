@@ -49,6 +49,7 @@ const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
+const detectionEnvironmentIndicator = document.getElementById('detectionEnvironmentIndicator')
 const mainControlsMenuBtn = document.getElementById('mainControlsMenuBtn')
 const mainControlsPanel = document.getElementById('mainControlsPanel')
 const toggleVideo = document.getElementById('toggleVideo')
@@ -106,10 +107,16 @@ const delayCycleButton = document.getElementById('delayCycleButton')
 const delayCycleLabel = document.getElementById('delayCycleLabel')
 const delayCountdownText = document.getElementById('delayCountdownText')
 const delayHoverText = document.getElementById('delayHoverText')
+const videoPane = document.getElementById('videoPane')
 
 topBarActions?.appendChild(openSettingsHubBtn)
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
 let currentStartupOverlay = startupOverlay
+
+const DETECTION_ENVIRONMENT_ICONS = Object.freeze({
+  daylight: '<svg class="environment-indicator-icon" viewBox="0 0 1217 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M558.08 460.8q16.384 31.744 16.384 70.656 0 33.792-12.8 62.976t-34.304 51.2-50.688 34.816-62.976 12.8-63.488-12.8-51.2-34.816-34.304-51.2-12.8-62.976 12.8-62.976 34.304-51.2 51.2-34.816 63.488-12.8q35.84 0 66.048 14.336t52.736 37.888q-14.336-9.216-31.744-9.216-24.576 0-41.984 17.408t-17.408 41.984q0 23.552 17.408 40.96t41.984 17.408 41.472-17.408 16.896-40.96q0-8.192-1.024-11.264zM411.648 179.2q83.968 0 154.624 26.112t130.048 65.024 108.032 83.968 88.064 83.968 70.656 65.024 56.832 26.112q-25.6 0-56.832 26.112t-71.168 66.048-88.064 85.504-107.52 85.504-130.048 66.048-154.624 26.112-155.648-26.112-132.608-66.048-110.592-85.504-89.088-85.504-69.632-66.048-50.688-26.112q20.48 0 50.688-26.112t69.632-65.024 89.088-83.968 110.592-83.968 132.608-65.024 155.648-26.112zM411.648 756.736q47.104 0 88.064-17.408t71.68-48.128 48.128-71.68 17.408-88.064q0-46.08-17.408-87.04t-48.128-71.68-71.68-48.64-88.064-17.92q-46.08 0-87.04 17.92t-71.68 48.64-48.64 71.68-17.92 87.04q0 47.104 17.92 88.064t48.64 71.68 71.68 48.128 87.04 17.408z" fill="#0a89ff"></path></svg>',
+  night: '<svg class="environment-indicator-icon" viewBox="0 0 1219 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M407.552 635.904q83.968 0 140.8-14.336t98.816-36.352 76.8-47.104 74.752-47.104 91.648-36.352 129.536-14.336q-25.6 0-56.832 24.064t-71.168 60.416-88.576 78.336-107.52 78.336-130.048 60.416-155.136 24.064-156.16-24.064-133.12-60.416-110.592-78.336-89.088-78.336-69.632-60.416-50.688-24.064q71.68 0 121.344 14.336t89.088 36.352 74.752 47.104 78.848 47.104 100.864 36.352 141.312 14.336z" fill="#ef4343"></path></svg>'
+})
 
 function hideStartupOverlay() {
   loadingOverlay.hide(currentStartupOverlay)
@@ -554,16 +561,43 @@ function isNightEnvironment() {
 
 function updateDetectionEnvironmentUI() {
   const night = isNightEnvironment()
+  if (detectionEnvironmentIndicator) {
+    detectionEnvironmentIndicator.innerHTML = night ? DETECTION_ENVIRONMENT_ICONS.night : DETECTION_ENVIRONMENT_ICONS.daylight
+    detectionEnvironmentIndicator.classList.toggle('environment-indicator-night', night)
+    detectionEnvironmentIndicator.classList.toggle('environment-indicator-daylight', !night)
+    detectionEnvironmentIndicator.setAttribute('aria-label', night ? '夜黑模式' : '天亮模式')
+    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '夜黑模式，功能受限')
+    else detectionEnvironmentIndicator.removeAttribute('data-tooltip')
+  }
   if (inputActivityCard) {
     inputActivityCard.hidden = !night
     inputActivityCard.setAttribute?.('aria-hidden', String(!night))
   }
   if (sitStatusRow) sitStatusRow.hidden = night
   if (drinkTemplateSummaryEl) drinkTemplateSummaryEl.hidden = night
-  if (night) {
-    mainView.setSitStatus('夜黑模式已关闭久坐检测')
-    mainView.setFocusStatus('夜黑模式不可用')
+  if (videoPane) {
+    videoPane.hidden = night
+    videoPane.setAttribute?.('aria-hidden', String(night))
   }
+  if (cameraSelect) cameraSelect.disabled = night
+  if (mainControlsMenuBtn) {
+    mainControlsMenuBtn.setAttribute('aria-disabled', String(night))
+    if (night) {
+      mainControlsMenuBtn.setAttribute('data-tooltip', '夜黑模式，功能不可用')
+      mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
+      mainControlsPanel?.classList.add('hidden')
+      mainControlsPanel?.setAttribute('aria-hidden', 'true')
+    } else {
+      mainControlsMenuBtn.removeAttribute('data-tooltip')
+    }
+  }
+  if (night) {
+    mainView.setPresenceStatus('-')
+    mainView.setFocusStatus('-')
+    mainView.setDrinkStatus('-')
+    mainView.setSitStatus('-')
+  }
+  updateCameraToggleButton()
 }
 
 function setStatusText(key, text) {
@@ -678,6 +712,7 @@ function syncDetectionEnvironment(reason = '') {
   updateDetectionEnvironmentUI()
   if (isNightEnvironment()) {
     stopDetectionLoop()
+    if (video?.srcObject) stopCamera()
     clearOverlay()
     resetBlinkTimer()
     clearSittingTimer()
@@ -1465,6 +1500,12 @@ function attachEvents () {
   })
 
   mainControlsMenuBtn?.addEventListener('click', () => {
+    if (isNightEnvironment()) {
+      mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
+      mainControlsPanel?.classList.add('hidden')
+      mainControlsPanel?.setAttribute('aria-hidden', 'true')
+      return
+    }
     const expanded = mainControlsMenuBtn.getAttribute('aria-expanded') === 'true'
     const nextExpanded = !expanded
     mainControlsMenuBtn.setAttribute('aria-expanded', String(nextExpanded))
@@ -1825,6 +1866,16 @@ const resizeCanvas = cameraController.resizeCanvas
 
 function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {}) {
   if (!btnStart) return
+  if (isNightEnvironment()) {
+    btnStart.disabled = true
+    btnStart.setAttribute('aria-label', '夜黑模式，功能不可用')
+    btnStart.dataset.tooltip = '夜黑模式，功能不可用'
+    btnStart.classList.remove('camera-toggle-running')
+    btnStart.classList.add('camera-toggle-unavailable')
+    syncOnboardingPreviews()
+    updateSetupGuidanceUI()
+    return
+  }
   const cameraAvailable = hasCameras ?? Boolean(cameraSelect?.options?.length)
   const cameraRunning = isRunning ?? Boolean(video.srcObject)
   const cameraUnavailable = Boolean(isUnavailable)

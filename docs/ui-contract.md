@@ -15,10 +15,12 @@ These nodes are part of runtime behavior, not only visual layout:
 - `overlay`: canvas used for detection overlays and coordinate-dependent rendering.
 - `cameraSelect`: camera device selector.
 - `btnStart`: manual camera toggle trigger. This is an icon-only control; accessible label, tooltip text, classes, and disabled state may change with camera availability and running state.
+- `detectionEnvironmentIndicator`: main-page environment indicator shown before the DND/detect mode toggle.
 - `mainControlsMenuBtn`: expands and collapses the main page camera extension panel.
 - `mainControlsPanel`: contains secondary main page camera/display controls.
 - `toggleVideo`: toggles video visibility.
 - `toggleOverlay`: toggles overlay drawing.
+- `videoPane`: main-page camera preview shell; night mode may hide this shell while keeping the `video` and `overlay` nodes available.
 
 ## Navigation And Pages
 
@@ -61,6 +63,7 @@ Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status u
 - `statusBlink`
 - `statusDrink`
 - `statusSit`
+- `statusInputActivity`
 - `statusActivity`
 - `statusWorkTime`
 - `startupObservationCard`
@@ -73,6 +76,7 @@ Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status u
 - `diagBlink`
 - `diagDrink`
 - `diagSit`
+- `diagInputActivity`
 - `diagnosticsDetails`
 - `statusMessage`
 
@@ -84,21 +88,30 @@ The form ID must remain:
 
 The settings page currently presents sections in this order:
 
+- `检测环境`
+- `夜黑模式设置`
 - `提醒频次`
 - `眨眼检测设置`
 - `喝水检测设置`
 - `久坐检测设置`
-- `高级辅助：当前用户锁定`
+- `通用检测设置`
 - `高级辅助：检测稳定性`
 - `窗口行为`
 - `高级选项`
 - `工作时间设置`
 
-The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings, and `窗口行为` uses a segmented control for `closeAction`. Keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
+The `检测环境` and `窗口行为` sections use segmented radio controls for `detectionEnvironment` and `closeAction`. The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings. Keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
 
 The following form control `name` values are the settings contract used by `src/ui/settings-page.js`:
 
 - `blinkTimeoutSec`
+- `detectionEnvironment`
+- `nightInputReminderMin`
+- `nightPollIntervalMs`
+- `nightIdleInactiveSec`
+- `nightIdleAwaySec`
+- `nightEyeRestReminderMin`
+- `nightDrinkReminderMin`
 - `sitTimeoutMin`
 - `sitFaceHeightRatioThreshold`
 - `sitTorsoRatioThreshold`
@@ -130,6 +143,11 @@ The following form control `name` values are the settings contract used by `src/
 - `quit`
 - `minimize`
 
+`detectionEnvironment` radio values must keep these values:
+
+- `daylight`
+- `night`
+
 Settings-related IDs:
 
 - `autoStartStatus`
@@ -152,6 +170,7 @@ Used by `src/ui/stats-page.js`:
 - `blinkRemindersCount`
 - `sitRemindersCount`
 - `drinkRemindersCount`
+- `inputRemindersCount`
 - `totalWorkTime`
 - `totalOvertime`
 - `detailsDescription`

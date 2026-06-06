@@ -28,6 +28,7 @@ describe('UI DOM contract', () => {
       'startupOverlay',
       'cameraSelect',
       'btnStart',
+      'detectionEnvironmentIndicator',
       'mainControlsMenuBtn',
       'mainControlsPanel',
       'toggleVideo',
@@ -55,6 +56,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
     const controlsPosition = indexHtml.indexOf('class="controls"')
     const cameraButtonPosition = indexHtml.indexOf('id="btnStart"')
+    const environmentIndicatorPosition = indexHtml.indexOf('id="detectionEnvironmentIndicator"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
     const settingsButtonPosition = indexHtml.indexOf('id="openSettingsHubBtn"')
@@ -63,6 +65,7 @@ describe('UI DOM contract', () => {
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
       cameraButtonPosition,
+      environmentIndicatorPosition,
       modeTogglePosition,
       delayButtonPosition,
       settingsButtonPosition,
@@ -70,6 +73,7 @@ describe('UI DOM contract', () => {
       menuButtonPosition
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
+    expect(environmentIndicatorPosition).toBeLessThan(modeTogglePosition)
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
     expect(delayHoverPosition).toBeGreaterThan(delayButtonPosition)
@@ -87,6 +91,7 @@ describe('UI DOM contract', () => {
       'id="resetDrinkActionTemplatesBtn"'
     ].forEach(idSnippet => expect(indexHtml.indexOf(idSnippet)).toBeGreaterThan(panelPosition))
     expect(indexHtml).toMatch(/<video\b[^>]*\bid=["']video["'][^>]*\bautoplay\b[^>]*\bplaysinline\b[^>]*\bmuted\b/)
+    expect(hasId(indexHtml, 'videoPane')).toBe(true)
     expect(indexHtml).toMatch(/<canvas\b[^>]*\bid=["']overlay["']/)
   })
 
@@ -159,6 +164,9 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-onboarding-kind="primary-face"')
     expect(indexHtml).toContain('data-onboarding-kind="drink-template"')
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
+    expect(indexHtml).toContain('viewBox="0 0 1217 1024"')
+    expect(indexHtml).toContain('M558.08 460.8')
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
@@ -237,6 +245,13 @@ describe('UI DOM contract', () => {
 
     names.forEach(name => expect(hasName(indexHtml, name), name).toBe(true))
     ;['ask', 'quit', 'minimize', 'daylight', 'night'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
+    expect(indexHtml).toMatch(/<input\b(?=[^>]*\btype=["']radio["'])(?=[^>]*\bname=["']detectionEnvironment["'])(?=[^>]*\bvalue=["']daylight["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<input\b(?=[^>]*\btype=["']radio["'])(?=[^>]*\bname=["']detectionEnvironment["'])(?=[^>]*\bvalue=["']night["'])[^>]*>/)
+    expect(indexHtml).toContain('environment-segmented')
+    expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
+    expect(indexHtml).toContain('天亮模式使用摄像头视觉检测')
+    expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
+    expect(indexHtml).toContain('settings-config-grid-two')
     ;[
       'autoStartStatus',
       'restartOnboarding',
@@ -254,11 +269,12 @@ describe('UI DOM contract', () => {
 
   it('keeps settings page section order', () => {
     const sectionNames = [
+      '检测环境',
+      '夜黑模式设置',
       '提醒频次',
       '眨眼检测设置',
       '喝水检测设置',
       '久坐检测设置',
-      '检测环境',
       '通用检测设置',
       '高级辅助：检测稳定性',
       '窗口行为',
@@ -430,5 +446,12 @@ describe('UI DOM contract', () => {
   it('styles the restart onboarding action as a warning action', () => {
     expect(legacyCss).toContain('.settings-actions #restartOnboarding')
     expect(legacyCss).toContain('color: hsl(var(--warning));')
+  })
+
+  it('keeps segmented controls using filled hover states', () => {
+    expect(legacyCss).toContain('.preference-segmented label:hover span')
+    expect(legacyCss).toContain('background: hsl(var(--muted));')
+    expect(legacyCss).toContain('.preference-segmented label:hover input:checked + span')
+    expect(legacyCss).toContain('color-mix(in srgb, hsl(var(--primary)) 90%, black)')
   })
 })
