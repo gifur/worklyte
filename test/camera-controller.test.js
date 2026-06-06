@@ -39,7 +39,10 @@ function createController({
   stream = null,
   onCameraStateChange = vi.fn(),
   notifyReminder = vi.fn(),
-  showNoCameraDialog = vi.fn()
+  showNoCameraDialog = vi.fn(),
+  getCurrentMode = () => 'dnd',
+  ensureCoreModelsLoaded = vi.fn().mockResolvedValue({}),
+  startDetectionLoop = vi.fn()
 } = {}) {
   const video = createVideoStub()
   const cameraSelect = createSelectStub()
@@ -66,16 +69,17 @@ function createController({
     overlay: {},
     cameraSelect,
     toggleVideo: { checked: true },
-    getCurrentMode: () => 'dnd',
-    startDetectionLoop: vi.fn(),
+    getCurrentMode,
+    startDetectionLoop,
     stopDetectionLoop: vi.fn(),
+    ensureCoreModelsLoaded,
     notifyReminder,
     showNoCameraDialog,
     deferNotice: fn => fn(),
     onCameraStateChange
   })
 
-  return { controller, video, cameraSelect, onCameraStateChange, mediaStream, notifyReminder, showNoCameraDialog }
+  return { controller, video, cameraSelect, onCameraStateChange, mediaStream, notifyReminder, showNoCameraDialog, ensureCoreModelsLoaded, startDetectionLoop }
 }
 
 afterEach(() => {
@@ -147,5 +151,17 @@ describe('camera controller UI state', () => {
     expect(started).toBe(false)
     expect(showNoCameraDialog).toHaveBeenCalledTimes(1)
     expect(notifyReminder).not.toHaveBeenCalled()
+  })
+
+  it('can open the camera without starting detection model loading', async () => {
+    const { controller, ensureCoreModelsLoaded } = createController({
+      cameras: [{ deviceId: 'camera-1', label: 'Camera 1' }],
+      getCurrentMode: () => 'detect'
+    })
+
+    await controller.listCameras()
+    await controller.startCamera({ startDetection: false })
+
+    expect(ensureCoreModelsLoaded).not.toHaveBeenCalled()
   })
 })

@@ -1686,6 +1686,30 @@ select:focus-visible {
   color: hsl(var(--destructive));
 }
 
+.onboarding-step-status.loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--primary));
+}
+
+.onboarding-step-status.loading::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid hsl(var(--primary) / 0.22);
+  border-top-color: hsl(var(--primary));
+  border-radius: 50%;
+  animation: onboarding-status-spin 0.8s linear infinite;
+}
+
+@keyframes onboarding-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .onboarding-emphasis-blue {
   color: hsl(var(--primary));
   font-weight: 800;
@@ -1722,6 +1746,14 @@ select:focus-visible {
 
 .onboarding-action-spacer {
   flex: 1;
+}
+
+.onboarding-actions-skip-last #onboardingNextBtn {
+  order: 1;
+}
+
+.onboarding-actions-skip-last #onboardingSkipBtn {
+  order: 2;
 }
 
 @media (max-width: 560px) {

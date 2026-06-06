@@ -169,9 +169,15 @@ export async function createDescriptorFromMedia(mediaElement, options = {}) {
   const runtime = getFaceApiRuntime(hostWin, options)
   const runtimeWin = runtime.win
   if (!_useFaceApi || !runtimeWin?.faceapi) return null
+  const timeoutMs = options.timeoutMs || DEFAULT_FACE_API_TIMEOUT_MS
   try {
     const input = createRuntimeMediaSnapshot(runtime, mediaElement)
-    const detection = await runtimeWin.faceapi.detectSingleFace(input).withFaceLandmarks().withFaceDescriptor()
+    const detection = await withTimeout(
+      hostWin,
+      runtimeWin.faceapi.detectSingleFace(input).withFaceLandmarks().withFaceDescriptor(),
+      'face-api descriptor detection',
+      timeoutMs
+    )
     if (!detection || !detection.descriptor) return null
     // descriptor is Float32Array
     return Array.from(detection.descriptor)

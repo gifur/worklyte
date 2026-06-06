@@ -130,6 +130,13 @@ function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
+function waitForNextFrame() {
+  return new Promise(resolve => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve())
+    else setTimeout(resolve, 0)
+  })
+}
+
 const startupClock = {
   originWallMs: Date.now() - (globalThis.performance?.now?.() || 0),
   originPerfMs: globalThis.performance?.now?.() || 0,
@@ -325,6 +332,15 @@ async function waitForStartupDetectionReady({ timeoutMs = STARTUP_OVERLAY_MAX_WA
     await wait(STARTUP_OVERLAY_POLL_MS)
   }
   return 'timeout'
+}
+
+async function waitForDetectionLoopActive({ timeoutMs = MODEL_LOAD_TIMEOUT_MS } = {}) {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    if (isDetectionLoopActive()) return true
+    await wait(100)
+  }
+  return false
 }
 
 // Stats page elements
@@ -1020,6 +1036,7 @@ let lastOnboardingPersonalizationRefreshAt = 0
 let onboardingCompleteReturnStep = null
 let onboardingSessionActive = false
 let onboardingSelectedDetectionEnvironment = null
+let onboardingNavigationBusy = false
 let onboardingPrimaryFaceLockInProgress = false
 let onboardingPrimaryFaceStatusHoldUntil = 0
 
@@ -1270,9 +1287,6 @@ async function createPrimaryFaceDescriptorFromVideo() {
 async function lockPrimaryFaceFromCurrentFrame() {
   if (!video?.srcObject || video.readyState < 2) {
     throw new Error('未打开摄像头，请回到上一步')
-  }
-  if (!currentFaceLandmarks) {
-    throw new Error('未检测到人脸')
   }
 
   detectionScheduler.markUserOperation(Date.now())
@@ -1895,6 +1909,25 @@ function setOnboardingStepStatus(element, message, tone = '') {
   element.textContent = message || ''
   element.classList.toggle('positive', tone === 'positive')
   element.classList.toggle('error', tone === 'error')
+  element.classList.toggle('loading', tone === 'loading')
+}
+
+function applyOnboardingNavigationBusyState() {
+  if (!onboardingNavigationBusy) return
+  ;[onboardingPrevBtn, onboardingNextBtn, onboardingSkipBtn, onboardingCompleteBtn].forEach(button => {
+    if (button) button.disabled = true
+  })
+}
+
+function setOnboardingNavigationBusy(busy) {
+  onboardingNavigationBusy = Boolean(busy)
+  onboardingGuideEl?.setAttribute?.('aria-busy', String(onboardingNavigationBusy))
+  if (onboardingNavigationBusy) {
+    applyOnboardingNavigationBusyState()
+  } else {
+    if (onboardingPrevBtn) onboardingPrevBtn.disabled = onboardingGuide.getCurrentStep() === 0
+    if (onboardingCompleteBtn) onboardingCompleteBtn.disabled = false
+  }
 }
 
 function selectOnboardingDetectionEnvironment(environment) {
@@ -2064,6 +2097,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
     const skipIsNextAction = (kind === 'primary-face' && state.primaryFaceRegistered) ||
       (kind === 'drink-template' && state.drinkPositiveCount > 0)
     onboardingSkipBtn.textContent = skipIsNextAction ? '下一步' : '暂时跳过'
+    onboardingSkipBtn.closest?.('.onboarding-actions')?.classList.toggle('onboarding-actions-skip-last', skipVisible && skipIsNextAction)
   }
   const shouldPromoteSkipAction = kind === 'primary-face' && state.primaryFaceRegistered
   setButtonVariant(onboardingNextBtn, shouldPromoteSkipAction ? 'secondary' : 'primary')
@@ -2083,6 +2117,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
     }
   }
 
+  applyOnboardingNavigationBusyState()
   if (preserveStatus) return
 
   if (kind === 'camera-check') {
@@ -2099,6 +2134,8 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
       setOnboardingStepStatus(onboardingPrimaryFaceStatus, '未打开摄像头，请回到上一步开启摄像头', 'error')
     } else if (state.primaryFaceRegistered) {
       setOnboardingStepStatus(onboardingPrimaryFaceStatus, '当前使用用户已锁定，可以重新拍照锁定，也可以直接进入下一步', 'positive')
+    } else if (!state.detectionRunning) {
+      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头已开启，可以拍照锁定当前使用用户。系统会在拍照时识别人脸')
     } else if (!state.faceDetected) {
       setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头已开启，暂未检测到人脸。请正对摄像头后再拍照锁定')
     } else {
@@ -2110,6 +2147,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
     const cameraText = state.cameraRunning ? '请保持脸部、手部和水杯在画面内' : '未打开摄像头，请回到摄像头步骤开启后再录制'
     setOnboardingStepStatus(onboardingDrinkTemplateStatus, `${countText}${cameraText}`, state.drinkPositiveCount > 0 ? 'positive' : '')
   }
+  applyOnboardingNavigationBusyState()
 }
 
 async function startOnboardingCamera() {
@@ -2124,7 +2162,7 @@ async function startOnboardingCamera() {
       setOnboardingStepStatus(onboardingCameraStatus, '未检测到摄像头。请确认摄像头已连接，或暂时跳过该环节。', 'error')
       return false
     }
-    await startCamera()
+    await startCamera({ startDetection: false })
     await syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
     setOnboardingStepStatus(onboardingCameraStatus, '摄像头开启成功，画面已回显。', 'positive')
     started = true
@@ -2141,13 +2179,14 @@ async function startOnboardingCamera() {
 
 async function lockPrimaryFaceFromOnboarding() {
   const hadRegisteredFace = faceLock.isFaceApiDescriptorPayload(primaryFace)
+  setOnboardingNavigationBusy(true)
   onboardingPrimaryFaceLockInProgress = true
   updateOnboardingPersonalizationUI({ preserveStatus: true })
   setOnboardingPrimaryFaceStatus(
     hadRegisteredFace
-      ? '正在重新拍照并更新当前用户特征，请保持头部稳定，不要离开画面；出现“重新锁定成功”后再活动头部。'
-      : '正在拍照并生成当前用户特征，请保持头部稳定，不要离开画面；出现“锁定成功”后再活动头部。',
-    '',
+      ? '正在重新拍照并更新当前用户特征，请保持头部稳定，不要离开画面...'
+      : '正在拍照并生成当前用户特征，请保持头部稳定，不要离开画面...',
+    'loading',
     { holdMs: 10000 }
   )
   try {
@@ -2163,6 +2202,7 @@ async function lockPrimaryFaceFromOnboarding() {
     setOnboardingPrimaryFaceStatus(getErrorMessage(err), 'error', { holdMs: 6000 })
   } finally {
     onboardingPrimaryFaceLockInProgress = false
+    setOnboardingNavigationBusy(false)
     updateOnboardingPersonalizationUI({ preserveStatus: true })
   }
 }
@@ -2183,14 +2223,35 @@ async function recordDrinkTemplateFromOnboarding() {
   updateOnboardingPersonalizationUI({ preserveStatus: true })
 }
 
-async function handleOnboardingNext({ currentStepEl }) {
+async function enterPrimaryFaceOnboardingStep({ goToStep }) {
+  const primaryStep = getOnboardingStepIndex('primary-face')
+  if (primaryStep < 0) return true
+
+  setOnboardingNavigationBusy(true)
+  if (onboardingNextBtn) onboardingNextBtn.textContent = '处理中...'
+  setOnboardingStepStatus(onboardingCameraStatus, '正在进入登记当前使用用户，请稍候...', 'loading')
+  try {
+    await waitForNextFrame()
+    goToStep(primaryStep)
+    setOnboardingStepStatus(onboardingPrimaryFaceStatus, '正在准备登记当前使用用户，请稍候...', 'loading')
+    void syncOnboardingPreview(onboardingPrimaryFacePreview, onboardingPrimaryFacePlaceholder)
+    await waitForNextFrame()
+  } finally {
+    setOnboardingNavigationBusy(false)
+    updateOnboardingPersonalizationUI()
+  }
+  return false
+}
+
+async function handleOnboardingNext({ currentStepEl, goToStep }) {
+  if (onboardingNavigationBusy) return false
   const kind = currentStepEl?.dataset?.onboardingKind
   if (kind === 'environment-mode') {
     selectOnboardingDetectionEnvironment('daylight')
     return true
   }
   if (kind === 'camera-check') {
-    if (video?.srcObject) return true
+    if (video?.srcObject) return enterPrimaryFaceOnboardingStep({ goToStep })
     await startOnboardingCamera()
     return false
   }
@@ -2206,6 +2267,7 @@ async function handleOnboardingNext({ currentStepEl }) {
 }
 
 function handleOnboardingPrev({ currentStepEl }) {
+  if (onboardingNavigationBusy) return false
   if (currentStepEl?.dataset?.onboardingKind === 'complete' && Number.isInteger(onboardingCompleteReturnStep)) {
     const returnStep = onboardingCompleteReturnStep
     onboardingCompleteReturnStep = null
@@ -2219,6 +2281,7 @@ function handleOnboardingStepChange() {
 }
 
 async function handleOnboardingComplete() {
+  if (onboardingNavigationBusy) return false
   try {
     await applyOnboardingDetectionEnvironmentChoice()
     return true
@@ -2238,6 +2301,7 @@ function refreshOnboardingPersonalizationUIThrottled(now = Date.now()) {
 }
 
 function skipOnboardingPersonalizationStep() {
+  if (onboardingNavigationBusy) return
   const kind = getCurrentOnboardingStepKind()
   if (kind === 'environment-mode') {
     selectOnboardingDetectionEnvironment('night')
@@ -3453,6 +3517,12 @@ async function beginDrinkActionTemplateTraining({ mode = 'append', kind = 'posit
   if (drinkTrainingTimers.length > 0) return { started: false, pending: true }
   detectionScheduler.markUserOperation(Date.now())
   motionActivityTracker.markActive(Date.now())
+  if (!video?.srcObject || video.readyState < 2) {
+    const errorText = '请先开启摄像头，再学习喝水动作'
+    showTimedStatusMessage(errorText, 'positive', 2000)
+    setOnboardingDrinkTemplateStatus(errorText, 'error')
+    return { started: false, error: errorText }
+  }
   showStatusMessage('正在加载喝水动作学习模型...')
   setOnboardingDrinkTemplateStatus('正在加载喝水动作学习模型...')
   const holisticModel = await ensureHolisticModelLoaded()
@@ -3462,11 +3532,18 @@ async function beginDrinkActionTemplateTraining({ mode = 'append', kind = 'posit
     setOnboardingDrinkTemplateStatus(errorText, 'error')
     return { started: false, error: errorText }
   }
-  if (!isDetectionLoopActive() || video.readyState < 2) {
-    const errorText = '请先开启摄像头，再学习喝水动作'
-    showTimedStatusMessage(errorText, 'positive', 2000)
-    setOnboardingDrinkTemplateStatus(errorText, 'error')
-    return { started: false, error: errorText }
+  if (!isDetectionLoopActive()) {
+    showStatusMessage('正在准备喝水动作采集模块...')
+    setOnboardingDrinkTemplateStatus('正在准备喝水动作采集模块...', 'loading')
+    const { faceMesh: loadedFaceMesh } = await ensureCoreDetectionModelsLoaded()
+    if (loadedFaceMesh) startDetectionLoop()
+    const detectionReady = await waitForDetectionLoopActive()
+    if (!detectionReady) {
+      const errorText = '喝水动作采集模块暂未就绪，请稍后重试'
+      showTimedStatusMessage(errorText, 'error', 3000)
+      setOnboardingDrinkTemplateStatus(errorText, 'error')
+      return { started: false, error: errorText }
+    }
   }
 
   hideStatusMessage()

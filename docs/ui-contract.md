@@ -8,6 +8,7 @@ This document lists DOM contracts that are used by the renderer, UI adapters, fl
 - The shared `video` stream is the single camera source for both onboarding previews and normal detection. Startup optimizations must keep `startOnboardingCamera()`, `syncOnboardingPreview()`, and the later `autoStartCamera()` flow compatible with an already-open stream.
 - During first-run onboarding, the main-page `videoPane` preview shell is hidden even when the selected detection environment is daylight. Onboarding preview nodes remain active and continue to use the shared `video` stream.
 - The onboarding `environment-mode` step records the user's intended detection environment, but the setting is finalized only when the user clicks `onboardingCompleteBtn`. Completion must synchronize the main-page environment indicator, settings form radio state, stored settings, camera cleanup, and the active detection mechanism.
+- The onboarding camera-check step opens the camera for preview only and must not start normal detection model loading or the main detection loop. The normal daylight detection mechanism starts after onboarding completion or regular app startup.
 
 ## Main Window Runtime Surfaces
 

@@ -98,7 +98,7 @@ export function createCameraController({
     return true
   }
 
-  async function startCamera() {
+  async function startCamera({ startDetection = true } = {}) {
     stopCamera()
     const deviceId = cameraSelect.value
     const constraints = {
@@ -122,7 +122,7 @@ export function createCameraController({
       setDiagnosticStatus('camera', 'ready', '摄像头已启动')
       emitCameraState()
       video.style.display = toggleVideo.checked ? 'block' : 'none'
-      if (getCurrentMode() === 'detect') {
+      if (startDetection && getCurrentMode() === 'detect') {
         void ensureCoreModelsLoaded().then(({ faceMesh } = {}) => {
           if (faceMesh && getCurrentMode() === 'detect' && video.srcObject) {
             startDetectionLoop()
