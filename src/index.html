@@ -291,45 +291,66 @@
                 <span>夜黑模式</span>
               </label>
             </span>
-            <p class="settings-section-description">天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测</br>无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用</p>
+            <p class="settings-section-description">天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测<br />无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用</p>
           </div>
         </div>
 
-        <div class="settings-section" data-settings-section="夜黑模式设置">
-          <h3>夜黑模式设置</h3>
-          <div class="settings-config-grid settings-config-grid-two">
-            <label class="settings-config-item">
-              <span class="settings-config-title">输入检测提醒</span>
-              <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">连续在电脑前活动达到该分钟数后提醒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">轮询间隔</span>
-              <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
-              <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">空闲阈值</span>
-              <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
-              <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">离开阈值</span>
-              <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
-              <span class="settings-config-description">系统输入空闲达到该秒数后认为离开并重置提醒</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">护眼提醒</span>
-              <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">按固定时间提醒护眼，不进入统计</span>
-            </label>
-            <label class="settings-config-item">
-              <span class="settings-config-title">喝水提醒</span>
-              <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">按固定时间提醒喝水，不进入统计</span>
-            </label>
+        <details class="settings-section settings-collapsible-section" data-settings-section="夜黑模式设置">
+          <summary class="settings-collapsible-summary">
+            <span class="settings-collapsible-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M10 2h4" />
+                <path d="M11 2v6l-5 9a3 3 0 0 0 2.6 4.5h6.8A3 3 0 0 0 18 17l-5-9V2" />
+                <path d="M8.5 14h7" />
+              </svg>
+            </span>
+            <span class="settings-collapsible-copy">
+              <h3>夜黑模式设置</h3>
+              <span>配置夜黑模式下的输入检测、护眼和喝水提醒</span>
+            </span>
+            <span class="settings-collapsible-chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </summary>
+          <div class="settings-collapsible-body">
+            <div class="settings-collapsible-content">
+              <div class="settings-config-grid settings-config-grid-two">
+              <label class="settings-config-item">
+                <span class="settings-config-title">输入检测提醒</span>
+                <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
+                <span class="settings-config-description">连续在电脑前活动达到该分钟数后提醒</span>
+              </label>
+              <label class="settings-config-item">
+                <span class="settings-config-title">轮询间隔</span>
+                <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
+                <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
+              </label>
+              <label class="settings-config-item">
+                <span class="settings-config-title">空闲阈值</span>
+                <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
+                <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲</span>
+              </label>
+              <label class="settings-config-item">
+                <span class="settings-config-title">离开阈值</span>
+                <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
+                <span class="settings-config-description">系统输入空闲达到该秒数后认为离开并重置提醒</span>
+              </label>
+              <label class="settings-config-item">
+                <span class="settings-config-title">护眼提醒</span>
+                <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
+                <span class="settings-config-description">按固定时间提醒护眼，不进入统计</span>
+              </label>
+              <label class="settings-config-item">
+                <span class="settings-config-title">喝水提醒</span>
+                <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
+                <span class="settings-config-description">按固定时间提醒喝水，不进入统计</span>
+              </label>
+              </div>
+            </div>
           </div>
-        </div>
+        </details>
 
         <div class="settings-section" data-settings-section="提醒频次">
           <h3>提醒频次</h3>

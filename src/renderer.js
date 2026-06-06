@@ -37,6 +37,7 @@ import { getActivityPolicy } from './lib/activity-policy.js'
 import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 import { createNightActivityDetector } from './lib/night-activity-detector.js'
 import { createOnboardingGuide } from './ui/onboarding-guide.js'
+import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -4016,6 +4017,7 @@ async function setup () {
     .catch(err => {
       logger.warn('face-api primary lock warmup failed during startup', err)
     })
+  initializeSettingsCollapsibleSections()
   attachEvents()
   recordStartupEvent('主界面事件已绑定')
   const drinkTemplatesLoadPromise = observeStartupStep('drinkTemplates', '读取喝水动作模板', async () => {
