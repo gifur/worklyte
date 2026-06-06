@@ -42,6 +42,8 @@ Page and navigation IDs are used by `src/ui/navigation.js` and `src/renderer.js`
 
 `navMain` is intentionally not part of the contract. The main page is no longer a peer navigation item; it is the top-level home view. Settings, diagnostics, statistics, and about are shown inside `secondaryPage`.
 
+Secondary content pages use the shared `motion-page-enter` class on navigation changes. Keep the `#secondaryPage > .page.motion-page-enter` animation scoped to the settings/diagnostics/statistics/about panels and respect `prefers-reduced-motion`.
+
 ## Mode Controls
 
 Used for detection/DND mode display and postponing detection:

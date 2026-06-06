@@ -298,6 +298,15 @@ describe('UI DOM contract', () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
   })
 
+  it('keeps secondary page switching animation scoped to secondary content panels', () => {
+    expect(legacyCss).toContain('@keyframes motion-secondary-panel-in')
+    expect(legacyCss).toContain('#secondaryPage > .page.motion-page-enter')
+    expect(legacyCss).toContain('transform: translateY(12px);')
+    expect(legacyCss).toContain('animation: motion-secondary-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;')
+    expect(legacyCss).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(legacyCss).toContain('.page.motion-page-enter,')
+  })
+
   it('keeps sitting detection settings in the shared collapsible two-column pattern', () => {
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']sitTimeoutMin["'][\s\S]*?name=["']sitFaceHeightRatioThreshold["'][\s\S]*?name=["']sitTorsoRatioThreshold["'][\s\S]*?name=["']sitKneeHipRatioThreshold["'][\s\S]*?name=["']sitConfirmMs["'][\s\S]*?name=["']sitReleaseMs["'][\s\S]*?<\/details>/)
     expect(indexHtml).toContain('settings-collapsible-icon-warning')

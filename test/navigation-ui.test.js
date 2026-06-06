@@ -50,6 +50,7 @@ describe('navigation adapter', () => {
     await navigation.showPage('statsPage')
 
     expect(pages.statsPage.classList.contains('active')).toBe(true)
+    expect(pages.statsPage.classList.contains('motion-page-enter')).toBe(true)
     expect(pages.settingsPage.classList.contains('active')).toBe(false)
     expect(navItems.statsPage.classList.contains('active')).toBe(true)
     expect(onStatsPageSelected).toHaveBeenCalledTimes(1)
@@ -173,12 +174,15 @@ describe('navigation adapter', () => {
 
     expect(mainPage.classList.contains('active')).toBe(false)
     expect(secondaryPage.classList.contains('active')).toBe(true)
+    expect(secondaryPage.classList.contains('motion-page-enter')).toBe(true)
     expect(pages.settingsPage.classList.contains('active')).toBe(true)
+    expect(pages.settingsPage.classList.contains('motion-page-enter')).toBe(true)
     expect(onSettingsPageSelected).toHaveBeenCalledTimes(1)
 
     await backButton.listeners.click()
 
     expect(mainPage.classList.contains('active')).toBe(true)
+    expect(mainPage.classList.contains('motion-page-enter')).toBe(true)
     expect(secondaryPage.classList.contains('active')).toBe(false)
   })
 

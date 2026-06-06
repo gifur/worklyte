@@ -80,6 +80,17 @@ select:focus-visible {
   }
 }
 
+@keyframes motion-secondary-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .status-message {
   position: fixed;
   top: 20px;
@@ -273,6 +284,11 @@ select:focus-visible {
 
 .page.motion-page-enter {
   animation: motion-opacity-in var(--motion-page-duration) ease both;
+}
+
+#secondaryPage > .page.motion-page-enter {
+  transform-origin: top center;
+  animation: motion-secondary-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 #mainPage.page.active {
