@@ -974,6 +974,35 @@
           </div>
           <p class="onboarding-desc onboarding-desc-compact">同时支持勿扰、延后监测、后台静默运行等模式，使用更随心</p>
         </section>
+        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="environment-mode" hidden>
+          <h2 class="onboarding-title">检测环境模式</h2>
+          <p class="onboarding-desc">Worklyte 支持根据用户是否具备使用摄像头的条件，设计了两种使用模式：</p>
+          <div class="onboarding-mode-grid">
+            <article class="onboarding-mode-card onboarding-mode-card-daylight">
+              <h3 class="onboarding-mode-title">
+                <span class="onboarding-mode-icon" aria-hidden="true">
+                  <svg class="environment-indicator-icon" viewBox="0 0 1217 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M558.08 460.8q16.384 31.744 16.384 70.656 0 33.792-12.8 62.976t-34.304 51.2-50.688 34.816-62.976 12.8-63.488-12.8-51.2-34.816-34.304-51.2-12.8-62.976 12.8-62.976 34.304-51.2 51.2-34.816 63.488-12.8q35.84 0 66.048 14.336t52.736 37.888q-14.336-9.216-31.744-9.216-24.576 0-41.984 17.408t-17.408 41.984q0 23.552 17.408 40.96t41.984 17.408 41.472-17.408 16.896-40.96q0-8.192-1.024-11.264zM411.648 179.2q83.968 0 154.624 26.112t130.048 65.024 108.032 83.968 88.064 83.968 70.656 65.024 56.832 26.112q-25.6 0-56.832 26.112t-71.168 66.048-88.064 85.504-107.52 85.504-130.048 66.048-154.624 26.112-155.648-26.112-132.608-66.048-110.592-85.504-89.088-85.504-69.632-66.048-50.688-26.112q20.48 0 50.688-26.112t69.632-65.024 89.088-83.968 110.592-83.968 132.608-65.024 155.648-26.112zM411.648 756.736q47.104 0 88.064-17.408t71.68-48.128 48.128-71.68 17.408-88.064q0-46.08-17.408-87.04t-48.128-71.68-71.68-48.64-88.064-17.92q-46.08 0-87.04 17.92t-71.68 48.64-48.64 71.68-17.92 87.04q0 47.104 17.92 88.064t48.64 71.68 71.68 48.128 87.04 17.408z" fill="#0a89ff"></path>
+                  </svg>
+                </span>
+                <span>天亮模式</span>
+              </h3>
+              <p>该模式要求电脑已安装并允许使用摄像头。通过摄像头捕获的画面来检测用户主体是否存在，检测用户是否有眨眼动作，识别用户是否正在喝水（通过录入喝水样本更精准），从而能够灵活、准确地在一定时间内及时对用户进行眨眼、喝水、起身活动等健康提醒</p>
+            </article>
+            <article class="onboarding-mode-card onboarding-mode-card-night">
+              <h3 class="onboarding-mode-title">
+                <span class="onboarding-mode-icon" aria-hidden="true">
+                  <svg class="environment-indicator-icon" viewBox="0 0 1219 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M407.552 635.904q83.968 0 140.8-14.336t98.816-36.352 76.8-47.104 74.752-47.104 91.648-36.352 129.536-14.336q-25.6 0-56.832 24.064t-71.168 60.416-88.576 78.336-107.52 78.336-130.048 60.416-155.136 24.064-156.16-24.064-133.12-60.416-110.592-78.336-89.088-78.336-69.632-60.416-50.688-24.064q71.68 0 121.344 14.336t89.088 36.352 74.752 47.104 78.848 47.104 100.864 36.352 141.312 14.336z" fill="#ef4343"></path>
+                  </svg>
+                </span>
+                <span>夜黑模式</span>
+              </h3>
+              <p>该模式下无需使用摄像头。通过检测用户是否有在操作电脑（比如移动鼠标、点击、敲击键盘等），来判断用户是否在持续工作，从而根据情况定期进行眨眼、喝水、起身活动等健康提醒。因无法获取人的活动图像等，提醒功能相比天亮模式比较有限</p>
+            </article>
+          </div>
+          <p class="onboarding-desc onboarding-desc-compact">根据上述情况考虑您对应用的使用模式，点击下一步将选择天亮模式进行摄像头相关的配置。点击暂时跳过将进入到夜黑模式。（后续可以在应用设置中进行模式的切换）</p>
+        </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">隐私安全说明</h2>
           <p class="onboarding-desc">Worklyte 的天亮模式将会依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用</p>
@@ -1024,8 +1053,8 @@
       <div class="onboarding-actions">
         <button id="onboardingPrevBtn" class="secondary" type="button">上一步</button>
         <span class="onboarding-action-spacer" aria-hidden="true"></span>
-        <button id="onboardingNextBtn" class="primary" type="button">下一步</button>
         <button id="onboardingSkipBtn" class="secondary" type="button" hidden>暂时跳过</button>
+        <button id="onboardingNextBtn" class="primary" type="button">下一步</button>
         <button id="onboardingCompleteBtn" class="primary" type="button" hidden>开始使用</button>
       </div>
     </div>

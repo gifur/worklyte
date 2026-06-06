@@ -143,4 +143,29 @@ describe('onboarding guide controller', () => {
     expect(onPrev).toHaveBeenCalled()
     expect(guide.getCurrentStep()).toBe(1)
   })
+
+  it('runs completion hooks before persisting completion and can abort completion', async () => {
+    const modal = elementStub()
+    const setStoreItem = vi.fn().mockResolvedValue(true)
+    const onComplete = vi.fn().mockResolvedValue(false)
+    const guide = createOnboardingGuide({
+      modal,
+      steps: [elementStub()],
+      completeBtn: elementStub(),
+      storeKey: 'worklyte.onboardingGuideCompleted',
+      setStoreItem,
+      onComplete
+    })
+
+    guide.attach()
+    guide.show()
+    await guide.complete()
+
+    expect(onComplete).toHaveBeenCalledWith({
+      currentStep: 0,
+      currentStepEl: expect.anything()
+    })
+    expect(setStoreItem).not.toHaveBeenCalled()
+    expect(modal.hidden).toBe(false)
+  })
 })

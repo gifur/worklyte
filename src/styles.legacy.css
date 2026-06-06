@@ -1565,6 +1565,65 @@ select:focus-visible {
   line-height: 1.35;
 }
 
+.onboarding-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.onboarding-mode-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.onboarding-mode-card-night {
+  background: hsl(var(--muted) / 0.72);
+}
+
+.onboarding-mode-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.onboarding-mode-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: hsl(var(--muted));
+}
+
+.onboarding-mode-card-daylight .onboarding-mode-icon {
+  background: hsl(var(--accent));
+}
+
+.onboarding-mode-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.onboarding-mode-card p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.88rem;
+  line-height: 1.68;
+}
+
 .onboarding-camera-image {
   display: block;
   width: 100%;
@@ -1675,6 +1734,10 @@ select:focus-visible {
   }
 
   .onboarding-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .onboarding-mode-grid {
     grid-template-columns: 1fr;
   }
 

@@ -11,6 +11,7 @@ export function createOnboardingGuide({
   onStepChange,
   onNext,
   onPrev,
+  onComplete,
   logger = console
 } = {}) {
   let currentStep = 0
@@ -109,6 +110,13 @@ export function createOnboardingGuide({
   }
 
   async function complete() {
+    if (onComplete) {
+      const result = await onComplete({
+        currentStep,
+        currentStepEl: steps[currentStep]
+      })
+      if (result === false) return
+    }
     try {
       if (storeKey && setStoreItem) await setStoreItem(storeKey, true)
     } catch (err) {

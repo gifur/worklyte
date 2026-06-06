@@ -429,6 +429,7 @@ const onboardingGuide = createOnboardingGuide({
   onStepChange: handleOnboardingStepChange,
   onNext: handleOnboardingNext,
   onPrev: handleOnboardingPrev,
+  onComplete: handleOnboardingComplete,
   logger
 })
 const limitedLogger = createRateLimitedLogger(logger)
@@ -563,8 +564,9 @@ function updateDetectionEnvironmentUI() {
   if (sitStatusRow) sitStatusRow.hidden = night
   if (drinkTemplateSummaryEl) drinkTemplateSummaryEl.hidden = night
   if (videoPane) {
-    videoPane.hidden = night
-    videoPane.setAttribute?.('aria-hidden', String(night))
+    const hideVideoPane = night || isOnboardingSessionActive()
+    videoPane.hidden = hideVideoPane
+    videoPane.setAttribute?.('aria-hidden', String(hideVideoPane))
   }
   if (cameraSelect) cameraSelect.disabled = night
   if (mainControlsMenuBtn) {
@@ -1017,6 +1019,7 @@ const detectionScheduler = createDetectionScheduler()
 let lastOnboardingPersonalizationRefreshAt = 0
 let onboardingCompleteReturnStep = null
 let onboardingSessionActive = false
+let onboardingSelectedDetectionEnvironment = null
 let onboardingPrimaryFaceLockInProgress = false
 let onboardingPrimaryFaceStatusHoldUntil = 0
 
@@ -1894,6 +1897,23 @@ function setOnboardingStepStatus(element, message, tone = '') {
   element.classList.toggle('error', tone === 'error')
 }
 
+function selectOnboardingDetectionEnvironment(environment) {
+  if (!['daylight', 'night'].includes(environment)) return
+  onboardingSelectedDetectionEnvironment = environment
+}
+
+async function applyOnboardingDetectionEnvironmentChoice() {
+  const detectionEnvironment = onboardingSelectedDetectionEnvironment || settings.detectionEnvironment || DEFAULTS.detectionEnvironment
+  settings = normalizeSettings({ ...settings, detectionEnvironment }, DEFAULTS)
+  populateSettingsForm()
+  if (detectionEnvironment === 'night' && video?.srcObject) {
+    logger.info('[ONBOARDING] Night mode selected after camera was opened; stopping camera during environment sync')
+  }
+  await saveSettings()
+  syncDetectionEnvironment('onboarding-complete')
+  populateSettingsForm()
+}
+
 function setOnboardingPrimaryFaceStatus(message, tone = '', { holdMs = 0 } = {}) {
   setOnboardingStepStatus(onboardingPrimaryFaceStatus, message, tone)
   onboardingPrimaryFaceStatusHoldUntil = holdMs > 0 ? Date.now() + holdMs : 0
@@ -2037,7 +2057,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   syncOnboardingPreviews()
 
   if (onboardingSkipBtn) {
-    const skipVisible = ['camera-check', 'primary-face', 'drink-template'].includes(kind)
+    const skipVisible = ['environment-mode', 'camera-check', 'primary-face', 'drink-template'].includes(kind)
     onboardingSkipBtn.hidden = !skipVisible
     onboardingSkipBtn.disabled = (kind === 'drink-template' && (drinkTrainingActive || drinkTrainingTimers.length > 0)) ||
       (kind === 'primary-face' && onboardingPrimaryFaceLockInProgress)
@@ -2165,6 +2185,10 @@ async function recordDrinkTemplateFromOnboarding() {
 
 async function handleOnboardingNext({ currentStepEl }) {
   const kind = currentStepEl?.dataset?.onboardingKind
+  if (kind === 'environment-mode') {
+    selectOnboardingDetectionEnvironment('daylight')
+    return true
+  }
   if (kind === 'camera-check') {
     if (video?.srcObject) return true
     await startOnboardingCamera()
@@ -2194,6 +2218,17 @@ function handleOnboardingStepChange() {
   updateOnboardingPersonalizationUI()
 }
 
+async function handleOnboardingComplete() {
+  try {
+    await applyOnboardingDetectionEnvironmentChoice()
+    return true
+  } catch (err) {
+    logger.warn('Failed to apply onboarding detection environment', err)
+    showTimedStatusMessage('应用检测模式失败，请重试', 'error', 3000)
+    return false
+  }
+}
+
 function refreshOnboardingPersonalizationUIThrottled(now = Date.now()) {
   if (!onboardingGuideEl || onboardingGuideEl.hidden) return
   if (!['primary-face', 'drink-template'].includes(getCurrentOnboardingStepKind())) return
@@ -2204,7 +2239,11 @@ function refreshOnboardingPersonalizationUIThrottled(now = Date.now()) {
 
 function skipOnboardingPersonalizationStep() {
   const kind = getCurrentOnboardingStepKind()
-  if (kind === 'camera-check') {
+  if (kind === 'environment-mode') {
+    selectOnboardingDetectionEnvironment('night')
+    onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
+    onboardingGuide.goToLastStep()
+  } else if (kind === 'camera-check') {
     onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
     onboardingGuide.goToLastStep()
   } else if (kind === 'primary-face') {
@@ -4076,12 +4115,15 @@ async function setup () {
   if (!onboardingCompleted) {
     await observeStartupStep('onboardingGuide', '新手向导流程', async () => {
       onboardingSessionActive = true
+      onboardingSelectedDetectionEnvironment = null
+      updateDetectionEnvironmentUI()
       hideStartupOverlay()
       try {
         await onboardingGuide.maybeShow()
       } finally {
         onboardingSessionActive = false
         resetPostOnboardingHealthTimers()
+        updateDetectionEnvironmentUI()
         showStartupOverlay()
       }
     })
