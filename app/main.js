@@ -615,6 +615,14 @@ ipcMain.handle('restart-onboarding', () => {
   return true
 })
 
+ipcMain.handle('restart-app', () => {
+  logger.info('Restarting app')
+  app.relaunch()
+  appIsQuiting = true
+  app.quit()
+  return true
+})
+
 ipcMain.handle('get-package-info', () => {
   return {
     name: packageJson.name,

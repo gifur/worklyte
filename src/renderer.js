@@ -563,6 +563,10 @@ function isNightEnvironment() {
   return (settings.detectionEnvironment || DEFAULTS.detectionEnvironment) === 'night'
 }
 
+function shouldHideVideoPane(night = isNightEnvironment()) {
+  return night || isOnboardingSessionActive() || !toggleVideo?.checked
+}
+
 function updateDetectionEnvironmentUI() {
   const night = isNightEnvironment()
   if (detectionEnvironmentIndicator) {
@@ -580,7 +584,7 @@ function updateDetectionEnvironmentUI() {
   if (sitStatusRow) sitStatusRow.hidden = night
   if (drinkTemplateSummaryEl) drinkTemplateSummaryEl.hidden = night
   if (videoPane) {
-    const hideVideoPane = night || isOnboardingSessionActive()
+    const hideVideoPane = shouldHideVideoPane(night)
     videoPane.hidden = hideVideoPane
     videoPane.setAttribute?.('aria-hidden', String(hideVideoPane))
   }
@@ -743,7 +747,7 @@ function isDetectionPaused(now = Date.now()) {
 }
 
 function isOnboardingSessionActive() {
-  return onboardingSessionActive && Boolean(onboardingGuideEl && !onboardingGuideEl.hidden)
+  return onboardingSessionActive
 }
 
 function areRemindersMuted(now = Date.now()) {
@@ -1487,7 +1491,49 @@ async function runSmokeModelChecks() {
   }
 }
 
+async function handleDetectionEnvironmentChangeRequest() {
+  const selected = settingsForm?.elements?.['detectionEnvironment']?.value || settings.detectionEnvironment
+  if (selected === settings.detectionEnvironment) return
+
+  const result = await showModalDialog({
+    title: '检测环境变更',
+    message: '检测环境切换需要重启应用后生效，是否立即重启应用？',
+    buttons: [
+      { label: '取消', class: 'secondary' },
+      { label: '重启', class: 'primary' }
+    ],
+    showCheckbox: false
+  })
+
+  if (result.response !== 1) {
+    if (settingsForm?.elements?.['detectionEnvironment']) {
+      settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
+    }
+    return
+  }
+
+  try {
+    applySettingsFromForm()
+    await persistSettingsForRestart()
+    if (window.electronAPI?.restartApp) {
+      await window.electronAPI.restartApp()
+    } else {
+      window.location.reload()
+    }
+  } catch (err) {
+    logger.warn('Failed to restart after detection environment change', err)
+    showTimedStatusMessage('重启应用失败，请手动重启', 'error', 3000)
+  }
+}
+
 function attachEvents () {
+  settingsForm?.addEventListener('change', (event) => {
+    if (event.target?.name !== 'detectionEnvironment') return
+    event.stopPropagation()
+    event.stopImmediatePropagation?.()
+    void handleDetectionEnvironmentChangeRequest()
+  }, true)
+
   btnStart.addEventListener('click', async () => {
     if (btnStart.disabled) return
     if (video.srcObject) {
@@ -1585,6 +1631,7 @@ function attachEvents () {
   toggleVideo.addEventListener('change', () => {
     if (toggleVideo.checked) video.style.display = 'block'
     else video.style.display = 'none'
+    updateDetectionEnvironmentUI()
   })
 
   if (toggleOverlay) {
@@ -1928,6 +1975,17 @@ function setOnboardingNavigationBusy(busy) {
     if (onboardingPrevBtn) onboardingPrevBtn.disabled = onboardingGuide.getCurrentStep() === 0
     if (onboardingCompleteBtn) onboardingCompleteBtn.disabled = false
   }
+}
+
+async function persistSettingsForRestart() {
+  settings = normalizeSettings({ ...settings, mode: manualDndActive ? 'dnd' : 'detect' }, DEFAULTS)
+  if (window.electronAPI?.setSettings) {
+    const savedSettings = await window.electronAPI.setSettings(settings)
+    settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
+  }
+  populateSettingsForm()
+  updateAutoStartStatus()
+  hasUnsavedSettingsChanges = false
 }
 
 function selectOnboardingDetectionEnvironment(environment) {

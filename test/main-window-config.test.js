@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const mainJs = readFileSync(resolve(process.cwd(), 'app/main.js'), 'utf8')
+const preloadJs = readFileSync(resolve(process.cwd(), 'app/preload.js'), 'utf8')
 
 describe('main window configuration', () => {
   it('keeps the requested title bar background color', () => {
@@ -28,6 +29,14 @@ describe('main window configuration', () => {
     expect(mainJs).toContain("ipcMain.handle('restart-onboarding'")
     expect(mainJs).toContain('store.set(ONBOARDING_GUIDE_COMPLETED_KEY, false)')
     expect(mainJs).toContain('store.set(RESTART_ONBOARDING_REQUESTED_KEY, true)')
+    expect(mainJs).toContain('app.relaunch()')
+  })
+
+  it('can restart the app without resetting onboarding state', () => {
+    expect(preloadJs).toContain('restartApp: async () =>')
+    expect(preloadJs).toContain("ipcRenderer.invoke('restart-app')")
+    expect(mainJs).toContain("ipcMain.handle('restart-app'")
+    expect(mainJs).toContain("logger.info('Restarting app')")
     expect(mainJs).toContain('app.relaunch()')
   })
 })

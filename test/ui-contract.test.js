@@ -95,6 +95,11 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<video\b[^>]*\bid=["']video["'][^>]*\bautoplay\b[^>]*\bplaysinline\b[^>]*\bmuted\b/)
     expect(hasId(indexHtml, 'videoPane')).toBe(true)
     expect(indexHtml).toMatch(/<canvas\b[^>]*\bid=["']overlay["']/)
+    expect(rendererJs).toContain('function shouldHideVideoPane')
+    expect(rendererJs).toContain('function isOnboardingSessionActive()')
+    expect(rendererJs).toContain('return onboardingSessionActive')
+    expect(rendererJs).toContain('!toggleVideo?.checked')
+    expect(rendererJs).toContain('updateDetectionEnvironmentUI()')
   })
 
   it('keeps mode, status, diagnostics, and dialog ids', () => {
@@ -256,6 +261,9 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\btype=["']radio["'])(?=[^>]*\bname=["']detectionEnvironment["'])(?=[^>]*\bvalue=["']night["'])[^>]*>/)
     expect(indexHtml).toContain('environment-segmented')
     expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
+    expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
+    expect(rendererJs).toContain('检测环境切换需要重启应用后生效，是否立即重启应用？')
+    expect(rendererJs).toContain('window.electronAPI?.restartApp')
     expect(indexHtml).toContain('天亮模式：使用摄像头视觉检测')
     expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
