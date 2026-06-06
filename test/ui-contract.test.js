@@ -112,7 +112,6 @@ describe('UI DOM contract', () => {
       'statusActivity',
       'statusWorkTime',
       'startupObservationCard',
-      'startupObservationToggle',
       'startupObservationBody',
       'startupObservationDetails',
       'startupObservationTimeline',
@@ -179,14 +178,15 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/\bid=["']drinkTemplateSummary["'][^>]*\bclass=["'][^"']*\bdrink-template-summary\b/)
     expect(indexHtml).toMatch(/<article\b[^>]*\bclass=["'][^"']*\bstatus-card-wide\b[^"']*["'][^>]*>\s*<h2>工作时间统计<\/h2>/)
     expect(indexHtml).toContain('worktime-progress-list')
-    expect(indexHtml).toMatch(/<article\b(?=[^>]*\bid=["']startupObservationCard["'])(?=[^>]*\bhidden\b)[^>]*>/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bid=["']startupObservationCard["'])(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bhidden\b)(?![^>]*\bopen\b)[^>]*>/)
     expect(indexHtml.indexOf('id="startupObservationCard"')).toBeGreaterThan(indexHtml.indexOf('id="diagnosticsDetails"'))
     expect(indexHtml.indexOf('id="startupObservationCard"')).toBeLessThan(indexHtml.indexOf('id="statsPage"'))
     expect(indexHtml.indexOf('id="startupObservationCard"')).toBeGreaterThan(indexHtml.indexOf('<section id="diagnosticsPage"'))
     expect(indexHtml).toContain('startup-observation-card')
-    expect(indexHtml).toContain('startup-observation-header')
-    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']startupObservationToggle["'])(?=[^>]*\baria-expanded=["']true["'])(?=[^>]*\baria-controls=["']startupObservationBody["'])[^>]*>/)
+    expect(indexHtml).not.toContain('id="startupObservationToggle"')
+    expect(indexHtml).toMatch(/<summary\b[^>]*\bclass=["'][^"']*\bsettings-collapsible-summary\b[^"']*["'][^>]*>[\s\S]*?<h3>启动观察<\/h3>/)
     expect(indexHtml).toContain('startup-observation-body')
+    expect(indexHtml).toMatch(/\bid=["']startupObservationBody["'][^>]*\bclass=["'][^"']*\bsettings-collapsible-body\b/)
     expect(indexHtml).toContain('startup-observation-timeline')
     expect(indexHtml).toMatch(/\bid=["']statusActivity["'][^>]*\bclass=["'][^"']*\bactivity-summary\b/)
     ;[
@@ -253,6 +253,9 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('天亮模式：使用摄像头视觉检测')
     expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']喝水检测设置["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>/)
     expect(indexHtml).toContain('settings-collapsible-summary')
     expect(indexHtml).toContain('settings-collapsible-body')
     expect(indexHtml).toContain('settings-collapsible-content')
@@ -277,15 +280,14 @@ describe('UI DOM contract', () => {
     const sectionNames = [
       '检测环境',
       '夜黑模式设置',
-      '提醒频次',
       '眨眼检测设置',
       '喝水检测设置',
       '久坐检测设置',
       '通用检测设置',
-      '高级辅助：检测稳定性',
+      '工作时间设置',
       '窗口行为',
-      '高级选项',
-      '工作时间设置'
+      '高级辅助：检测稳定性',
+      '高级选项'
     ]
     const positions = sectionNames.map(name => {
       const position = indexHtml.indexOf(`data-settings-section="${name}"`)
@@ -294,6 +296,31 @@ describe('UI DOM contract', () => {
     })
 
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
+  it('keeps sitting detection settings in the shared collapsible two-column pattern', () => {
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']sitTimeoutMin["'][\s\S]*?name=["']sitFaceHeightRatioThreshold["'][\s\S]*?name=["']sitTorsoRatioThreshold["'][\s\S]*?name=["']sitKneeHipRatioThreshold["'][\s\S]*?name=["']sitConfirmMs["'][\s\S]*?name=["']sitReleaseMs["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toContain('settings-collapsible-icon-warning')
+  })
+
+  it('keeps blink detection settings in the shared collapsible two-column pattern', () => {
+    expect(indexHtml).not.toContain('data-settings-section="提醒频次"')
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']blinkTimeoutSec["'][\s\S]*?name=["']earThreshold["'][\s\S]*?<\/details>/)
+  })
+
+  it('keeps drink detection settings in the shared collapsible two-column pattern', () => {
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']喝水检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']drinkTimeoutMin["'][\s\S]*?name=["']drinkDistanceThresholdPx["'][\s\S]*?<div class=["'][^"']*\bpreference-list\b[^"']*\bdrink-assist-preference-list\b[^"']*["'][\s\S]*?name=["']enableObjectDrinkAssist["'][\s\S]*?id=["']drinkTemplateStatus["'][\s\S]*?<\/details>/)
+  })
+
+  it('keeps stability assist settings in the shared collapsible pattern below window behavior', () => {
+    expect(indexHtml.indexOf('data-settings-section="窗口行为"')).toBeLessThan(indexHtml.indexOf('data-settings-section="高级辅助：检测稳定性"'))
+    expect(indexHtml.indexOf('data-settings-section="高级辅助：检测稳定性"')).toBeLessThan(indexHtml.indexOf('data-settings-section="高级选项"'))
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']高级辅助：检测稳定性["'])[^>]*>[\s\S]*?<div class=["']preference-list["'][\s\S]*?name=["']eyeBasedBlinkDetection["'][\s\S]*?name=["']presenceStateStabilization["'][\s\S]*?name=["']enable3dEarWeighting["'][\s\S]*?<\/details>/)
+  })
+
+  it('keeps work time settings in the shared collapsible two-column pattern', () => {
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']工作时间设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']workTimeMorningStart["'][\s\S]*?name=["']workTimeMorningEnd["'][\s\S]*?name=["']workTimeAfternoonStart["'][\s\S]*?name=["']workTimeAfternoonEnd["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toContain('settings-collapsible-icon-primary')
   })
 
   it('keeps window behavior controls in the preference row contract', () => {
@@ -401,6 +428,12 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     ;['day', 'week', 'month', 'quarter', 'year'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
+    expect(legacyCss).toContain('.stats-controls #refreshStats')
+    expect(legacyCss).toContain('.stats-controls #resetAllStats')
+    expect(legacyCss).toContain('background: #0a89ff;')
+    expect(legacyCss).toContain('box-shadow: 0 8px 20px rgb(10 137 255 / 0.22);')
+    expect(legacyCss).toContain('background: hsl(var(--destructive));')
+    expect(legacyCss).toContain('transform: translateY(-1px);')
     expect(indexHtml.indexOf('class="stats-chart"')).toBeLessThan(indexHtml.indexOf('class="stats-details"'))
   })
 
@@ -464,6 +497,8 @@ describe('UI DOM contract', () => {
   it('keeps night mode settings as a collapsible settings panel', () => {
     expect(legacyCss).toContain('.settings-collapsible-section')
     expect(legacyCss).toContain('.settings-collapsible-summary')
+    expect(legacyCss).toContain('.settings-collapsible-icon-warning')
+    expect(legacyCss).toContain('.settings-collapsible-icon-primary')
     expect(legacyCss).toContain('grid-template-columns: auto minmax(0, 1fr) auto;')
     expect(legacyCss).toContain('.settings-collapsible-section:not([open]) .settings-collapsible-summary:hover')
     expect(legacyCss).toContain('background: hsl(var(--muted) / 0.72);')
@@ -474,6 +509,8 @@ describe('UI DOM contract', () => {
     expect(legacyCss).toContain('.settings-collapsible-body')
     expect(legacyCss).toContain('transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;')
     expect(legacyCss).toContain('.settings-collapsible-content')
+    expect(legacyCss).toContain('.drink-assist-preference-list')
+    expect(legacyCss).toContain('margin: 22px 0;')
     expect(legacyCss).toContain('transform: translateY(-8px);')
     expect(legacyCss).toContain('@media (prefers-reduced-motion: reduce)')
     expect(legacyCss).toContain('border-top: 1px solid hsl(var(--border));')

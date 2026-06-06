@@ -465,6 +465,12 @@ select:focus-visible {
   color: hsl(var(--success));
   flex: none;
 }
+.settings-collapsible-icon-warning {
+  color: hsl(var(--warning));
+}
+.settings-collapsible-icon-primary {
+  color: hsl(var(--primary));
+}
 .settings-collapsible-icon svg,
 .settings-collapsible-chevron svg {
   width: 24px;
@@ -628,6 +634,9 @@ select:focus-visible {
 .preference-list {
   display: grid;
   gap: 12px;
+}
+.drink-assist-preference-list {
+  margin: 22px 0;
 }
 .preference-row {
   display: flex;
@@ -2296,39 +2305,10 @@ button.secondary:disabled {
 }
 .startup-observation-card {
   grid-column: 1 / -1;
-  grid-template-rows: auto 1fr;
-  gap: 16px;
 }
-.startup-observation-card-collapsed {
-  min-height: auto;
-}
-.startup-observation-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.startup-observation-toggle {
-  flex: 0 0 auto;
-  min-width: 64px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-foreground));
-  cursor: pointer;
-  padding: 7px 12px;
-  font-size: 0.86rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-.startup-observation-toggle:hover {
-  border-color: hsl(var(--primary) / 0.42);
-  background: hsl(var(--accent));
-}
-.startup-observation-body {
+.startup-observation-card .settings-collapsible-content {
   display: grid;
   gap: 14px;
-  min-width: 0;
 }
 .startup-observation-details,
 .startup-observation-timeline {
@@ -2439,6 +2419,48 @@ video,
   align-items: center;
   margin-bottom: 24px;
   flex-wrap: wrap;
+}
+
+.stats-controls #refreshStats,
+.stats-controls #resetAllStats {
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 12px 18px;
+  cursor: pointer;
+  font-size: inherit;
+  font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.stats-controls #refreshStats {
+  background: #0a89ff;
+  border-color: #0a89ff;
+  color: #fff;
+  box-shadow: 0 8px 20px rgb(10 137 255 / 0.22);
+}
+
+.stats-controls #resetAllStats {
+  background: hsl(var(--destructive));
+  border-color: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  box-shadow: 0 8px 20px hsl(var(--destructive) / 0.18);
+}
+
+.stats-controls #refreshStats:hover,
+.stats-controls #resetAllStats:hover {
+  transform: translateY(-1px);
+}
+
+.stats-controls #refreshStats:hover {
+  background: #087be6;
+  border-color: #087be6;
+  box-shadow: 0 10px 24px rgb(10 137 255 / 0.28);
+}
+
+.stats-controls #resetAllStats:hover {
+  background: hsl(0 74% 52%);
+  border-color: hsl(0 74% 52%);
+  box-shadow: 0 10px 24px hsl(var(--destructive) / 0.22);
 }
 
 .date-filter,

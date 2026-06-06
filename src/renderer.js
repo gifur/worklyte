@@ -90,8 +90,6 @@ const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const startupObservationCard = document.getElementById('startupObservationCard')
-const startupObservationToggle = document.getElementById('startupObservationToggle')
-const startupObservationBody = document.getElementById('startupObservationBody')
 const startupObservationDetails = document.getElementById('startupObservationDetails')
 const startupObservationTimeline = document.getElementById('startupObservationTimeline')
 const drinkTemplateSummaryEl = document.getElementById('drinkTemplateSummary')
@@ -131,18 +129,6 @@ function showStartupOverlay() {
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
-
-function setStartupObservationCollapsed(collapsed) {
-  if (!startupObservationCard || !startupObservationToggle || !startupObservationBody) return
-  startupObservationCard.classList.toggle('startup-observation-card-collapsed', collapsed)
-  startupObservationBody.hidden = collapsed
-  startupObservationToggle.setAttribute('aria-expanded', String(!collapsed))
-  startupObservationToggle.textContent = collapsed ? '展开' : '收起'
-}
-
-startupObservationToggle?.addEventListener('click', () => {
-  setStartupObservationCollapsed(startupObservationToggle.getAttribute('aria-expanded') !== 'false')
-})
 
 const startupClock = {
   originWallMs: Date.now() - (globalThis.performance?.now?.() || 0),

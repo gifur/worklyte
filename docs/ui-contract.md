@@ -56,7 +56,7 @@ Used for detection/DND mode display and postponing detection:
 
 Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status updates:
 
-`startupObservationCard` is intentionally appended after `diagnosticsDetails` inside `diagnosticsPage`; keep the startup observation DOM in the diagnostics panel, not on the main page.
+`startupObservationCard` is intentionally appended after `diagnosticsDetails` inside `diagnosticsPage`; keep the startup observation DOM in the diagnostics panel, not on the main page. It uses the shared `details.settings-collapsible-section` pattern and must remain collapsed by default at startup.
 
 - `statusPresence`
 - `statusFocus`
@@ -67,7 +67,6 @@ Used by `src/ui/main-view.js`, `src/lib/diagnostics-ui.js`, and runtime status u
 - `statusActivity`
 - `statusWorkTime`
 - `startupObservationCard`
-- `startupObservationToggle`
 - `startupObservationBody`
 - `startupObservationDetails`
 - `startupObservationTimeline`
@@ -90,17 +89,16 @@ The settings page currently presents sections in this order:
 
 - `检测环境`
 - `夜黑模式设置`
-- `提醒频次`
 - `眨眼检测设置`
 - `喝水检测设置`
 - `久坐检测设置`
 - `通用检测设置`
-- `高级辅助：检测稳定性`
-- `窗口行为`
-- `高级选项`
 - `工作时间设置`
+- `窗口行为`
+- `高级辅助：检测稳定性`
+- `高级选项`
 
-`夜黑模式设置` is a collapsible settings panel implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern.
+`夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, `高级辅助：检测稳定性`, and `工作时间设置` are collapsible settings panels implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern. Configuration fields inside `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `工作时间设置` use `settings-config-grid settings-config-grid-two` for a two-column layout on desktop. The general `提醒频次` section no longer exists; `blinkTimeoutSec`, `drinkTimeoutMin`, and `sitTimeoutMin` live as the first fields in their corresponding detection settings sections.
 
 The `检测环境` and `窗口行为` sections use segmented radio controls for `detectionEnvironment` and `closeAction`. The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings. Keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
 
