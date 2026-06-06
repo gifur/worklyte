@@ -336,6 +336,10 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('class="preference-list"')
     expect(indexHtml).toContain('class="switch-control"')
     expect(indexHtml).toContain('class="preference-segmented"')
+    expect(legacyCss).toContain('.preference-row:hover,')
+    expect(legacyCss).toContain('.preference-row:focus-within')
+    expect(legacyCss).toContain('background: hsl(var(--muted) / 0.72);')
+    expect(legacyCss).toContain('transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;')
     ;[
       '开机自启',
       '静默启动',
