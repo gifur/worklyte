@@ -2933,13 +2933,13 @@ function renderStartupFallbackMessage(message, remainingSec) {
 
   const hintEl = document.createElement('span')
   hintEl.className = 'startup-fallback-message-hint'
-  hintEl.textContent = '点击“取消”将继续使用天亮模式，检测状态会显示为“-”。'
+  hintEl.textContent = '点击“取消”将继续使用天亮模式'
 
   confirmMessageEl.append(reasonEl, countdownEl, hintEl)
 }
 
 function getStartupFallbackMessage(message, remainingSec) {
-  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”将继续使用天亮模式，检测状态会显示为“-”。`
+  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”将继续使用天亮模式`
 }
 
 async function confirmStartupDetectionEnvironmentFallback(message) {
