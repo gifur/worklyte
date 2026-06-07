@@ -24,6 +24,10 @@
   --surface-solid: hsl(var(--card));
   --shadow-card: 0 1px 2px hsl(220 20% 10% / 0.05), 0 12px 32px hsl(220 20% 10% / 0.06);
   --shadow-popover: 0 24px 60px hsl(220 20% 10% / 0.16);
+  --tooltip-background: hsl(var(--card));
+  --tooltip-foreground: hsl(var(--foreground));
+  --tooltip-border: hsl(var(--border));
+  --tooltip-shadow: 0 8px 22px hsl(220 20% 10% / 0.12);
   --motion-page-duration: 200ms;
   --motion-local-duration: 150ms;
 }
@@ -1289,9 +1293,10 @@ select:focus-visible {
   bottom: calc(100% + 10px);
   width: max-content;
   padding: 6px 8px;
-  border-radius: 2px;
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
+  border: 1px solid var(--tooltip-border);
+  border-radius: 4px;
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
   font-size: 0.82rem;
   font-weight: 400;
   line-height: 1.2;
@@ -1305,7 +1310,7 @@ select:focus-visible {
   content: "";
   bottom: calc(100% + 5px);
   border: 5px solid transparent;
-  border-top-color: hsl(var(--foreground));
+  border-top-color: var(--tooltip-background);
   transform: translate(-50%, 0);
 }
 .environment-indicator[data-tooltip]::before,
@@ -1444,9 +1449,10 @@ select:focus-visible {
   bottom: calc(100% + 10px);
   width: max-content;
   padding: 6px 8px;
-  border-radius: 2px;
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
+  border: 1px solid var(--tooltip-border);
+  border-radius: 4px;
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
   font-size: 0.82rem;
   font-weight: 400;
   line-height: 1.2;
@@ -1460,7 +1466,7 @@ select:focus-visible {
   content: "";
   bottom: calc(100% + 5px);
   border: 5px solid transparent;
-  border-top-color: hsl(var(--foreground));
+  border-top-color: var(--tooltip-background);
   transform: translate(-50%, 0);
 }
 .settings-hub-button[data-tooltip]::before,
@@ -1473,7 +1479,7 @@ select:focus-visible {
   top: calc(100% + 5px);
   bottom: auto;
   border-top-color: transparent;
-  border-bottom-color: hsl(var(--foreground));
+  border-bottom-color: var(--tooltip-background);
 }
 .delay-cycle-button[data-tooltip]:hover::before,
 .delay-cycle-button[data-tooltip]:hover::after,
@@ -2368,10 +2374,11 @@ select:focus-visible {
   width: max-content;
   max-width: 180px;
   padding: 7px 9px;
+  border: 1px solid var(--tooltip-border);
   border-radius: var(--radius);
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
-  box-shadow: var(--shadow-card);
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  box-shadow: var(--tooltip-shadow);
   font-size: 0.82rem;
   font-weight: 400;
   line-height: 1.2;
@@ -2383,7 +2390,7 @@ select:focus-visible {
   bottom: calc(100% + 5px);
   transform: translate(-50%, 4px);
   border: 5px solid transparent;
-  border-top-color: hsl(var(--foreground));
+  border-top-color: var(--tooltip-background);
 }
 .camera-toggle[data-tooltip]:hover::before,
 .camera-toggle[data-tooltip]:hover::after,
@@ -2612,18 +2619,31 @@ button.secondary:disabled {
   font-size: 0.98rem;
   line-height: 1.25;
 }
+.worktime-progress-duration,
 .worktime-progress-header strong {
-  color: hsl(var(--foreground));
-  font-size: 0.98rem;
-  font-weight: 500;
+  color: hsl(var(--muted-foreground) / 0.88);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
   white-space: nowrap;
 }
+.worktime-progress-header strong {
+  font-size: 0.98rem;
+  font-weight: 500;
+}
+.worktime-progress-item:has(.worktime-progress-track:hover) .worktime-progress-duration,
+.worktime-progress-item:has(.worktime-progress-track:focus-visible) .worktime-progress-duration {
+  opacity: 1;
+  transform: translateY(0);
+}
 .worktime-progress-track {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 4px;
   height: 32px;
-  overflow: hidden;
+  overflow: visible;
   background: transparent;
 }
 .worktime-progress-segment {
@@ -2644,11 +2664,11 @@ button.secondary:disabled {
 }
 .worktime-progress-segment-normal::before,
 .worktime-progress-fill-normal {
-  background: color-mix(in srgb, hsl(var(--primary)) 55%, white);
+  background: color-mix(in srgb, #2d65ff 58%, white);
 }
 .worktime-progress-segment-overtime::before,
 .worktime-progress-fill-overtime {
-  background: color-mix(in srgb, hsl(var(--warning)) 55%, white);
+  background: color-mix(in srgb, #c424ff 36%, #b9b6ff);
 }
 .activity-summary {
   display: flex;

@@ -59,6 +59,44 @@ function renderProgressSegments(durationText, variant) {
   }).join('')
 }
 
+function renderWorkTimeProgressItem({ kind, label, duration, percent }) {
+  return `
+    <div class="worktime-progress-item" data-worktime-kind="${kind}">
+      <div class="worktime-progress-header"><span>${label}</span><strong class="worktime-progress-duration">${escapeHtml(duration)}</strong></div>
+      <div class="worktime-progress-track" role="meter" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="${label}进度：${escapeHtml(duration)}">${renderProgressSegments(duration, kind)}</div>
+    </div>
+  `
+}
+
+function renderWorkTimeMarkup(normal, overtime, normalPercent, overtimePercent) {
+  return `
+    ${renderWorkTimeProgressItem({ kind: 'normal', label: '正常工作', duration: normal, percent: normalPercent })}
+    ${renderWorkTimeProgressItem({ kind: 'overtime', label: '加班时长', duration: overtime, percent: overtimePercent })}
+  `
+}
+
+function updateWorkTimeProgressItem(element, kind, duration, percent, label) {
+  const item = element.querySelector?.(`[data-worktime-kind="${kind}"]`)
+  if (!item) return false
+
+  const durationEl = item.querySelector?.('.worktime-progress-duration')
+  if (durationEl) durationEl.textContent = duration
+
+  const track = item.querySelector?.('.worktime-progress-track')
+  if (track) {
+    track.setAttribute('aria-valuenow', percent)
+    track.setAttribute('aria-label', `${label}进度：${duration}`)
+  }
+
+  const minutes = Math.min(WORKTIME_PROGRESS_TOTAL_MINUTES, parseDurationToMinutes(duration))
+  item.querySelectorAll?.(`.worktime-progress-segment-${kind}`).forEach((segment, index) => {
+    const segmentStart = index * WORKTIME_PROGRESS_SEGMENT_MINUTES
+    const fillRatio = Math.min(1, Math.max(0, (minutes - segmentStart) / WORKTIME_PROGRESS_SEGMENT_MINUTES))
+    segment.style.setProperty('--worktime-segment-fill', `${(fillRatio * 100).toFixed(2)}%`)
+  })
+  return true
+}
+
 function renderWorkTimeStatus(element, text) {
   if (!element) return
   const normal = getStatusValue(text, '正常')
@@ -66,16 +104,18 @@ function renderWorkTimeStatus(element, text) {
   const normalPercent = getProgressPercent(normal).toFixed(2)
   const overtimePercent = getProgressPercent(overtime).toFixed(2)
 
-  element.innerHTML = `
-    <div class="worktime-progress-item">
-      <div class="worktime-progress-header"><span>正常工作</span><strong>${escapeHtml(normal)}</strong></div>
-      <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${normalPercent}" aria-label="正常工作进度">${renderProgressSegments(normal, 'normal')}</div>
-    </div>
-    <div class="worktime-progress-item">
-      <div class="worktime-progress-header"><span>加班时长</span><strong>${escapeHtml(overtime)}</strong></div>
-      <div class="worktime-progress-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${overtimePercent}" aria-label="加班时长进度">${renderProgressSegments(overtime, 'overtime')}</div>
-    </div>
-  `
+  if (typeof element.querySelector !== 'function') {
+    element.innerHTML = renderWorkTimeMarkup(normal, overtime, normalPercent, overtimePercent)
+    return
+  }
+
+  if (!element.querySelector('[data-worktime-kind="normal"]') || !element.querySelector('[data-worktime-kind="overtime"]')) {
+    element.innerHTML = renderWorkTimeMarkup(normal, overtime, normalPercent, overtimePercent)
+    return
+  }
+
+  updateWorkTimeProgressItem(element, 'normal', normal, normalPercent, '正常工作')
+  updateWorkTimeProgressItem(element, 'overtime', overtime, overtimePercent, '加班时长')
 }
 
 function renderActivityStatus(element, text) {
