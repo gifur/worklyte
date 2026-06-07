@@ -14,6 +14,13 @@ import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAcc
 import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
 import { requestRendererResponse } from './rendererRequest.js'
 import { checkForUpdate, downloadUpdatePackage, getDefaultUpdateDirectory, preparePortableUpdate } from './updateService.js'
+import {
+  normalizeDownloadedUpdate,
+  normalizeExternalUrl,
+  normalizeNotificationPayload,
+  normalizeOpenDirectoryRequest,
+  normalizeUpdateDownloadRequest
+} from './ipcValidation.js'
 
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog, powerMonitor, shell } = require('electron')
@@ -661,8 +668,12 @@ ipcMain.handle('check-for-update', async () => {
 
 ipcMain.handle('download-update', async (_event, update) => {
   try {
+    const normalizedUpdate = normalizeUpdateDownloadRequest(update)
+    if (!normalizedUpdate) {
+      return { success: false, error: '更新请求参数无效' }
+    }
     const result = await downloadUpdatePackage({
-      update,
+      update: normalizedUpdate,
       baseDir: getDefaultUpdateDirectory(),
       token: UPDATE_SOURCE.token
     })
@@ -681,16 +692,17 @@ ipcMain.handle('install-downloaded-update', async (_event, download) => {
     if (process.platform !== 'win32') {
       return { success: false, error: '当前自动替换流程仅支持 Windows zip 包' }
     }
-    if (!download?.filePath) {
+    const updateBaseDir = getDefaultUpdateDirectory()
+    const normalizedDownload = normalizeDownloadedUpdate(download, { baseDir: updateBaseDir })
+    if (!normalizedDownload?.filePath) {
       return { success: false, error: '缺少已下载的更新包路径' }
     }
-    if (!fs.existsSync(download.filePath)) {
+    if (!fs.existsSync(normalizedDownload.filePath)) {
       return { success: false, error: '更新包文件不存在，请重新下载' }
     }
 
-    const updateBaseDir = getDefaultUpdateDirectory()
     const prepared = await preparePortableUpdate({
-      zipPath: download.filePath,
+      zipPath: normalizedDownload.filePath,
       appDir: path.dirname(process.execPath),
       exeName: path.basename(process.execPath),
       baseDir: updateBaseDir,
@@ -723,8 +735,9 @@ ipcMain.handle('install-downloaded-update', async (_event, download) => {
 })
 
 ipcMain.handle('open-update-directory', async (_event, directory) => {
-  if (!directory) return { success: false, error: '缺少更新目录' }
-  const error = await shell.openPath(directory)
+  const normalizedDirectory = normalizeOpenDirectoryRequest(directory, { baseDir: getDefaultUpdateDirectory() })
+  if (!normalizedDirectory) return { success: false, error: '更新目录无效' }
+  const error = await shell.openPath(normalizedDirectory)
   return error ? { success: false, error } : { success: true }
 })
 
@@ -749,8 +762,8 @@ ipcMain.handle('show-main-window', () => {
 
 ipcMain.handle('open-external-url', async (_event, url) => {
   try {
-    const parsed = new URL(String(url || ''))
-    if (!['https:', 'http:'].includes(parsed.protocol)) {
+    const parsed = normalizeExternalUrl(url)
+    if (!parsed) {
       return { success: false, error: '不支持的链接协议' }
     }
     await shell.openExternal(parsed.toString())
@@ -794,8 +807,11 @@ ipcMain.handle('update-floating-data', (_event, data) => {
 })
 
 // IPC for notifications from renderer
-ipcMain.handle('show-notification', async (ipcEvent, { title, body, options = {} }) => {
+ipcMain.handle('show-notification', async (ipcEvent, payload) => {
   try {
+    const normalizedPayload = normalizeNotificationPayload(payload)
+    if (!normalizedPayload) return { success: false, error: '通知参数无效' }
+    const { title, body, options = {} } = normalizedPayload
     const actions = Array.isArray(options.actions) ? options.actions : []
     const notificationId = options.notificationId || `main-${Date.now()}-${++nextNotificationId}`
     logger.info('[MAIN] Creating notification:', { notificationId, title, body, actions })

@@ -39,6 +39,7 @@ import { createNightActivityDetector } from './lib/night-activity-detector.js'
 import { createOnboardingGuide } from './ui/onboarding-guide.js'
 import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
 import { ICONS, hydrateIcons } from './ui/icons.js'
+import { createStartupObserver } from './lib/startup-observer.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -165,121 +166,18 @@ function waitForNextFrame() {
   })
 }
 
-const startupClock = {
-  originWallMs: Date.now() - (globalThis.performance?.now?.() || 0),
-  originPerfMs: globalThis.performance?.now?.() || 0,
-  steps: new Map(),
-  timeline: []
-}
-
-function getStartupPerfMs() {
-  return globalThis.performance?.now?.() || (Date.now() - startupClock.originWallMs)
-}
-
-function getStartupWallMs(perfMs = getStartupPerfMs()) {
-  return startupClock.originWallMs + perfMs
-}
-
-function formatStartupTimestamp(wallMs) {
-  if (!Number.isFinite(wallMs)) return '-'
-  const date = new Date(wallMs)
-  const pad = (value, size = 2) => String(value).padStart(size, '0')
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
-}
-
-function formatStartupDuration(ms) {
-  if (!Number.isFinite(ms)) return '-'
-  return `${Math.round(ms)}ms`
-}
-
-function appendStartupText(parent, tagName, className, text) {
-  const el = document.createElement(tagName)
-  el.className = className
-  el.textContent = text
-  parent.appendChild(el)
-  return el
-}
-
-function renderStartupObservation() {
-  if (!startupObservationDetails || !startupObservationTimeline) return
-
-  const detailRows = Array.from(startupClock.steps.values()).map(step => {
-    const row = document.createElement('div')
-    row.className = 'startup-observation-row'
-    appendStartupText(row, 'span', 'startup-observation-label', step.label)
-
-    const startText = formatStartupTimestamp(step.startWallMs)
-    const endText = step.endWallMs ? formatStartupTimestamp(step.endWallMs) : '进行中'
-    const durationText = step.endPerfMs ? formatStartupDuration(step.endPerfMs - step.startPerfMs) : '进行中'
-    const statusText = step.status && step.status !== 'ok' ? `，${step.status}` : ''
-    appendStartupText(row, 'span', 'startup-observation-time', `开始 ${startText} / 结束 ${endText} / 耗时 ${durationText}${statusText}`)
-    return row
-  })
-
-  const timelineRows = startupClock.timeline.map(item => {
-    const row = document.createElement('li')
-    const time = document.createElement('time')
-    time.textContent = `+${formatStartupDuration(item.perfMs - startupClock.originPerfMs)}`
-    row.appendChild(time)
-    appendStartupText(row, 'span', '', item.detail ? `${item.label}：${item.detail}` : item.label)
-    return row
-  })
-
-  startupObservationDetails.replaceChildren(...detailRows)
-  startupObservationTimeline.replaceChildren(...timelineRows)
-}
-
-function recordStartupEvent(label, detail = '') {
-  const perfMs = getStartupPerfMs()
-  startupClock.timeline.push({
-    label,
-    detail,
-    perfMs,
-    wallMs: getStartupWallMs(perfMs)
-  })
-  renderStartupObservation()
-}
-
-function startStartupStep(id, label) {
-  if (startupClock.steps.has(id)) return
-  const perfMs = getStartupPerfMs()
-  startupClock.steps.set(id, {
-    id,
-    label,
-    startPerfMs: perfMs,
-    startWallMs: getStartupWallMs(perfMs),
-    endPerfMs: null,
-    endWallMs: null,
-    status: 'running'
-  })
-  recordStartupEvent(`${label}开始`)
-}
-
-function isStartupStepEnded(id) {
-  return Boolean(startupClock.steps.get(id)?.endPerfMs)
-}
-
-function endStartupStep(id, status = 'ok') {
-  const step = startupClock.steps.get(id)
-  if (!step || step.endPerfMs) return
-  const perfMs = getStartupPerfMs()
-  step.endPerfMs = perfMs
-  step.endWallMs = getStartupWallMs(perfMs)
-  step.status = status
-  recordStartupEvent(`${step.label}结束`, `耗时 ${formatStartupDuration(step.endPerfMs - step.startPerfMs)}`)
-}
-
-async function observeStartupStep(id, label, fn) {
-  startStartupStep(id, label)
-  try {
-    const result = await fn()
-    endStartupStep(id, 'ok')
-    return result
-  } catch (err) {
-    endStartupStep(id, 'error')
-    throw err
-  }
-}
+const startupObserver = createStartupObserver({
+  detailsEl: startupObservationDetails,
+  timelineEl: startupObservationTimeline
+})
+const startupClock = startupObserver.clock
+const {
+  recordStartupEvent,
+  startStartupStep,
+  endStartupStep,
+  isStartupStepEnded,
+  observeStartupStep
+} = startupObserver
 
 recordStartupEvent('Renderer 脚本开始执行')
 
