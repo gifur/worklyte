@@ -182,8 +182,9 @@ describe('UI DOM contract', () => {
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
-    expect(indexHtml).toContain('viewBox="0 0 1217 1024"')
-    expect(indexHtml).toContain('M558.08 460.8')
+    expect(indexHtml).toContain('environment-indicator-icon')
+    expect(indexHtml).toContain('viewBox="0 0 24 24"')
+    expect(indexHtml).toContain('M12 2.5v2')
     expect(indexHtml).toContain('mode-toggle-icon')
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
@@ -219,7 +220,9 @@ describe('UI DOM contract', () => {
     })
     expect(hasId(indexHtml, 'delayMode')).toBe(false)
     expect(hasId(indexHtml, 'delayButton')).toBe(false)
-    ;['--', 'delay-cycle-icon', 'M505.563429 49.298286'].forEach(text => expect(indexHtml).toContain(text))
+    ;['--', 'delay-cycle-icon', 'M12 7v5l3 2'].forEach(text => expect(indexHtml).toContain(text))
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])[\s\S]*?<svg\b[^>]*\bviewBox=["']0 0 24 24["']/)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']updateAvailableBtn["'])[\s\S]*?<svg\b[^>]*\bviewBox=["']0 0 24 24["']/)
   })
 
   it('keeps settings form ids, names, and radio values', () => {

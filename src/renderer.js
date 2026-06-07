@@ -38,6 +38,7 @@ import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 import { createNightActivityDetector } from './lib/night-activity-detector.js'
 import { createOnboardingGuide } from './ui/onboarding-guide.js'
 import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
+import { ICONS } from './ui/icons.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -111,29 +112,25 @@ const videoPane = document.getElementById('videoPane')
 
 if (updateAvailableBtn) topBarActions?.appendChild(updateAvailableBtn)
 if (openSettingsHubBtn) topBarActions?.appendChild(openSettingsHubBtn)
+if (openSettingsHubBtn) openSettingsHubBtn.innerHTML = ICONS.settings
+if (updateAvailableBtn) updateAvailableBtn.innerHTML = ICONS.update
+if (delayCycleButton) {
+  const iconTemplate = document.createElement('template')
+  iconTemplate.innerHTML = ICONS.delayCycle
+  const iconEl = iconTemplate.content.firstElementChild
+  if (iconEl) delayCycleButton.querySelector('svg')?.replaceWith(iconEl)
+}
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
 let currentStartupOverlay = startupOverlay
 const STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC = 10
 let startupDetectionEnvironmentFallbackDeclined = false
 let suppressStartupNoCameraDialog = false
-const CAMERA_TOGGLE_CAMERA_ICON = `
-          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-            <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
-            <rect x="3" y="7" width="12" height="10" rx="2" />
-          </svg>
-        `
-const CAMERA_TOGGLE_REFRESH_ICON = `
-          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-            <path d="M21 12a9 9 0 0 0-15-6.7L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M3 12a9 9 0 0 0 15 6.7L21 16" />
-            <path d="M16 16h5v5" />
-          </svg>
-        `
+const CAMERA_TOGGLE_CAMERA_ICON = ICONS.camera
+const CAMERA_TOGGLE_REFRESH_ICON = ICONS.refresh
 
 const DETECTION_ENVIRONMENT_ICONS = Object.freeze({
-  daylight: '<svg class="environment-indicator-icon" viewBox="0 0 1217 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M558.08 460.8q16.384 31.744 16.384 70.656 0 33.792-12.8 62.976t-34.304 51.2-50.688 34.816-62.976 12.8-63.488-12.8-51.2-34.816-34.304-51.2-12.8-62.976 12.8-62.976 34.304-51.2 51.2-34.816 63.488-12.8q35.84 0 66.048 14.336t52.736 37.888q-14.336-9.216-31.744-9.216-24.576 0-41.984 17.408t-17.408 41.984q0 23.552 17.408 40.96t41.984 17.408 41.472-17.408 16.896-40.96q0-8.192-1.024-11.264zM411.648 179.2q83.968 0 154.624 26.112t130.048 65.024 108.032 83.968 88.064 83.968 70.656 65.024 56.832 26.112q-25.6 0-56.832 26.112t-71.168 66.048-88.064 85.504-107.52 85.504-130.048 66.048-154.624 26.112-155.648-26.112-132.608-66.048-110.592-85.504-89.088-85.504-69.632-66.048-50.688-26.112q20.48 0 50.688-26.112t69.632-65.024 89.088-83.968 110.592-83.968 132.608-65.024 155.648-26.112zM411.648 756.736q47.104 0 88.064-17.408t71.68-48.128 48.128-71.68 17.408-88.064q0-46.08-17.408-87.04t-48.128-71.68-71.68-48.64-88.064-17.92q-46.08 0-87.04 17.92t-71.68 48.64-48.64 71.68-17.92 87.04q0 47.104 17.92 88.064t48.64 71.68 71.68 48.128 87.04 17.408z" fill="#0a89ff"></path></svg>',
-  night: '<svg class="environment-indicator-icon" viewBox="0 0 1219 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M407.552 635.904q83.968 0 140.8-14.336t98.816-36.352 76.8-47.104 74.752-47.104 91.648-36.352 129.536-14.336q-25.6 0-56.832 24.064t-71.168 60.416-88.576 78.336-107.52 78.336-130.048 60.416-155.136 24.064-156.16-24.064-133.12-60.416-110.592-78.336-89.088-78.336-69.632-60.416-50.688-24.064q71.68 0 121.344 14.336t89.088 36.352 74.752 47.104 78.848 47.104 100.864 36.352 141.312 14.336z" fill="#ef4343"></path></svg>'
+  daylight: ICONS.environmentDay,
+  night: ICONS.environmentNight
 })
 
 function hideStartupOverlay() {

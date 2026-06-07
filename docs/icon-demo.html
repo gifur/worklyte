@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Worklyte 图标清单</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f7f8fb;
+      --card: #fff;
+      --foreground: #151922;
+      --muted: #f0f2f5;
+      --muted-foreground: #6b7280;
+      --border: #dde2ea;
+      --primary: #0a89ff;
+      --warning: #d97706;
+      --success: #059669;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      line-height: 1.25;
+    }
+
+    .summary {
+      margin: 0;
+      color: var(--muted-foreground);
+      font-size: 0.94rem;
+      line-height: 1.6;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      box-shadow: 0 1px 2px rgb(20 24 31 / 0.05), 0 14px 36px rgb(20 24 31 / 0.07);
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f9fafb;
+      color: #374151;
+      font-size: 0.86rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td:nth-child(1) {
+      width: 32%;
+      min-width: 220px;
+    }
+
+    td:nth-child(2) {
+      width: 24%;
+      min-width: 180px;
+      color: var(--muted-foreground);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .scene {
+      display: grid;
+      gap: 4px;
+    }
+
+    .scene strong {
+      font-size: 0.95rem;
+      font-weight: 650;
+    }
+
+    .scene span {
+      color: var(--muted-foreground);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .preview {
+      display: inline-grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--muted);
+      color: #5b6472;
+      overflow: hidden;
+    }
+
+    .preview.primary {
+      color: var(--primary);
+    }
+
+    .preview.warning {
+      color: var(--warning);
+    }
+
+    .preview.success {
+      color: var(--success);
+    }
+
+    .preview.danger {
+      color: var(--danger);
+    }
+
+    .preview.brand {
+      background: #fff;
+      color: #c71d23;
+    }
+
+    .preview svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .preview.fill svg {
+      fill: currentColor;
+      stroke: none;
+    }
+
+    .preview img {
+      display: block;
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+
+    .code {
+      min-width: 0;
+      color: #4b5563;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4338ca;
+      font-family: inherit;
+      font-size: 0.72rem;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 760px) {
+      main {
+        width: min(100% - 24px, 1180px);
+      }
+
+      table,
+      thead,
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        border-bottom: 1px solid var(--border);
+      }
+
+      tr:last-child {
+        border-bottom: 0;
+      }
+
+      td {
+        width: 100% !important;
+        border-bottom: 0;
+        padding: 10px 14px;
+      }
+
+      td::before {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted-foreground);
+        font-size: 0.75rem;
+        font-weight: 650;
+      }
+
+      td:nth-child(1)::before {
+        content: "应用场景";
+      }
+
+      td:nth-child(2)::before {
+        content: "图标格式";
+      }
+
+      td:nth-child(3)::before {
+        content: "图标内容";
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Worklyte 图标清单</h1>
+      <p class="summary">三列分别为应用场景、当前格式、图标内容。SVG 图标按当前统一线性样式预览，图片类图标展示实际资源。</p>
+    </header>
+
+    <table>
+      <thead>
+        <tr>
+          <th>应用场景</th>
+          <th>图标格式</th>
+          <th>图标内容</th>
+        </tr>
+      </thead>
+      <tbody id="iconRows"></tbody>
+    </table>
+  </main>
+
+  <script>
+    const svg = paths => `<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">${paths}</svg>`
+
+    const icons = [
+      {
+        scene: '启动加载动效',
+        note: 'startupOverlay 加载羽毛',
+        format: 'JPEG 图片资源',
+        content: '<img src="../assets/app-icons/trayon.jpeg" alt="">',
+        code: '../assets/app-icons/trayon.jpeg',
+        tone: 'image'
+      },
+      {
+        scene: '应用 Logo / 托盘 / 关于页 / 新手引导',
+        note: 'app-logo、about-product-icon、onboarding-logo、Electron Tray',
+        format: 'ICO 图片资源',
+        content: '<img src="../assets/app-icons/icon.ico" alt="">',
+        code: '../assets/app-icons/icon.ico',
+        tone: 'image'
+      },
+      {
+        scene: '主页面摄像头按钮',
+        note: '开启摄像头 / 摄像头运行状态',
+        format: 'ICONS.camera，inline SVG 24x24',
+        content: svg('<path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" /><rect x="3" y="7" width="12" height="10" rx="2" />'),
+        code: 'src/ui/icons.js: camera',
+        tone: 'primary'
+      },
+      {
+        scene: '主页面摄像头按钮',
+        note: '无摄像头/打开失败后的刷新检测入口',
+        format: 'ICONS.refresh，inline SVG 24x24',
+        content: svg('<path d="M21 12a9 9 0 0 0-15-6.7L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 15 6.7L21 16" /><path d="M16 16h5v5" />'),
+        code: 'src/ui/icons.js: refresh',
+        tone: 'primary'
+      },
+      {
+        scene: '主页面当前检测环境',
+        note: '天亮模式',
+        format: 'ICONS.environmentDay，inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="3.5" /><path d="M12 2.5v2" /><path d="M12 19.5v2" /><path d="M4.6 4.6l1.4 1.4" /><path d="M18 18l1.4 1.4" /><path d="M2.5 12h2" /><path d="M19.5 12h2" /><path d="M4.6 19.4 6 18" /><path d="M18 6l1.4-1.4" />'),
+        code: 'src/ui/icons.js: environmentDay',
+        tone: 'primary'
+      },
+      {
+        scene: '主页面当前检测环境',
+        note: '夜黑模式',
+        format: 'ICONS.environmentNight，inline SVG 24x24',
+        content: svg('<path d="M20.5 14.2A7.5 7.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2z" />'),
+        code: 'src/ui/icons.js: environmentNight'
+      },
+      {
+        scene: '主页面模式切换',
+        note: '开启勿扰模式',
+        format: 'ICONS.dnd，inline SVG 24x24',
+        content: svg('<path d="M12 21s-7-4.4-9.2-8.7A5.2 5.2 0 0 1 11.8 7" /><path d="M12 21s7-4.4 9.2-8.7A5.2 5.2 0 0 0 13 6.8" /><path d="M3 3l18 18" />'),
+        code: 'src/ui/icons.js: dnd',
+        tone: 'danger'
+      },
+      {
+        scene: '主页面模式切换',
+        note: '恢复检测',
+        format: 'ICONS.detect，inline SVG 24x24',
+        content: svg('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />'),
+        code: 'src/ui/icons.js: detect',
+        tone: 'primary'
+      },
+      {
+        scene: '主页面模式切换',
+        note: '延迟模式下按钮状态',
+        format: 'ICONS.delay，inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />'),
+        code: 'src/ui/icons.js: delay',
+        tone: 'warning'
+      },
+      {
+        scene: '主页面延迟按钮',
+        note: '30 分钟 / 1 小时 / 2 小时等延迟选项',
+        format: 'ICONS.delayCycle，inline SVG 24x24',
+        content: svg('<path d="M21 12a9 9 0 0 0-15-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />'),
+        code: 'src/ui/icons.js: delayCycle',
+        tone: 'warning'
+      },
+      {
+        scene: '主页面更新提醒入口',
+        note: '发现新版本后显示',
+        format: 'ICONS.update，inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="9" /><path d="M12 16V8" /><path d="m8 12 4-4 4 4" />'),
+        code: 'src/ui/icons.js: update',
+        tone: 'success'
+      },
+      {
+        scene: '主页面设置入口',
+        note: '右上角设置按钮',
+        format: 'ICONS.settings，inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1A2 2 0 0 1 4.2 17l.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.6-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1A2 2 0 0 1 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1A2 2 0 0 1 19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.1a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z" />'),
+        code: 'src/ui/icons.js: settings'
+      },
+      {
+        scene: '主页面扩展菜单 / 设置折叠面板',
+        note: '展开/收起',
+        format: 'ICONS.chevronDown，inline SVG 24x24',
+        content: svg('<path d="m6 9 6 6 6-6" />'),
+        code: 'src/ui/icons.js: chevronDown'
+      },
+      {
+        scene: '主页面控制面板',
+        note: '显示摄像头画面',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />'),
+        code: 'src/index.html: toggleVideo',
+        tone: 'primary'
+      },
+      {
+        scene: '主页面控制面板',
+        note: '显示检测标注层',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 7V5a1 1 0 0 1 1-1h2" /><path d="M17 4h2a1 1 0 0 1 1 1v2" /><path d="M20 17v2a1 1 0 0 1-1 1h-2" /><path d="M7 20H5a1 1 0 0 1-1-1v-2" /><path d="M8 12h8" /><path d="M12 8v8" />'),
+        code: 'src/index.html: toggleOverlay',
+        tone: 'primary'
+      },
+      {
+        scene: '二级页面导航',
+        note: '返回主页面',
+        format: 'ICONS.arrowLeft，inline SVG 24x24',
+        content: svg('<path d="M19 12H5" /><path d="m12 19-7-7 7-7" />'),
+        code: 'src/ui/icons.js: arrowLeft'
+      },
+      {
+        scene: '设置页折叠面板',
+        note: '夜黑模式设置',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M10 2h4" /><path d="M11 2v6l-5 9a3 3 0 0 0 2.6 4.5h6.8A3 3 0 0 0 18 17l-5-9V2" /><path d="M8.5 14h7" />'),
+        code: 'src/index.html: night settings',
+        tone: 'success'
+      },
+      {
+        scene: '设置页折叠面板',
+        note: '眨眼检测设置',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />'),
+        code: 'src/index.html: blink settings',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页折叠面板 / 新手引导功能',
+        note: '喝水检测 / 喝水提醒',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M8 3h8l1 4v10a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V7z" /><path d="M7 7h10" />'),
+        code: 'src/index.html: drink settings'
+      },
+      {
+        scene: '设置页喝水检测',
+        note: '物体辅助检测',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M8 3h8" /><path d="M9 3v5l-3 5a5 5 0 0 0 4.3 7.5h3.4A5 5 0 0 0 18 13l-3-5V3" /><path d="M8 14h8" />'),
+        code: 'src/index.html: enableObjectDrinkAssist',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页喝水模板状态',
+        note: '说明提示图标',
+        format: 'CSS mask，data:image/svg+xml',
+        content: svg('<circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" />'),
+        code: 'src/styles.legacy.css: .template-status-callout::before'
+      },
+      {
+        scene: '设置页折叠面板',
+        note: '久坐检测设置',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M8 3h8" /><path d="M10 3v6l-4 7a3 3 0 0 0 2.6 4.5h6.8A3 3 0 0 0 18 16l-4-7V3" /><path d="M8.5 14h7" />'),
+        code: 'src/index.html: sitting settings',
+        tone: 'warning'
+      },
+      {
+        scene: '设置页折叠面板',
+        note: '工作时间设置',
+        format: 'inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" />'),
+        code: 'src/index.html: work time settings',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页窗口行为',
+        note: '开机自启',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M12 3v9" /><path d="M7.5 6.5a7 7 0 1 0 9 0" />'),
+        code: 'src/index.html: autoStartOnBoot',
+        tone: 'warning'
+      },
+      {
+        scene: '设置页窗口行为',
+        note: '静默启动',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 12a8 8 0 0 1 12.9-6.3" /><path d="M20 12a8 8 0 0 1-12.9 6.3" /><path d="M7 7 4 4" /><path d="M20 20 17 17" />'),
+        code: 'src/index.html: startMinimized',
+        tone: 'success'
+      },
+      {
+        scene: '设置页窗口行为',
+        note: '关闭窗口默认行为',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M5 5h14v12H5z" /><path d="M8 21h8" /><path d="M12 17v4" />'),
+        code: 'src/index.html: closeAction',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页窗口行为',
+        note: '显示悬浮球',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 6h16v12H4z" /><path d="M8 10h8" /><path d="M8 14h5" />'),
+        code: 'src/index.html: showFloatingBall',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页窗口行为',
+        note: '主页面显示悬浮球',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 5h16v14H4z" /><path d="M8 9h8" /><path d="M9 13h6" /><path d="M17 17h.01" />'),
+        code: 'src/index.html: showFloatingBallOnMain',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页高级辅助',
+        note: '检测稳定性面板 / 有人无人状态稳定化',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M12 3 4 7v6c0 4 3.4 6.7 8 8 4.6-1.3 8-4 8-8V7z" /><path d="m9 12 2 2 4-4" />'),
+        code: 'src/index.html: presenceStateStabilization',
+        tone: 'success'
+      },
+      {
+        scene: '设置页高级辅助',
+        note: '人眼眨眼记录',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 12s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z" /><path d="M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" />'),
+        code: 'src/index.html: eyeBasedBlinkDetection',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页高级辅助',
+        note: '3D EAR 权重混合',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" /><path d="M12 12 4 7.5" /><path d="M12 12v9" /><path d="m12 12 8-4.5" />'),
+        code: 'src/index.html: enable3dEarWeighting',
+        tone: 'primary'
+      },
+      {
+        scene: '设置页高级选项',
+        note: '打开调试模式',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M12 3v4" /><path d="M12 17v4" /><path d="M3 12h4" /><path d="M17 12h4" /><path d="M5.6 5.6l2.8 2.8" /><path d="M15.6 15.6l2.8 2.8" /><path d="M18.4 5.6l-2.8 2.8" /><path d="M8.4 15.6l-2.8 2.8" /><circle cx="12" cy="12" r="3" />'),
+        code: 'src/index.html: debugMode',
+        tone: 'warning'
+      },
+      {
+        scene: '诊断页',
+        note: '启动观察',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 16v-5" /><path d="M12 16V8" /><path d="M16 16v-7" />'),
+        code: 'src/index.html: startupObservationCard',
+        tone: 'primary'
+      },
+      {
+        scene: '关于页',
+        note: '项目主页',
+        format: 'inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 0 20" /><path d="M12 2a15.3 15.3 0 0 0 0 20" />'),
+        code: 'src/index.html: openOfficialSiteBtn'
+      },
+      {
+        scene: '关于页',
+        note: 'Gitee',
+        format: 'inline SVG 24x24，品牌填充图标',
+        content: svg('<path d="M4 12a8 8 0 0 1 8-8h5v5h-5a3 3 0 0 0-3 3v5H4z" /><path d="M9 17h3a3 3 0 0 0 3-3v-1h-5v-4h10v5a8 8 0 0 1-8 8H9z" />'),
+        code: 'src/index.html: openGiteeBtn',
+        tone: 'brand',
+        fill: true
+      },
+      {
+        scene: '关于页',
+        note: '更新日志',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M14 3h7v7" /><path d="M10 14 21 3" /><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />'),
+        code: 'src/index.html: openReleaseNotesBtn'
+      },
+      {
+        scene: '关于页',
+        note: '检查更新',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />'),
+        code: 'src/index.html: checkUpdateBtn'
+      },
+      {
+        scene: '新手引导功能一览',
+        note: '憩息提醒',
+        format: 'inline SVG 24x24',
+        content: svg('<circle cx="7" cy="5" r="2" /><path d="M7 7v6h6" /><path d="M13 13l4 6" /><path d="M5 21v-8" /><path d="M14 6h5" />'),
+        code: 'src/index.html: onboarding rest feature',
+        tone: 'warning'
+      },
+      {
+        scene: '新手引导检测环境',
+        note: '天亮模式',
+        format: 'inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="3.5" /><path d="M12 2.5v2" /><path d="M12 19.5v2" /><path d="M4.6 4.6l1.4 1.4" /><path d="M18 18l1.4 1.4" /><path d="M2.5 12h2" /><path d="M19.5 12h2" /><path d="M4.6 19.4 6 18" /><path d="M18 6l1.4-1.4" />'),
+        code: 'src/index.html: onboarding daylight',
+        tone: 'primary'
+      },
+      {
+        scene: '新手引导检测环境',
+        note: '夜黑模式',
+        format: 'inline SVG 24x24',
+        content: svg('<path d="M20.5 14.2A7.5 7.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2z" />'),
+        code: 'src/index.html: onboarding night'
+      },
+      {
+        scene: '新手引导完成',
+        note: '引导完成成功状态',
+        format: 'inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9" />'),
+        code: 'src/index.html: onboarding complete',
+        tone: 'success'
+      },
+      {
+        scene: '确认弹窗',
+        note: '确认/警告提示',
+        format: 'ICONS.alertCircle，inline SVG 24x24',
+        content: svg('<circle cx="12" cy="12" r="9" /><path d="M12 7v6" /><path d="M12 17h.01" />'),
+        code: 'src/ui/icons.js: alertCircle',
+        tone: 'danger'
+      }
+    ]
+
+    const tbody = document.getElementById('iconRows')
+
+    for (const item of icons) {
+      const row = document.createElement('tr')
+      const previewClasses = ['preview', item.tone || '', item.fill ? 'fill' : ''].filter(Boolean).join(' ')
+      row.innerHTML = `
+        <td>
+          <div class="scene">
+            <strong>${item.scene}</strong>
+            <span>${item.note || ''}</span>
+          </div>
+        </td>
+        <td>
+          ${item.format}
+        </td>
+        <td>
+          <div class="content">
+            <span class="${previewClasses}">${item.content}</span>
+            <span class="code">${item.code}<br><span class="badge">preview</span></span>
+          </div>
+        </td>
+      `
+      tbody.appendChild(row)
+    }
+  </script>
+</body>
+</html>
