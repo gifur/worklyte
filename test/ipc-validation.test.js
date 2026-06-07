@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeDownloadedUpdate,
   normalizeExternalUrl,
+  normalizeFloatingDataPayload,
+  normalizeModeStatePayload,
   normalizeNotificationPayload,
   normalizeOpenDirectoryRequest,
   normalizeUpdateDownloadRequest
@@ -74,5 +76,55 @@ describe('IPC validation', () => {
     expect(payload.body).toHaveLength(1000)
     expect(payload.options.notificationId).toBe('')
     expect(payload.options.actions).toEqual(['稍后', '知道了', 'x'.repeat(32)])
+  })
+
+  it('normalizes renderer mode state payloads', () => {
+    expect(normalizeModeStatePayload('dnd')).toEqual({ mode: 'dnd' })
+    expect(normalizeModeStatePayload('invalid', { defaultMode: 'detect' })).toEqual({ mode: 'detect' })
+
+    const payload = normalizeModeStatePayload({
+      mode: 'dnd',
+      label: 'x'.repeat(120),
+      manualDndActive: 1,
+      systemDndActive: '',
+      delayActive: true,
+      delayEndTime: '1234'
+    })
+
+    expect(payload).toMatchObject({
+      mode: 'dnd',
+      manualDndActive: true,
+      systemDndActive: false,
+      delayActive: true,
+      delayEndTime: 1234
+    })
+    expect(payload.label).toHaveLength(80)
+  })
+
+  it('normalizes floating window data payloads', () => {
+    const payload = normalizeFloatingDataPayload({
+      blinkSeconds: -10,
+      sittingMinutes: '15',
+      drinkMinutes: Number.POSITIVE_INFINITY,
+      workTime: 30,
+      overtime: 5,
+      mode: 'invalid',
+      modeLabel: 'x'.repeat(120),
+      present: 1,
+      personalTimersPaused: 0
+    })
+
+    expect(payload).toMatchObject({
+      blinkSeconds: 0,
+      sittingMinutes: 15,
+      drinkMinutes: 0,
+      workTime: 30,
+      overtime: 5,
+      mode: 'detect',
+      present: true,
+      personalTimersPaused: false
+    })
+    expect(payload.modeLabel).toHaveLength(80)
+    expect(normalizeFloatingDataPayload(null)).toBeNull()
   })
 })

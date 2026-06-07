@@ -39,4 +39,22 @@ describe('main window configuration', () => {
     expect(mainJs).toContain("logger.info('Restarting app')")
     expect(mainJs).toContain('app.relaunch()')
   })
+
+  it('keeps preload event subscriptions disposable', () => {
+    expect(preloadJs).toContain('function subscribe(channel, callback')
+    expect(preloadJs).toContain('ipcRenderer.removeListener(channel, listener)')
+    ;[
+      'onFloatingData',
+      'onNotificationAction',
+      'onShowCloseDialog',
+      'onRestoreDetection',
+      'onEnterDndMode',
+      'onCheckUnsaved',
+      'onPostponeDetection',
+      'onFlushPerformanceWrites',
+      'onShowUnsavedDialog'
+    ].forEach(name => {
+      expect(preloadJs).toMatch(new RegExp(`${name}: \\(callback\\) => \\{\\s+return subscribe\\(`))
+    })
+  })
 })

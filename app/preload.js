@@ -22,6 +22,15 @@ try {
   }
 }
 
+function subscribe(channel, callback, mapPayload = (_event, payload) => payload) {
+  if (typeof callback !== 'function') return () => {}
+  const listener = (...args) => callback(mapPayload(...args))
+  ipcRenderer.on(channel, listener)
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
   listCameras: async () => {
     try {
@@ -93,7 +102,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('update-floating-data', data)
   },
   onFloatingData: (callback) => {
-    ipcRenderer.on('update-float-data', (_event, data) => callback(data))
+    return subscribe('update-float-data', callback)
   },
   showMainWindow: async () => {
     return ipcRenderer.invoke('show-main-window')
@@ -108,31 +117,31 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('show-notification', { title, body, options })
   },
   onNotificationAction: (callback) => {
-    ipcRenderer.on('notification-action', (_event, payload = {}) => callback(payload))
+    return subscribe('notification-action', callback, (_event, payload = {}) => payload)
   },
   onShowCloseDialog: (callback) => {
-    ipcRenderer.on('show-close-dialog', (_event, payload = {}) => callback(payload))
+    return subscribe('show-close-dialog', callback, (_event, payload = {}) => payload)
   },
   sendCloseDialogResult: (requestId, result) => {
     ipcRenderer.send('close-dialog-result', { requestId, result })
   },
   onRestoreDetection: (callback) => {
-    ipcRenderer.on('restore-detection', (_event, payload = {}) => callback(payload))
+    return subscribe('restore-detection', callback, (_event, payload = {}) => payload)
   },
   onEnterDndMode: (callback) => {
-    ipcRenderer.on('enter-dnd-mode', (_event, payload = {}) => callback(payload))
+    return subscribe('enter-dnd-mode', callback, (_event, payload = {}) => payload)
   },
   notifyModeUpdate: (mode) => {
     ipcRenderer.send('mode-updated', mode)
   },
   onCheckUnsaved: (callback) => {
-    ipcRenderer.on('check-unsaved', (_event, payload = {}) => callback(payload))
+    return subscribe('check-unsaved', callback, (_event, payload = {}) => payload)
   },
   onPostponeDetection: (callback) => {
-    ipcRenderer.on('postpone-detection', (_event, option) => callback(option))
+    return subscribe('postpone-detection', callback)
   },
   onFlushPerformanceWrites: (callback) => {
-    ipcRenderer.on('flush-performance-writes', (_event, payload = {}) => callback(payload))
+    return subscribe('flush-performance-writes', callback, (_event, payload = {}) => payload)
   },
   sendFlushPerformanceWritesResult: (requestId, result) => {
     ipcRenderer.send('flush-performance-writes-result', { requestId, result })
@@ -141,7 +150,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.send('unsaved-result', { requestId, result: hasUnsaved })
   },
   onShowUnsavedDialog: (callback) => {
-    ipcRenderer.on('show-unsaved-dialog', (_event, payload = {}) => callback(payload))
+    return subscribe('show-unsaved-dialog', callback, (_event, payload = {}) => payload)
   },
   sendUnsavedDialogResult: (requestId, result) => {
     ipcRenderer.send('unsaved-dialog-result', { requestId, result })

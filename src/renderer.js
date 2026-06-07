@@ -40,6 +40,7 @@ import { createOnboardingGuide } from './ui/onboarding-guide.js'
 import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
 import { ICONS, hydrateIcons } from './ui/icons.js'
 import { createStartupObserver } from './lib/startup-observer.js'
+import { buildFloatingDataPayload as buildFloatingDataSnapshot } from './lib/floating-data.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -434,22 +435,18 @@ function clearOverlay() {
 
 function buildFloatingDataPayload() {
   const worktime = worktimeTracker.getSnapshot()
-  const nightActive = isNightEnvironment() && lastNightActivitySnapshot?.state !== 'away'
-  const shouldShowPersonalTimers = currentMode === 'detect' && (isPresent || nightActive)
-  const blinkSeconds = shouldShowPersonalTimers ? (Date.now() - lastBlinkTime) / 1000 : 0
-  const sittingMinutes = shouldShowPersonalTimers && sittingStart ? (Date.now() - sittingStart) / 60000 : 0
-  const drinkMinutes = shouldShowPersonalTimers ? (Date.now() - lastDrinkTime) / 60000 : 0
-  return {
-    blinkSeconds,
-    sittingMinutes,
-    drinkMinutes,
-    workTime: worktime.dailyWorkTime,
-    overtime: worktime.dailyOvertime,
-    mode: currentMode,
+  return buildFloatingDataSnapshot({
+    worktime,
+    nightEnvironment: isNightEnvironment(),
+    nightActivityState: lastNightActivitySnapshot?.state,
+    currentMode,
     modeLabel: getModeDisplayText(),
-    present: isPresent || nightActive,
-    personalTimersPaused: !shouldShowPersonalTimers
-  }
+    isPresent,
+    lastBlinkTime,
+    sittingStart,
+    lastDrinkTime,
+    now: Date.now()
+  })
 }
 
 function sendFloatingData(force = false) {

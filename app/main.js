@@ -17,6 +17,8 @@ import { checkForUpdate, downloadUpdatePackage, getDefaultUpdateDirectory, prepa
 import {
   normalizeDownloadedUpdate,
   normalizeExternalUrl,
+  normalizeFloatingDataPayload,
+  normalizeModeStatePayload,
   normalizeNotificationPayload,
   normalizeOpenDirectoryRequest,
   normalizeUpdateDownloadRequest
@@ -774,20 +776,8 @@ ipcMain.handle('open-external-url', async (_event, url) => {
 })
 
 ipcMain.on('mode-updated', (_event, payload) => {
-  if (payload && typeof payload === 'object') {
-    currentRendererModeState = {
-      mode: payload.mode || DEFAULT_SETTINGS.mode,
-      label: payload.label || '',
-      manualDndActive: !!payload.manualDndActive,
-      systemDndActive: !!payload.systemDndActive,
-      delayActive: !!payload.delayActive,
-      delayEndTime: payload.delayEndTime || null
-    }
-    currentRendererMode = currentRendererModeState.mode
-  } else {
-    currentRendererMode = payload || DEFAULT_SETTINGS.mode
-    currentRendererModeState = { mode: currentRendererMode }
-  }
+  currentRendererModeState = normalizeModeStatePayload(payload, { defaultMode: DEFAULT_SETTINGS.mode })
+  currentRendererMode = currentRendererModeState.mode
   rebuildTrayMenu()
   logger.info('renderer mode updated:', currentRendererModeState)
 })
@@ -802,7 +792,8 @@ ipcMain.handle('close-floating-window', () => {
 
 ipcMain.handle('update-floating-data', (_event, data) => {
   if (floatWindow && floatWindow.webContents) {
-    floatWindow.webContents.send('update-float-data', data)
+    const normalizedData = normalizeFloatingDataPayload(data)
+    if (normalizedData) floatWindow.webContents.send('update-float-data', normalizedData)
   }
 })
 

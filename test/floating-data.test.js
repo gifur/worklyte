@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { buildFloatingDataPayload } from '../src/lib/floating-data.js'
+
+describe('floating data payload', () => {
+  it('includes personal timers when detection mode sees the user present', () => {
+    const payload = buildFloatingDataPayload({
+      worktime: { dailyWorkTime: 90, dailyOvertime: 15 },
+      currentMode: 'detect',
+      modeLabel: '检测',
+      isPresent: true,
+      lastBlinkTime: 1000,
+      sittingStart: 2000,
+      lastDrinkTime: 3000,
+      now: 63000
+    })
+
+    expect(payload).toMatchObject({
+      blinkSeconds: 62,
+      sittingMinutes: 61 / 60,
+      drinkMinutes: 1,
+      workTime: 90,
+      overtime: 15,
+      mode: 'detect',
+      modeLabel: '检测',
+      present: true,
+      personalTimersPaused: false
+    })
+  })
+
+  it('pauses personal timers when the user is absent', () => {
+    const payload = buildFloatingDataPayload({
+      worktime: { dailyWorkTime: 30, dailyOvertime: 0 },
+      currentMode: 'detect',
+      isPresent: false,
+      lastBlinkTime: 1000,
+      sittingStart: 2000,
+      lastDrinkTime: 3000,
+      now: 63000
+    })
+
+    expect(payload).toMatchObject({
+      blinkSeconds: 0,
+      sittingMinutes: 0,
+      drinkMinutes: 0,
+      present: false,
+      personalTimersPaused: true
+    })
+  })
+
+  it('treats active night mode input as present for floating timers', () => {
+    const payload = buildFloatingDataPayload({
+      nightEnvironment: true,
+      nightActivityState: 'active',
+      currentMode: 'detect',
+      isPresent: false,
+      lastBlinkTime: 0,
+      lastDrinkTime: 0,
+      now: 60000
+    })
+
+    expect(payload.present).toBe(true)
+    expect(payload.personalTimersPaused).toBe(false)
+    expect(payload.blinkSeconds).toBe(60)
+    expect(payload.drinkMinutes).toBe(1)
+  })
+
+  it('keeps personal timers paused in DND mode', () => {
+    const payload = buildFloatingDataPayload({
+      currentMode: 'dnd',
+      isPresent: true,
+      lastBlinkTime: 0,
+      lastDrinkTime: 0,
+      now: 60000
+    })
+
+    expect(payload.present).toBe(true)
+    expect(payload.personalTimersPaused).toBe(true)
+    expect(payload.blinkSeconds).toBe(0)
+    expect(payload.drinkMinutes).toBe(0)
+  })
+})

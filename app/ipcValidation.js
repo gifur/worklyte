@@ -6,7 +6,11 @@ const MAX_NOTIFICATION_BODY_LENGTH = 1000
 const MAX_NOTIFICATION_ACTIONS = 3
 const MAX_NOTIFICATION_ACTION_LENGTH = 32
 const MAX_UPDATE_FILE_NAME_LENGTH = 180
+const MAX_MODE_LABEL_LENGTH = 80
+const MAX_FLOATING_MODE_LABEL_LENGTH = 80
+const MAX_FLOATING_TIMER_VALUE = 365 * 24 * 60 * 60
 const TRUSTED_UPDATE_HOSTS = new Set(['gitee.com'])
+const MODE_VALUES = new Set(['detect', 'dnd'])
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -16,6 +20,12 @@ function boundedString(value, maxLength, fallback = '') {
   if (value === null || value === undefined) return fallback
   const text = String(value)
   return text.length > maxLength ? text.slice(0, maxLength) : text
+}
+
+function finiteNumber(value, fallback = 0, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const next = Number(value)
+  if (!Number.isFinite(next)) return fallback
+  return Math.min(Math.max(next, min), max)
 }
 
 function isInsideDirectory(rootPath, targetPath) {
@@ -117,5 +127,44 @@ export function normalizeNotificationPayload(payload) {
       actions,
       notificationId: /^[\w:.-]{1,120}$/.test(notificationId) ? notificationId : ''
     }
+  }
+}
+
+export function normalizeModeStatePayload(payload, { defaultMode = 'detect' } = {}) {
+  if (typeof payload === 'string') {
+    const mode = MODE_VALUES.has(payload) ? payload : defaultMode
+    return { mode }
+  }
+  if (!isPlainObject(payload)) return { mode: defaultMode }
+
+  const mode = MODE_VALUES.has(payload.mode) ? payload.mode : defaultMode
+  const delayEndTime = payload.delayEndTime == null
+    ? null
+    : finiteNumber(payload.delayEndTime, null, { min: 0, max: Number.MAX_SAFE_INTEGER })
+
+  return {
+    mode,
+    label: boundedString(payload.label, MAX_MODE_LABEL_LENGTH),
+    manualDndActive: !!payload.manualDndActive,
+    systemDndActive: !!payload.systemDndActive,
+    delayActive: !!payload.delayActive,
+    delayEndTime
+  }
+}
+
+export function normalizeFloatingDataPayload(payload) {
+  if (!isPlainObject(payload)) return null
+  const mode = MODE_VALUES.has(payload.mode) ? payload.mode : 'detect'
+
+  return {
+    blinkSeconds: finiteNumber(payload.blinkSeconds, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE }),
+    sittingMinutes: finiteNumber(payload.sittingMinutes, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
+    drinkMinutes: finiteNumber(payload.drinkMinutes, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
+    workTime: finiteNumber(payload.workTime, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
+    overtime: finiteNumber(payload.overtime, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
+    mode,
+    modeLabel: boundedString(payload.modeLabel, MAX_FLOATING_MODE_LABEL_LENGTH),
+    present: !!payload.present,
+    personalTimersPaused: !!payload.personalTimersPaused
   }
 }
