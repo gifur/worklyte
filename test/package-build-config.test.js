@@ -7,6 +7,8 @@ const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json
 describe('package build configuration', () => {
   it('includes onboarding image assets used by the packaged app', () => {
     expect(packageJson.build.files).toContain('assets/tuorial_camrea_pos.jpg')
+    expect(packageJson.build.files).toContain('assets/app-icons/icons8-private-64.png')
+    expect(packageJson.build.files).toContain('assets/app-icons/icons8-symantec-64.png')
   })
 
   it('bundles the cmd updater zip extractor', () => {

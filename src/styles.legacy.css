@@ -1264,9 +1264,9 @@ select:focus-visible {
     filter: drop-shadow(0 0 0 hsl(var(--destructive) / 0));
   }
   50% {
-    opacity: 0.78;
-    transform: scale(1.12);
-    filter: drop-shadow(0 0 8px hsl(var(--destructive) / 0.36));
+    opacity: 0.72;
+    transform: scale(1.22);
+    filter: drop-shadow(0 0 12px hsl(var(--destructive) / 0.48));
   }
 }
 .mode-toggle-button[data-tooltip]::before,
@@ -1712,7 +1712,7 @@ select:focus-visible {
 
 .onboarding-title {
   margin: 0 0 14px;
-  color: hsl(var(--foreground));
+  color: #0a89ff;
   text-align: center;
   font-size: 1.45rem;
   font-weight: 750;
@@ -1948,10 +1948,12 @@ select:focus-visible {
   margin: 0 auto 16px;
 }
 
-.onboarding-success svg {
+.onboarding-success svg,
+.onboarding-success img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
 }
 
 .onboarding-actions {

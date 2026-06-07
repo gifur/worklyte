@@ -182,7 +182,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
-    ;['environmentDay', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
+    ;['environmentDayMain', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
       expect(indexHtml).toContain(`data-icon="${icon}"`)
     })
     expect(rendererJs).toContain("import { ICONS, hydrateIcons } from './ui/icons.js'")
