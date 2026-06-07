@@ -66,6 +66,7 @@ export const ICONS = Object.freeze({
   environmentDay: icon('<circle cx="12" cy="12" r="3.5" /><path d="M12 2.5v2" /><path d="M12 19.5v2" /><path d="M4.6 4.6l1.4 1.4" /><path d="M18 18l1.4 1.4" /><path d="M2.5 12h2" /><path d="M19.5 12h2" /><path d="M4.6 19.4 6 18" /><path d="M18 6l1.4-1.4" />', 'environment-indicator-icon'),
   environmentNight: imageIcon('../assets/app-icons/icons8-moon-and-stars-64.png', 'environment-indicator-icon'),
   dnd: imageIcon('../assets/app-icons/icons8-favorite-64.png', 'mode-toggle-icon'),
+  modeDetect: imageIcon('../assets/app-icons/icons8-mute-64.png', 'mode-toggle-icon'),
   detect: icon('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />', 'mode-toggle-icon'),
   delay: imageIcon('../assets/app-icons/icons8-time-span-64.png', 'mode-toggle-icon'),
   delayCycle: DELAY_CYCLE_ICON,

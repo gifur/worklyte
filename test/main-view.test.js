@@ -55,8 +55,8 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('恢复检测')
     expect(toggleModeBtn.getAttribute('aria-label')).toBe('恢复检测')
     expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('detect')
-    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 24 24"')
-    expect(toggleModeBtn.innerHTML).toContain('M2 12s3.5-6 10-6')
+    expect(toggleModeBtn.innerHTML).toContain('icons8-mute-64.png')
+    expect(toggleModeBtn.innerHTML).toContain('mode-toggle-icon')
 
     view.updateMode({ label: '延迟', manualDndActive: false, delayActive: true })
     expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('延后检测中，暂不可切换')

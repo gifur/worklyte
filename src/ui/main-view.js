@@ -2,7 +2,7 @@ import { ICONS } from './icons.js'
 
 const MODE_TOGGLE_ICONS = {
   dnd: ICONS.dnd,
-  detect: ICONS.detect,
+  detect: ICONS.modeDetect,
   delay: ICONS.delay
 }
 
