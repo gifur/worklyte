@@ -6,6 +6,7 @@ describe('runtime store access policy', () => {
     expect(isAllowedRuntimeStoreKey('worklyte.primaryFace')).toBe(true)
     expect(isAllowedRuntimeStoreKey('worklyte.drinkActionTemplates')).toBe(true)
     expect(isAllowedRuntimeStoreKey('worklyte.onboardingGuideCompleted')).toBe(true)
+    expect(isAllowedRuntimeStoreKey('worklyte.updateAutoCheckState')).toBe(true)
     expect(isAllowedRuntimeStoreKey('worklyte.stats.2026-05-26')).toBe(true)
   })
 
@@ -26,12 +27,14 @@ describe('runtime store access policy', () => {
     expect(getAllowedRuntimeStoreKeys({
       'worklyte.primaryFace': {},
       'worklyte.onboardingGuideCompleted': true,
+      'worklyte.updateAutoCheckState': { date: '2026-06-07', count: 1 },
       'worklyte.stats.2026-05-26': {},
       autoStartOnBoot: true,
       'worklyte.stats.latest': {}
     })).toEqual([
       'worklyte.primaryFace',
       'worklyte.onboardingGuideCompleted',
+      'worklyte.updateAutoCheckState',
       'worklyte.stats.2026-05-26'
     ])
   })

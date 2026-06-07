@@ -56,6 +56,7 @@ const mainControlsPanel = document.getElementById('mainControlsPanel')
 const toggleVideo = document.getElementById('toggleVideo')
 const toggleOverlay = document.getElementById('toggleOverlay')
 const openSettingsHubBtn = document.getElementById('openSettingsHubBtn')
+const updateAvailableBtn = document.getElementById('updateAvailableBtn')
 const topBarActions = document.getElementById('topBarActions')
 const backToMainBtn = document.getElementById('backToMainBtn')
 const navSettings = document.getElementById('navSettings')
@@ -108,7 +109,8 @@ const delayCountdownText = document.getElementById('delayCountdownText')
 const delayHoverText = document.getElementById('delayHoverText')
 const videoPane = document.getElementById('videoPane')
 
-topBarActions?.appendChild(openSettingsHubBtn)
+if (updateAvailableBtn) topBarActions?.appendChild(updateAvailableBtn)
+if (openSettingsHubBtn) topBarActions?.appendChild(openSettingsHubBtn)
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
 let currentStartupOverlay = startupOverlay
 const STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC = 10
@@ -376,6 +378,11 @@ const statsChartCanvas = document.getElementById('statsLineChart')
 const aboutAuthorEl = document.getElementById('aboutAuthor')
 const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
+const checkUpdateBtn = document.getElementById('checkUpdateBtn')
+const updateStatusEl = document.getElementById('updateStatus')
+const openOfficialSiteBtn = document.getElementById('openOfficialSiteBtn')
+const openGiteeBtn = document.getElementById('openGiteeBtn')
+const openReleaseNotesBtn = document.getElementById('openReleaseNotesBtn')
 const confirmModal = document.getElementById('confirmModal')
 const confirmTitleEl = document.getElementById('confirmTitle')
 const confirmMessageEl = document.getElementById('confirmMessage')
@@ -434,6 +441,13 @@ const mainView = createMainView({
 const statusMessages = createStatusMessageController(statusMessage)
 const showStatusMessage = statusMessages.show
 const showTimedStatusMessage = statusMessages.showTimed
+
+const PROJECT_HOME_URL = 'https://gitee.com/gifur/worklyte'
+const PROJECT_RELEASES_URL = 'https://gitee.com/gifur/worklyte/releases'
+const UPDATE_AUTO_CHECK_STATE_KEY = 'worklyte.updateAutoCheckState'
+const UPDATE_AUTO_CHECK_STARTUP_DELAY_MS = 20 * 1000
+const UPDATE_AUTO_CHECK_DAILY_HOUR = 13
+const UPDATE_AUTO_CHECK_MAX_PER_DAY = 2
 const hideStatusMessage = statusMessages.hide
 const confirmDialog = createConfirmDialog({
   modal: confirmModal,
@@ -476,6 +490,10 @@ let workStatsPersistTimer = null
 let workStatsPersistInFlight = null
 let lastFloatingDataSentAt = 0
 let floatingDataTimer = null
+let latestAvailableUpdateResult = null
+let autoUpdateStartupTimer = null
+let autoUpdateDailyTimer = null
+let autoUpdateCheckInFlight = false
 
 async function flushPerformanceWrites(statsDate = formatLocalDate(new Date())) {
   if (workStatsPersistTimer) {
@@ -1370,6 +1388,249 @@ function loadPackageInfo() {
   })
 }
 
+function setUpdateStatus(text, tone = '') {
+  if (!updateStatusEl) return
+  updateStatusEl.textContent = text || ''
+  updateStatusEl.classList.remove('positive', 'error')
+  if (tone) updateStatusEl.classList.add(tone)
+}
+
+function setCheckUpdateButtonLabel(text) {
+  const labelEl = checkUpdateBtn?.querySelector?.('span')
+  if (labelEl) labelEl.textContent = text
+  else if (checkUpdateBtn) checkUpdateBtn.textContent = text
+}
+
+function getUpdateNotesText(update) {
+  const notes = String(update?.notes || '').trim()
+  if (!notes) return '暂无更新说明。'
+  return notes.length > 500 ? `${notes.slice(0, 500)}...` : notes
+}
+
+function setUpdateAvailableIndicator(result) {
+  latestAvailableUpdateResult = result || null
+  if (!updateAvailableBtn) return
+  if (!result?.available) {
+    updateAvailableBtn.hidden = true
+    updateAvailableBtn.removeAttribute('data-version')
+    return
+  }
+  const version = result.latestVersion || result.update?.version || ''
+  const label = version ? `有新版本 ${version} 可用，点击查看` : '有新版本可用，点击查看'
+  updateAvailableBtn.hidden = false
+  updateAvailableBtn.dataset.version = version
+  updateAvailableBtn.dataset.tooltip = label
+  updateAvailableBtn.setAttribute('aria-label', label)
+}
+
+function clearUpdateAvailableIndicator() {
+  latestAvailableUpdateResult = null
+  if (!updateAvailableBtn) return
+  updateAvailableBtn.hidden = true
+  updateAvailableBtn.removeAttribute('data-version')
+}
+
+function normalizeAutoUpdateCheckState(value, today = formatLocalDate(new Date())) {
+  const state = value && typeof value === 'object' ? value : {}
+  if (state.date !== today) {
+    return { date: today, count: 0, lastCheckedAt: '', lastReason: '' }
+  }
+  return {
+    date: today,
+    count: Math.max(0, Number(state.count) || 0),
+    lastCheckedAt: typeof state.lastCheckedAt === 'string' ? state.lastCheckedAt : '',
+    lastReason: typeof state.lastReason === 'string' ? state.lastReason : ''
+  }
+}
+
+async function consumeAutoUpdateCheckSlot(reason) {
+  const today = formatLocalDate(new Date())
+  const current = normalizeAutoUpdateCheckState(await getStoreItem(UPDATE_AUTO_CHECK_STATE_KEY), today)
+  if (current.count >= UPDATE_AUTO_CHECK_MAX_PER_DAY) return false
+  const next = {
+    date: today,
+    count: current.count + 1,
+    lastCheckedAt: new Date().toISOString(),
+    lastReason: reason
+  }
+  await setStoreItem(UPDATE_AUTO_CHECK_STATE_KEY, next)
+  return true
+}
+
+async function runAutomaticUpdateCheck(reason = 'scheduled') {
+  if (autoUpdateCheckInFlight || !window.electronAPI?.checkForUpdate) return null
+  const shouldRun = await consumeAutoUpdateCheckSlot(reason)
+  if (!shouldRun) {
+    logger.info(`[UPDATE] Auto check skipped, daily limit reached: ${reason}`)
+    return null
+  }
+
+  autoUpdateCheckInFlight = true
+  try {
+    logger.info(`[UPDATE] Auto check started: ${reason}`)
+    const result = await window.electronAPI.checkForUpdate()
+    if (!result?.success) {
+      logger.warn('[UPDATE] Auto check failed:', result?.error || 'unknown error')
+      return result
+    }
+    if (!result.available) {
+      clearUpdateAvailableIndicator()
+      setUpdateStatus(`已是最新版本：${result.currentVersion}`, 'positive')
+      logger.info(`[UPDATE] Auto check finished, already latest: ${result.currentVersion}`)
+      return result
+    }
+
+    setUpdateAvailableIndicator(result)
+    setUpdateStatus(`发现新版本：${result.latestVersion}`, 'positive')
+    setCheckUpdateButtonLabel(`更新到 v${result.latestVersion}`)
+    showTimedStatusMessage(`发现新版本 ${result.latestVersion}，可在关于页查看`, 'positive', 3500)
+    logger.info(`[UPDATE] Auto check found update: ${result.latestVersion}`)
+    return result
+  } catch (err) {
+    logger.warn('[UPDATE] Auto check failed:', err)
+    return null
+  } finally {
+    autoUpdateCheckInFlight = false
+  }
+}
+
+function getNextDailyUpdateCheckDelay(now = new Date()) {
+  const target = new Date(now)
+  target.setHours(UPDATE_AUTO_CHECK_DAILY_HOUR, 0, 0, 0)
+  if (target <= now) target.setDate(target.getDate() + 1)
+  return Math.max(0, target.getTime() - now.getTime())
+}
+
+function scheduleDailyAutoUpdateCheck() {
+  if (autoUpdateDailyTimer) clearTimeout(autoUpdateDailyTimer)
+  autoUpdateDailyTimer = setTimeout(() => {
+    void runAutomaticUpdateCheck('daily-13:00')
+    scheduleDailyAutoUpdateCheck()
+  }, getNextDailyUpdateCheckDelay())
+}
+
+function scheduleAutomaticUpdateChecks() {
+  if (!window.electronAPI?.checkForUpdate) return
+  if (autoUpdateStartupTimer) clearTimeout(autoUpdateStartupTimer)
+  autoUpdateStartupTimer = setTimeout(() => {
+    void runAutomaticUpdateCheck('startup-delay')
+  }, UPDATE_AUTO_CHECK_STARTUP_DELAY_MS)
+  scheduleDailyAutoUpdateCheck()
+}
+
+async function openAvailableUpdateFromMain() {
+  if (latestAvailableUpdateResult?.available) {
+    setUpdateStatus(`发现新版本：${latestAvailableUpdateResult.latestVersion}`, 'positive')
+    setCheckUpdateButtonLabel(`更新到 v${latestAvailableUpdateResult.latestVersion}`)
+  }
+  await navigationController?.showSecondaryPage?.('aboutPage')
+}
+
+async function checkForAppUpdate() {
+  if (!window.electronAPI?.checkForUpdate) {
+    setUpdateStatus('当前版本不支持在线更新', 'error')
+    return
+  }
+  if (checkUpdateBtn) checkUpdateBtn.disabled = true
+  setCheckUpdateButtonLabel('检查中...')
+  setUpdateStatus('正在检查更新...')
+
+  try {
+    const result = await window.electronAPI.checkForUpdate()
+    if (!result?.success) {
+      setUpdateStatus(result?.error || '检查更新失败', 'error')
+      return
+    }
+    if (!result.available) {
+      clearUpdateAvailableIndicator()
+      setUpdateStatus(`已是最新版本：${result.currentVersion}`, 'positive')
+      setCheckUpdateButtonLabel('检查更新')
+      return
+    }
+
+    const update = result.update
+    setUpdateAvailableIndicator(result)
+    setUpdateStatus(`发现新版本：${result.latestVersion}`, 'positive')
+    setCheckUpdateButtonLabel(`更新到 v${result.latestVersion}`)
+    const confirmed = await showModalDialog({
+      title: `发现新版本 ${result.latestVersion}`,
+      message: `当前版本：${result.currentVersion}\n最新版本：${result.latestVersion}\n\n${getUpdateNotesText(update)}\n\n更新包将下载到本地目录。由于当前使用 zip 便携包，下载校验完成后请手动解压并替换旧版本。`,
+      buttons: [
+        { label: '稍后', class: 'secondary' },
+        { label: '下载更新', class: 'primary' }
+      ],
+      showCheckbox: false
+    }).then(response => response.response === 1)
+    if (!confirmed) {
+      setUpdateStatus(`有新版本可用：${result.latestVersion}`)
+      return
+    }
+
+    await downloadAppUpdate(update)
+  } catch (err) {
+    logger.warn('Failed to check app update', err)
+    setUpdateStatus(`检查更新失败：${getErrorMessage(err)}`, 'error')
+  } finally {
+    if (checkUpdateBtn) checkUpdateBtn.disabled = false
+    if (!updateStatusEl?.classList?.contains('positive')) setCheckUpdateButtonLabel('检查更新')
+  }
+}
+
+async function downloadAppUpdate(update) {
+  if (!window.electronAPI?.downloadUpdate) return
+  if (checkUpdateBtn) checkUpdateBtn.disabled = true
+  setCheckUpdateButtonLabel('下载中...')
+  setUpdateStatus('正在下载更新包...')
+  try {
+    const result = await window.electronAPI.downloadUpdate(update)
+    if (!result?.success) {
+      setUpdateStatus(result?.error || '下载更新失败', 'error')
+      return
+    }
+
+    setUpdateStatus(`更新包已下载并校验：${result.fileName}`, 'positive')
+    setCheckUpdateButtonLabel('重启并更新')
+    const action = await showModalDialog({
+      title: '更新包已准备好',
+      message: `更新包已下载并通过校验。\n\n文件：${result.fileName}\n目录：${result.directory}\n\n可以立即重启并自动替换；如果自动更新失败，也可以打开目录后手动解压替换。`,
+      buttons: [
+        { label: '稍后', class: 'secondary' },
+        { label: '打开目录', class: 'secondary' },
+        { label: '重启并更新', class: 'primary' }
+      ],
+      showCheckbox: false
+    }).then(response => response.response)
+
+    if (action === 2 && window.electronAPI?.installDownloadedUpdate) {
+      setUpdateStatus('正在准备重启并更新...')
+      const installed = await window.electronAPI.installDownloadedUpdate(result)
+      if (installed?.success) {
+        setUpdateStatus('即将退出并安装更新...', 'positive')
+        return
+      }
+      setUpdateStatus(`自动更新失败：${installed?.error || '未知错误'}`, 'error')
+    }
+
+    if ((action === 1 || action === 2) && window.electronAPI?.openUpdateDirectory) {
+      const opened = await window.electronAPI.openUpdateDirectory(result.directory)
+      if (!opened?.success) setUpdateStatus(`打开更新目录失败：${opened?.error || '未知错误'}`, 'error')
+    }
+  } catch (err) {
+    logger.warn('Failed to download app update', err)
+    setUpdateStatus(`下载更新失败：${getErrorMessage(err)}`, 'error')
+  } finally {
+    if (checkUpdateBtn) checkUpdateBtn.disabled = false
+  }
+}
+
+async function openExternalUrl(url) {
+  if (!window.electronAPI?.openExternalUrl) return
+  const result = await window.electronAPI.openExternalUrl(url)
+  if (!result?.success) {
+    showTimedStatusMessage(`打开链接失败：${result?.error || '未知错误'}`, 'error', 2500)
+  }
+}
+
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
     mainView.setPrimaryFaceStatus('可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。')
@@ -1834,6 +2095,11 @@ function attachEvents () {
   if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.addEventListener('click', clearPrimaryFaceAction)
   if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
+  if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', checkForAppUpdate)
+  if (updateAvailableBtn) updateAvailableBtn.addEventListener('click', openAvailableUpdateFromMain)
+  if (openOfficialSiteBtn) openOfficialSiteBtn.addEventListener('click', () => openExternalUrl(PROJECT_HOME_URL))
+  if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(PROJECT_HOME_URL))
+  if (openReleaseNotesBtn) openReleaseNotesBtn.addEventListener('click', () => openExternalUrl(PROJECT_RELEASES_URL))
 
 }
 
@@ -4610,6 +4876,8 @@ async function setup () {
   }
   hideStartupOverlay()
   recordStartupEvent('启动遮罩已隐藏')
+  scheduleAutomaticUpdateChecks()
+  recordStartupEvent('自动检查更新已安排', '启动后 20 秒，随后每日 13:00')
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {

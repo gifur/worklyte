@@ -13,9 +13,11 @@ import { createModelServer, getPortOwnerHint, MODEL_SERVER_PORT } from './modelS
 import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAccessPolicy.js'
 import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
 import { requestRendererResponse } from './rendererRequest.js'
+import { checkForUpdate, downloadUpdatePackage, getDefaultUpdateDirectory, preparePortableUpdate } from './updateService.js'
 
 const require = createRequire(import.meta.url)
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog, powerMonitor } = require('electron')
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, dialog, powerMonitor, shell } = require('electron')
+const { spawn } = require('child_process')
 
 // Configure logging: file log kept in production, console logging only in development
 log.transports.file.level = process.env.NODE_ENV === 'development' ? 'debug' : 'warn'
@@ -41,9 +43,19 @@ let nextNotificationId = 0
 const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
 const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
 const RESTART_ONBOARDING_REQUESTED_KEY = 'worklyte.restartOnboardingRequested'
+const UPDATE_SOURCE = Object.freeze({
+  owner: process.env.WORKLYTE_GITEE_OWNER || 'gifur',
+  repo: process.env.WORKLYTE_GITEE_REPO || 'worklyte',
+  token: process.env.WORKLYTE_GITEE_TOKEN || ''
+})
 
 function getModelServerUrl () {
   return modelServer.getUrl()
+}
+
+function getUpdaterExtractorPath() {
+  const arch = ['x64', 'ia32', 'arm64'].includes(process.arch) ? process.arch : 'x64'
+  return path.join(process.resourcesPath, 'updater', '7zip', 'win', arch, '7za.exe')
 }
 
 function stopLocalModelServer () {
@@ -632,6 +644,90 @@ ipcMain.handle('get-package-info', () => {
   }
 })
 
+ipcMain.handle('check-for-update', async () => {
+  try {
+    const result = await checkForUpdate({
+      currentVersion: packageJson.version,
+      owner: UPDATE_SOURCE.owner,
+      repo: UPDATE_SOURCE.repo,
+      token: UPDATE_SOURCE.token
+    })
+    return { success: true, ...result }
+  } catch (err) {
+    logger.warn('[UPDATE] Check failed:', err)
+    return { success: false, error: err.message || String(err) }
+  }
+})
+
+ipcMain.handle('download-update', async (_event, update) => {
+  try {
+    const result = await downloadUpdatePackage({
+      update,
+      baseDir: getDefaultUpdateDirectory(),
+      token: UPDATE_SOURCE.token
+    })
+    return { success: true, ...result }
+  } catch (err) {
+    logger.warn('[UPDATE] Download failed:', err)
+    return { success: false, error: err.message || String(err) }
+  }
+})
+
+ipcMain.handle('install-downloaded-update', async (_event, download) => {
+  try {
+    if (!app.isPackaged) {
+      return { success: false, error: '开发模式下不执行自动替换，请打包后测试更新流程' }
+    }
+    if (process.platform !== 'win32') {
+      return { success: false, error: '当前自动替换流程仅支持 Windows zip 包' }
+    }
+    if (!download?.filePath) {
+      return { success: false, error: '缺少已下载的更新包路径' }
+    }
+    if (!fs.existsSync(download.filePath)) {
+      return { success: false, error: '更新包文件不存在，请重新下载' }
+    }
+
+    const updateBaseDir = getDefaultUpdateDirectory()
+    const prepared = await preparePortableUpdate({
+      zipPath: download.filePath,
+      appDir: path.dirname(process.execPath),
+      exeName: path.basename(process.execPath),
+      baseDir: updateBaseDir,
+      extractorPath: getUpdaterExtractorPath(),
+      currentPid: process.pid
+    })
+
+    const child = spawn('cmd.exe', [
+      '/d',
+      '/s',
+      '/c',
+      `"${prepared.scriptPath}"`
+    ], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true
+    })
+    child.unref()
+
+    logger.info('[UPDATE] Portable update helper started:', prepared)
+    setTimeout(() => {
+      void quitApplication()
+    }, 250)
+
+    return { success: true, ...prepared }
+  } catch (err) {
+    logger.warn('[UPDATE] Install failed:', err)
+    return { success: false, error: err.message || String(err) }
+  }
+})
+
+ipcMain.handle('open-update-directory', async (_event, directory) => {
+  if (!directory) return { success: false, error: '缺少更新目录' }
+  const error = await shell.openPath(directory)
+  return error ? { success: false, error } : { success: true }
+})
+
 ipcMain.handle('get-model-server-url', () => {
   return getModelServerUrl()
 })
@@ -649,6 +745,19 @@ ipcMain.handle('minimize-to-tray', () => {
 
 ipcMain.handle('show-main-window', () => {
   showMainWindow()
+})
+
+ipcMain.handle('open-external-url', async (_event, url) => {
+  try {
+    const parsed = new URL(String(url || ''))
+    if (!['https:', 'http:'].includes(parsed.protocol)) {
+      return { success: false, error: '不支持的链接协议' }
+    }
+    await shell.openExternal(parsed.toString())
+    return { success: true }
+  } catch (err) {
+    return { success: false, error: err.message || String(err) }
+  }
 })
 
 ipcMain.on('mode-updated', (_event, payload) => {

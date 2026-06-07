@@ -46,6 +46,7 @@ describe('UI DOM contract', () => {
       'statsPage',
       'aboutPage',
       'topBarActions',
+      'updateAvailableBtn',
       'openSettingsHubBtn',
       'backToMainBtn',
       'secondaryTitle'
@@ -61,6 +62,7 @@ describe('UI DOM contract', () => {
     const environmentIndicatorPosition = indexHtml.indexOf('id="detectionEnvironmentIndicator"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
+    const updateButtonPosition = indexHtml.indexOf('id="updateAvailableBtn"')
     const settingsButtonPosition = indexHtml.indexOf('id="openSettingsHubBtn"')
     const delayCountdownPosition = indexHtml.indexOf('id="delayCountdownText"')
     const delayHoverPosition = indexHtml.indexOf('id="delayHoverText"')
@@ -70,13 +72,17 @@ describe('UI DOM contract', () => {
       environmentIndicatorPosition,
       modeTogglePosition,
       delayButtonPosition,
+      updateButtonPosition,
       settingsButtonPosition,
       delayHoverPosition,
       menuButtonPosition
     ].forEach(position => expect(position).toBeGreaterThan(controlsPosition))
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
+    expect(updateButtonPosition).toBeGreaterThan(delayButtonPosition)
+    expect(updateButtonPosition).toBeLessThan(settingsButtonPosition)
     expect(environmentIndicatorPosition).toBeLessThan(modeTogglePosition)
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']updateAvailableBtn["'])(?=[^>]*\bclass=["']app-update-notice-button["'])(?=[^>]*\bhidden\b)[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
     expect(delayHoverPosition).toBeGreaterThan(delayButtonPosition)
     expect(delayHoverPosition).toBeGreaterThan(delayCountdownPosition)
@@ -449,6 +455,11 @@ describe('UI DOM contract', () => {
       'statsLineChart',
       'aboutVersion',
       'aboutAuthor',
+      'checkUpdateBtn',
+      'updateStatus',
+      'openOfficialSiteBtn',
+      'openGiteeBtn',
+      'openReleaseNotesBtn',
       'donationQRCode'
     ]
 

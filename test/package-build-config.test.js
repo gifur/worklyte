@@ -8,4 +8,12 @@ describe('package build configuration', () => {
   it('includes onboarding image assets used by the packaged app', () => {
     expect(packageJson.build.files).toContain('assets/tuorial_camrea_pos.jpg')
   })
+
+  it('bundles the cmd updater zip extractor', () => {
+    expect(packageJson.dependencies).toHaveProperty('7zip-bin')
+    expect(packageJson.build.extraResources).toContainEqual({
+      from: 'node_modules/7zip-bin/win',
+      to: 'updater/7zip/win'
+    })
+  })
 })

@@ -51,6 +51,7 @@
     "@tensorflow/tfjs-backend-webgl": "^4.22.0",
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
+    "7zip-bin": "^5.2.0",
     "auto-launch": "^5.0.6",
     "chart.js": "^4.5.1",
     "electron-log": "^5.4.3",
@@ -64,6 +65,12 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      {
+        "from": "node_modules/7zip-bin/win",
+        "to": "updater/7zip/win"
+      }
+    ],
     "files": [
       "app/**/*",
       "src/**/*",

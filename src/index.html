@@ -71,6 +71,13 @@
               </svg>
               <span id="delayCycleLabel">--</span>
             </button>
+            <button id="updateAvailableBtn" class="app-update-notice-button" type="button" aria-label="有新版本可用" data-tooltip="有新版本可用，点击查看" hidden>
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 16V8" />
+                <path d="m8 12 4-4 4 4" />
+              </svg>
+            </button>
             <button id="openSettingsHubBtn" class="settings-hub-button" type="button" aria-label="打开设置">
               <svg viewBox="0 0 1027 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
                 <path d="M-231.218482 336.203719"></path>
@@ -914,14 +921,57 @@
 
     <section id="aboutPage" class="page">
       <div class="page-header">
-        <h2>关于 Worklyte</h2>
-        <p>Worklyte 是一款专注工作健康监测的桌面应用</p>
+        <h2>关于</h2>
+        <p>查看版本信息与更新状态。</p>
       </div>
-      <div class="about-card">
-        <div><strong>软件名称：</strong>Worklyte</div>
-        <div><strong>版本：</strong><span id="aboutVersion">1.0.0</span></div>
-        <div><strong>创建者：</strong><span id="aboutAuthor">Worklyte 团队</span></div>
-        <div><strong>说明：</strong>提供眨眼提醒、久坐提示和工作时长统计，支持勿扰与延后模式</div>
+      <div class="about-card about-version-card">
+        <div class="about-version-header">
+          <div class="about-product">
+            <img src="../assets/app-icons/icon.ico" alt="" class="about-product-icon" />
+            <div class="about-product-copy">
+              <h3>Worklyte</h3>
+              <div class="about-version-pill">版本 <span id="aboutVersion">1.0.0</span></div>
+              <div class="about-author">创建者：<span id="aboutAuthor">Worklyte 团队</span></div>
+            </div>
+          </div>
+          <div class="about-actions" aria-label="关于操作">
+            <button type="button" id="openOfficialSiteBtn" class="about-action-button">
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 0 20" />
+                <path d="M12 2a15.3 15.3 0 0 0 0 20" />
+              </svg>
+              <span>项目主页</span>
+            </button>
+            <button type="button" id="openGiteeBtn" class="about-action-button">
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <path d="M4 12a8 8 0 0 1 8-8h5v5h-5a3 3 0 0 0-3 3v5H4z" />
+                <path d="M9 17h3a3 3 0 0 0 3-3v-1h-5v-4h10v5a8 8 0 0 1-8 8H9z" />
+              </svg>
+              <span>Gitee</span>
+            </button>
+            <button type="button" id="openReleaseNotesBtn" class="about-action-button">
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <path d="M14 3h7v7" />
+                <path d="M10 14 21 3" />
+                <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+              </svg>
+              <span>更新日志</span>
+            </button>
+            <button type="button" id="checkUpdateBtn" class="about-update-button">
+              <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="M7 10l5 5 5-5" />
+                <path d="M12 15V3" />
+              </svg>
+              <span>检查更新</span>
+            </button>
+          </div>
+        </div>
+        <div class="update-section">
+          <span id="updateStatus" class="update-status">当前版本已就绪，尚未检查更新。</span>
+        </div>
         <div class="donation-section">
           <div class="donation-title">如果您觉得程序对你有帮助，欢迎打赏支持</div>
           <img id="donationQRCode" src="../assets/QRCode.png" alt="打赏二维码" class="donation-qr" />

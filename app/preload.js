@@ -58,6 +58,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPackageInfo: async () => {
     return ipcRenderer.invoke('get-package-info')
   },
+  checkForUpdate: async () => {
+    return ipcRenderer.invoke('check-for-update')
+  },
+  downloadUpdate: async (update) => {
+    return ipcRenderer.invoke('download-update', update)
+  },
+  installDownloadedUpdate: async (download) => {
+    return ipcRenderer.invoke('install-downloaded-update', download)
+  },
+  openUpdateDirectory: async (directory) => {
+    return ipcRenderer.invoke('open-update-directory', directory)
+  },
   getModelServerUrl: async () => {
     return ipcRenderer.invoke('get-model-server-url')
   },
@@ -85,6 +97,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   showMainWindow: async () => {
     return ipcRenderer.invoke('show-main-window')
+  },
+  openExternalUrl: async (url) => {
+    return ipcRenderer.invoke('open-external-url', url)
   },
   closeFloatingWindow: async () => {
     return ipcRenderer.invoke('close-floating-window')
