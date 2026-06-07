@@ -567,6 +567,36 @@ function shouldHideVideoPane(night = isNightEnvironment()) {
   return night || isOnboardingSessionActive() || !toggleVideo?.checked
 }
 
+function setVisualDetectionStatuses(text) {
+  mainView.setPresenceStatus(text)
+  mainView.setBlinkStatus(text)
+  mainView.setDrinkStatus(text)
+  mainView.setSitStatus(text)
+  mainView.setFocusStatus(text)
+}
+
+function getPausedDetectionStatusText(now = Date.now()) {
+  return `${getModeDisplayText(now)} 已暂停`
+}
+
+function consumePausedActivityAccounting(now = Date.now()) {
+  worktimeTracker.consumeElapsedMinutes(now)
+  lastPresenceChangeTime = now
+}
+
+function applyDelayPausedRuntimeState(now = Date.now()) {
+  consumePausedActivityAccounting(now)
+  stopDetectionLoop()
+  stopNightActivityLoop()
+  clearOverlay()
+  resetBlinkTimer()
+  clearSittingTimer()
+  setVisualDetectionStatuses(isNightEnvironment() ? '-' : getPausedDetectionStatusText(now))
+  if (isNightEnvironment()) mainView.setInputActivityStatus('输入活动：已暂停')
+  updateActivityDisplay()
+  sendFloatingData(true)
+}
+
 function updateDetectionEnvironmentUI() {
   const night = isNightEnvironment()
   if (detectionEnvironmentIndicator) {
@@ -601,10 +631,7 @@ function updateDetectionEnvironmentUI() {
     }
   }
   if (night) {
-    mainView.setPresenceStatus('-')
-    mainView.setFocusStatus('-')
-    mainView.setDrinkStatus('-')
-    mainView.setSitStatus('-')
+    setVisualDetectionStatuses('-')
   }
   updateCameraToggleButton()
 }
@@ -649,6 +676,12 @@ async function recordNightInputReminder() {
 
 async function runNightActivityTick() {
   if (!isNightEnvironment()) return
+  if (isDetectionPaused()) {
+    mainView.setInputActivityStatus('输入活动：已暂停')
+    consumePausedActivityAccounting()
+    sendFloatingData(true)
+    return
+  }
   if (!window.electronAPI?.getSystemIdleTime) {
     mainView.setInputActivityStatus('输入活动：系统空闲时间不可用')
     return
@@ -666,11 +699,6 @@ async function runNightActivityTick() {
 
   lastNightActivitySnapshot = nightActivityDetector.update(idleSeconds, now, getNightActivityOptions())
   updateNightActivityStatus(lastNightActivitySnapshot)
-
-  if (isDetectionPaused(now)) {
-    sendFloatingData()
-    return
-  }
 
   for (const event of lastNightActivitySnapshot.events) {
     if (event.type === 'awayReset') {
@@ -720,13 +748,18 @@ function stopNightActivityLoop() {
 function syncDetectionEnvironment(reason = '') {
   updateDetectionEnvironmentUI()
   if (isNightEnvironment()) {
+    consumePausedActivityAccounting()
     stopDetectionLoop()
     if (video?.srcObject) stopCamera()
     clearOverlay()
     resetBlinkTimer()
     clearSittingTimer()
+    currentFaceLandmarks = null
+    lastRawHasFace = false
+    isPresent = false
     lastDrinkTime = Date.now()
     startNightActivityLoop()
+    setVisualDetectionStatuses('-')
   } else {
     stopNightActivityLoop()
     if (currentMode === 'detect' && !isDetectionLoopActive() && video?.srcObject) {
@@ -893,10 +926,7 @@ function refreshEffectiveMode(reason = '') {
 
   if (currentMode === previousMode) {
     if (isDetectionPaused()) {
-      const label = getModeDisplayText()
-      setStatusText('blink', `${label} 已暂停`)
-      setStatusText('sit', `${label} 已暂停`)
-      setStatusText('focus', `${label} 已暂停`)
+      applyDelayPausedRuntimeState()
     }
     if (!isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
@@ -908,23 +938,22 @@ function refreshEffectiveMode(reason = '') {
   }
 
   if (currentMode === 'dnd') {
-    stopDetectionLoop()
-    resetBlinkTimer()
-    const label = getModeDisplayText()
-    setStatusText('blink', `${label} 已暂停`)
-    setStatusText('sit', `${label} 已暂停`)
-    setStatusText('focus', `${label} 已暂停`)
+    applyDelayPausedRuntimeState()
   } else {
     detectionScheduler.markUserOperation(Date.now())
     motionActivityTracker.markActive(Date.now())
-    stopDetectionLoop()
-    logger.info('switching to detect mode; resetting blink timer')
-    resetBlinkTimer()
-    setStatusText('blink', '正在检测...')
-    setStatusText('sit', '正在检测...')
-    setStatusText('focus', '正在检测...')
-    if (isNightEnvironment()) startNightActivityLoop()
-    else startDetectionLoop()
+    if (isNightEnvironment()) {
+      syncDetectionEnvironment(reason || 'detect-mode')
+    } else {
+      stopNightActivityLoop()
+      stopDetectionLoop()
+      logger.info('switching to detect mode; resetting blink timer')
+      resetBlinkTimer()
+      setStatusText('blink', '-')
+      setStatusText('sit', '-')
+      setStatusText('focus', '-')
+      startDetectionLoop()
+    }
   }
   sendFloatingData(true)
 }
@@ -934,6 +963,7 @@ function checkDelayEnd() {
   const now = Date.now()
   if (now >= delayEndTime) {
     logger.info('delay ended, restoring detect mode')
+    consumePausedActivityAccounting(now)
     clearDelayMode()
     clearDelayHoverInfo()
     showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
@@ -1140,24 +1170,51 @@ async function loadSettings () {
   return merged
 }
 
-async function saveSettings () {
+async function saveSettings ({
+  validateDetectionEnvironment = true,
+  syncEnvironment = true,
+  syncEnvironmentReason = 'settings',
+  populateForm = true,
+  updateAutoStart = true
+} = {}) {
   try {
     settings = normalizeSettings({ ...settings, mode: manualDndActive ? 'dnd' : 'detect' }, DEFAULTS)
-    await ensureUsableDetectionEnvironment()
+    if (validateDetectionEnvironment) await ensureUsableDetectionEnvironment()
     if (window.electronAPI && window.electronAPI.setSettings) {
       const savedSettings = await window.electronAPI.setSettings(settings)
       settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
     }
     refreshEffectiveMode('settings')
-    syncDetectionEnvironment('settings')
-    populateSettingsForm()
+    if (syncEnvironment) syncDetectionEnvironment(syncEnvironmentReason)
+    if (populateForm) populateSettingsForm()
     // Update auto-start status indicator
-    updateAutoStartStatus()
+    if (updateAutoStart) updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
     logger.info('Settings saved successfully')
   } catch (err) {
     logger.warn('settings save failed, fallback to localStorage', err)
   }
+}
+
+function normalizeDetectionEnvironmentChoice(environment) {
+  return ['daylight', 'night'].includes(environment) ? environment : DEFAULTS.detectionEnvironment
+}
+
+async function setDetectionEnvironmentAndSync(environment, { reason = 'detection-environment' } = {}) {
+  const detectionEnvironment = normalizeDetectionEnvironmentChoice(environment || settings.detectionEnvironment)
+  settings = normalizeSettings({ ...settings, detectionEnvironment }, DEFAULTS)
+  populateSettingsForm()
+  await saveSettings({
+    validateDetectionEnvironment: false,
+    syncEnvironment: false,
+    populateForm: false,
+    updateAutoStart: false
+  })
+  syncDetectionEnvironment(reason)
+  populateSettingsForm()
+  updateAutoStartStatus()
+  hasUnsavedSettingsChanges = false
+  return settings.detectionEnvironment
 }
 
 async function loadDailyStats() {
@@ -1995,14 +2052,10 @@ function selectOnboardingDetectionEnvironment(environment) {
 
 async function applyOnboardingDetectionEnvironmentChoice() {
   const detectionEnvironment = onboardingSelectedDetectionEnvironment || settings.detectionEnvironment || DEFAULTS.detectionEnvironment
-  settings = normalizeSettings({ ...settings, detectionEnvironment }, DEFAULTS)
-  populateSettingsForm()
   if (detectionEnvironment === 'night' && video?.srcObject) {
     logger.info('[ONBOARDING] Night mode selected after camera was opened; stopping camera during environment sync')
   }
-  await saveSettings()
-  syncDetectionEnvironment('onboarding-complete')
-  populateSettingsForm()
+  await setDetectionEnvironmentAndSync(detectionEnvironment, { reason: 'onboarding-complete' })
 }
 
 function setOnboardingPrimaryFaceStatus(message, tone = '', { holdMs = 0 } = {}) {
@@ -2645,6 +2698,10 @@ function stopDetectionLoop () {
   updateSetupGuidanceUI()
 }
 function updatePresence (present) {
+  if (isNightEnvironment()) {
+    mainView.setPresenceStatus('-')
+    return
+  }
   mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
   if (startupClock.steps.get('firstPresence') && !startupClock.steps.get('firstPresence').endPerfMs) {
     endStartupStep('firstPresence', present ? '有人' : '无人')
@@ -2714,6 +2771,16 @@ function updatePresence (present) {
 }
 
 function updateBlinkStatus () {
+  if (isNightEnvironment()) {
+    mainView.setBlinkStatus('-')
+    sendFloatingData()
+    return
+  }
+  if (isDetectionPaused()) {
+    mainView.setBlinkStatus(getPausedDetectionStatusText())
+    sendFloatingData()
+    return
+  }
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   logHotPath('debug', `[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
@@ -2874,6 +2941,16 @@ function resetSittingTimer() {
 }
 
 function updateSitting (isSitting) {
+  if (isNightEnvironment()) {
+    mainView.setSitStatus('-')
+    sendFloatingData()
+    return
+  }
+  if (isDetectionPaused()) {
+    mainView.setSitStatus(getPausedDetectionStatusText())
+    sendFloatingData()
+    return
+  }
   const now = Date.now()
   const threshold = settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin
 
@@ -2934,6 +3011,16 @@ function updateSitting (isSitting) {
 }
 
 function updateFocus (isFocused) {
+  if (isNightEnvironment()) {
+    mainView.setFocusStatus('-')
+    sendFloatingData()
+    return
+  }
+  if (isDetectionPaused()) {
+    mainView.setFocusStatus(getPausedDetectionStatusText())
+    sendFloatingData()
+    return
+  }
   mainView.setFocusStatus(isFocused ? '注视中' : '未注视')
   if (!isFocused && currentMode === 'detect') {
     // 在检测模式下，未注视也可以继续跟踪状态
@@ -4109,6 +4196,14 @@ function updateActivityDisplay() {
 }
 
 function updateDrinkStatus() {
+  if (isNightEnvironment()) {
+    mainView.setDrinkStatus('-')
+    return
+  }
+  if (isDetectionPaused()) {
+    mainView.setDrinkStatus(getPausedDetectionStatusText())
+    return
+  }
   if (!isPresent) {
     mainView.setDrinkStatus('无人：暂停')
     return
@@ -4321,7 +4416,13 @@ async function updateWorkTime() {
 
   const elapsedMin = worktimeTracker.consumeElapsedMinutes(now)
 
-  if (isPresent && !isStatsPaused(now)) {
+  if (isStatsPaused(now)) {
+    updateWorkTimeDisplay()
+    sendFloatingData(true)
+    return
+  }
+
+  if (isPresent) {
     if (isWorkTime()) {
       worktimeTracker.addWork(elapsedMin)
       worktime = worktimeTracker.getSnapshot()

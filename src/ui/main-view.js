@@ -89,7 +89,7 @@ function renderActivityStatus(element, text) {
 function renderDrinkStatus(element, templateElement, text) {
   if (!element) return
   const lines = String(text || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
-  const main = lines.find(line => !line.startsWith('模板：')) || '—'
+  const main = normalizePausedStatus(lines.find(line => !line.startsWith('模板：')) || '-')
   const template = lines.find(line => line.startsWith('模板：')) || '模板：-'
 
   element.textContent = stripStatusPrefix(main, ['未喝水', '无人'])
