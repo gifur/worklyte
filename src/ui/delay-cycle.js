@@ -1,9 +1,9 @@
 export const DELAY_CYCLE_OPTIONS = [
-  { label: '--', value: 'none', aria: '延后检测：不延迟' },
-  { label: '30m', value: 30, aria: '延后检测：延迟30分钟' },
-  { label: '1h', value: 60, aria: '延后检测：延迟1小时' },
-  { label: '2h', value: 120, aria: '延后检测：延迟2小时' },
-  { label: '00h', value: 'midnight', aria: '延后检测：延迟到第二天0点' }
+  { label: '--', value: 'none', aria: '延后检测：不延迟', description: '恢复立即检测' },
+  { label: '30m', value: 30, aria: '延后检测：延迟30分钟', description: '延迟到30分钟后再检测' },
+  { label: '1h', value: 60, aria: '延后检测：延迟1小时', description: '延迟到1小时后再检测' },
+  { label: '2h', value: 120, aria: '延后检测：延迟2小时', description: '延迟到2小时后再检测' },
+  { label: '00h', value: 'midnight', aria: '延后检测：延迟到第二天0点', description: '延迟到明天0点后再检测' }
 ]
 
 export function createDelayCycleController({
@@ -12,6 +12,8 @@ export function createDelayCycleController({
   countdownEl,
   applyDelay,
   restoreDetect,
+  showOptionInfo = () => {},
+  clearOptionInfo = () => {},
   idleMs = 3000,
   countdownSeconds = 5,
   timers = globalThis
@@ -47,6 +49,7 @@ export function createDelayCycleController({
   function commit() {
     const option = getOption()
     clearTimers()
+    clearOptionInfo()
 
     if (option.value === 'none') {
       restoreDetect()
@@ -57,6 +60,7 @@ export function createDelayCycleController({
   }
 
   function startCountdown() {
+    clearOptionInfo()
     countdownRemaining = countdownSeconds
     if (countdownEl) countdownEl.textContent = `${countdownRemaining} 秒后执行`
 
@@ -72,6 +76,7 @@ export function createDelayCycleController({
 
   function scheduleCommit() {
     clearTimers()
+    showOptionInfo(getOption().description || getOption().aria)
     idleTimer = timers.setTimeout(() => {
       idleTimer = null
       if (getOption().value === 'none') {

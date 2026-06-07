@@ -27,12 +27,16 @@ function createController() {
   const countdownEl = createTextStub()
   const applyDelay = vi.fn()
   const restoreDetect = vi.fn()
+  const showOptionInfo = vi.fn()
+  const clearOptionInfo = vi.fn()
   const controller = createDelayCycleController({
     button,
     labelEl,
     countdownEl,
     applyDelay,
-    restoreDetect
+    restoreDetect,
+    showOptionInfo,
+    clearOptionInfo
   })
 
   controller.attach()
@@ -43,6 +47,8 @@ function createController() {
     countdownEl,
     applyDelay,
     restoreDetect,
+    showOptionInfo,
+    clearOptionInfo,
     click: () => button.listeners.click()
   }
 }
@@ -71,6 +77,21 @@ describe('delay cycle controller', () => {
 
     expect(view.applyDelay).not.toHaveBeenCalled()
     expect(view.restoreDetect).not.toHaveBeenCalled()
+  })
+
+  it('shows the selected option description during the three second grace period', () => {
+    vi.useFakeTimers()
+    const view = createController()
+
+    view.click()
+
+    expect(view.showOptionInfo).toHaveBeenLastCalledWith('延迟到30分钟后再检测')
+    expect(view.clearOptionInfo).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(3000)
+
+    expect(view.clearOptionInfo).toHaveBeenCalledTimes(1)
+    expect(view.countdownEl.textContent).toBe('5 秒后执行')
   })
 
   it('waits three seconds, shows a five second countdown, then applies the selected delay', () => {

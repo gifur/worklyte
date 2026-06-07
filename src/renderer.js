@@ -111,6 +111,23 @@ const videoPane = document.getElementById('videoPane')
 topBarActions?.appendChild(openSettingsHubBtn)
 const loadingOverlay = createLoadingOverlay({ existingEl: startupOverlay })
 let currentStartupOverlay = startupOverlay
+const STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC = 10
+let startupDetectionEnvironmentFallbackDeclined = false
+let suppressStartupNoCameraDialog = false
+const CAMERA_TOGGLE_CAMERA_ICON = `
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
+            <rect x="3" y="7" width="12" height="10" rx="2" />
+          </svg>
+        `
+const CAMERA_TOGGLE_REFRESH_ICON = `
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-15-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 15 6.7L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        `
 
 const DETECTION_ENVIRONMENT_ICONS = Object.freeze({
   daylight: '<svg class="environment-indicator-icon" viewBox="0 0 1217 1024" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M558.08 460.8q16.384 31.744 16.384 70.656 0 33.792-12.8 62.976t-34.304 51.2-50.688 34.816-62.976 12.8-63.488-12.8-51.2-34.816-34.304-51.2-12.8-62.976 12.8-62.976 34.304-51.2 51.2-34.816 63.488-12.8q35.84 0 66.048 14.336t52.736 37.888q-14.336-9.216-31.744-9.216-24.576 0-41.984 17.408t-17.408 41.984q0 23.552 17.408 40.96t41.984 17.408 41.472-17.408 16.896-40.96q0-8.192-1.024-11.264zM411.648 179.2q83.968 0 154.624 26.112t130.048 65.024 108.032 83.968 88.064 83.968 70.656 65.024 56.832 26.112q-25.6 0-56.832 26.112t-71.168 66.048-88.064 85.504-107.52 85.504-130.048 66.048-154.624 26.112-155.648-26.112-132.608-66.048-110.592-85.504-89.088-85.504-69.632-66.048-50.688-26.112q20.48 0 50.688-26.112t69.632-65.024 89.088-83.968 110.592-83.968 132.608-65.024 155.648-26.112zM411.648 756.736q47.104 0 88.064-17.408t71.68-48.128 48.128-71.68 17.408-88.064q0-46.08-17.408-87.04t-48.128-71.68-71.68-48.64-88.064-17.92q-46.08 0-87.04 17.92t-71.68 48.64-48.64 71.68-17.92 87.04q0 47.104 17.92 88.064t48.64 71.68 71.68 48.128 87.04 17.408z" fill="#0a89ff"></path></svg>',
@@ -567,6 +584,10 @@ function shouldHideVideoPane(night = isNightEnvironment()) {
   return night || isOnboardingSessionActive() || !toggleVideo?.checked
 }
 
+function isDaylightVisualDetectionUnavailable() {
+  return !isNightEnvironment() && currentMode === 'detect' && !video?.srcObject
+}
+
 function setVisualDetectionStatuses(text) {
   mainView.setPresenceStatus(text)
   mainView.setBlinkStatus(text)
@@ -582,6 +603,18 @@ function getPausedDetectionStatusText(now = Date.now()) {
 function consumePausedActivityAccounting(now = Date.now()) {
   worktimeTracker.consumeElapsedMinutes(now)
   lastPresenceChangeTime = now
+}
+
+function applyUnavailableVisualDetectionState() {
+  if (!isDaylightVisualDetectionUnavailable()) return
+  stopDetectionLoop()
+  clearOverlay()
+  resetBlinkTimer()
+  clearSittingTimer()
+  currentFaceLandmarks = null
+  lastRawHasFace = false
+  setVisualDetectionStatuses('-')
+  sendFloatingData(true)
 }
 
 function applyDelayPausedRuntimeState(now = Date.now()) {
@@ -670,6 +703,10 @@ function updateNightActivityStatus(snapshot = lastNightActivitySnapshot) {
   mainView.setInputActivityStatus(`输入活动：${stateLabel}（连续 ${formatDuration(activeMinutes, 'm')}）`)
 }
 
+function isNightWorkActivityState(state) {
+  return state === 'active' || state === 'inactive'
+}
+
 async function recordNightInputReminder() {
   await notifyReminder('Worklyte', '已连续在电脑前活动较久，请起身活动一下', 'input')
 }
@@ -684,6 +721,7 @@ async function runNightActivityTick() {
   }
   if (!window.electronAPI?.getSystemIdleTime) {
     mainView.setInputActivityStatus('输入活动：系统空闲时间不可用')
+    await updateWorkTime({ now: Date.now(), shouldTrack: false, source: 'night-idle-unavailable' })
     return
   }
 
@@ -694,11 +732,17 @@ async function runNightActivityTick() {
   } catch (err) {
     logger.warn('Failed to read system idle time', err)
     mainView.setInputActivityStatus('输入活动：读取失败')
+    await updateWorkTime({ now, shouldTrack: false, source: 'night-idle-error' })
     return
   }
 
   lastNightActivitySnapshot = nightActivityDetector.update(idleSeconds, now, getNightActivityOptions())
   updateNightActivityStatus(lastNightActivitySnapshot)
+  await updateWorkTime({
+    now,
+    shouldTrack: isNightWorkActivityState(lastNightActivitySnapshot.state),
+    source: `night-${lastNightActivitySnapshot.state || 'unknown'}`
+  })
 
   for (const event of lastNightActivitySnapshot.events) {
     if (event.type === 'awayReset') {
@@ -891,6 +935,24 @@ function updateDelayHoverInfo() {
   })
 }
 
+function showDelayOptionInfo(text) {
+  if (!delayHoverText) return
+  if (delayHoverRefreshTimer) {
+    clearInterval(delayHoverRefreshTimer)
+    delayHoverRefreshTimer = null
+  }
+  if (delayHoverHideTimer) {
+    clearTimeout(delayHoverHideTimer)
+    delayHoverHideTimer = null
+  }
+  delayHoverText.classList.remove('is-hiding')
+  delayHoverText.textContent = text || ''
+  if (!delayHoverText.textContent) return
+  requestAnimationFrame(() => {
+    delayHoverText.classList.add('is-visible')
+  })
+}
+
 function showDelayHoverInfo() {
   updateDelayHoverInfo()
   if (!delayHoverText || !delayHoverText.textContent) return
@@ -928,10 +990,12 @@ function refreshEffectiveMode(reason = '') {
     if (isDetectionPaused()) {
       applyDelayPausedRuntimeState()
     }
-    if (!isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
+    } else if (isDaylightVisualDetectionUnavailable()) {
+      applyUnavailableVisualDetectionState()
     }
     sendFloatingData(true)
     return
@@ -952,7 +1016,8 @@ function refreshEffectiveMode(reason = '') {
       setStatusText('blink', '-')
       setStatusText('sit', '-')
       setStatusText('focus', '-')
-      startDetectionLoop()
+      if (video?.srcObject) startDetectionLoop()
+      else applyUnavailableVisualDetectionState()
     }
   }
   sendFloatingData(true)
@@ -1593,8 +1658,13 @@ function attachEvents () {
 
   btnStart.addEventListener('click', async () => {
     if (btnStart.disabled) return
+    if (!isNightEnvironment() && !cameraSelect?.options?.length) {
+      await refreshCameraAvailability()
+      return
+    }
     if (video.srcObject) {
       stopCamera()
+      applyUnavailableVisualDetectionState()
       return
     }
     try {
@@ -1603,6 +1673,7 @@ function attachEvents () {
       await startCamera()
     } catch (err) {
       logger.warn('Manual camera start failed', err)
+      applyUnavailableVisualDetectionState()
     }
   })
 
@@ -1706,7 +1777,9 @@ function attachEvents () {
     labelEl: delayCycleLabel,
     countdownEl: delayCountdownText,
     applyDelay,
-    restoreDetect: () => setMode('detect', 'restore')
+    restoreDetect: () => setMode('detect', 'restore'),
+    showOptionInfo: showDelayOptionInfo,
+    clearOptionInfo: clearDelayHoverInfo
   }).attach()
   delayCycleButton?.addEventListener('mouseenter', showDelayHoverInfo)
   delayCycleButton?.addEventListener('mouseleave', clearDelayHoverInfo)
@@ -1954,14 +2027,17 @@ const cameraController = createCameraController({
   showStatusMessage,
   hideStatusMessage,
   notifyReminder,
-  showNoCameraDialog: () => showModalDialog({
-    title: '未检测到摄像头',
-    message: '未检测到可用摄像头，请接入摄像头后重试。',
-    buttons: [
-      { label: '知道了', class: 'primary' }
-    ],
-    showCheckbox: false
-  }),
+  showNoCameraDialog: () => {
+    if (suppressStartupNoCameraDialog) return undefined
+    return showModalDialog({
+      title: '未检测到摄像头',
+      message: '未检测到可用摄像头，请接入摄像头后重试。',
+      buttons: [
+        { label: '知道了', class: 'primary' }
+      ],
+      showCheckbox: false
+    })
+  },
   setDiagnosticStatus,
   onCameraStateChange: updateCameraToggleButton,
   getErrorMessage
@@ -1972,12 +2048,19 @@ const startCamera = cameraController.startCamera
 const stopCamera = cameraController.stopCamera
 const resizeCanvas = cameraController.resizeCanvas
 
+function setCameraToggleIcon(kind) {
+  if (!btnStart || btnStart.dataset.iconKind === kind) return
+  btnStart.dataset.iconKind = kind
+  btnStart.innerHTML = kind === 'refresh' ? CAMERA_TOGGLE_REFRESH_ICON : CAMERA_TOGGLE_CAMERA_ICON
+}
+
 function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {}) {
   if (!btnStart) return
   if (isNightEnvironment()) {
     btnStart.disabled = true
     btnStart.setAttribute('aria-label', '夜黑模式，功能不可用')
     btnStart.dataset.tooltip = '夜黑模式，功能不可用'
+    setCameraToggleIcon('camera')
     btnStart.classList.remove('camera-toggle-running')
     btnStart.classList.add('camera-toggle-unavailable')
     syncOnboardingPreviews()
@@ -1988,12 +2071,13 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   const cameraRunning = isRunning ?? Boolean(video.srcObject)
   const cameraUnavailable = Boolean(isUnavailable)
   const label = !cameraAvailable
-    ? '未检测到摄像头'
+    ? '刷新摄像头检测'
     : (cameraUnavailable ? '摄像头不可用' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
 
-  btnStart.disabled = !cameraAvailable
+  btnStart.disabled = false
   btnStart.setAttribute('aria-label', label)
   btnStart.dataset.tooltip = label
+  setCameraToggleIcon(cameraAvailable ? 'camera' : 'refresh')
   btnStart.classList.toggle('camera-toggle-running', cameraAvailable && cameraRunning)
   btnStart.classList.toggle('camera-toggle-unavailable', !cameraAvailable || cameraUnavailable)
   syncOnboardingPreviews()
@@ -2014,6 +2098,29 @@ function setOnboardingStepStatus(element, message, tone = '') {
   element.classList.toggle('positive', tone === 'positive')
   element.classList.toggle('error', tone === 'error')
   element.classList.toggle('loading', tone === 'loading')
+}
+
+async function refreshCameraAvailability() {
+  try {
+    showTimedStatusMessage('正在刷新摄像头检测...', 'positive', 1200)
+    const cameras = await cameraController.listCameras()
+    if (!cameras.length) {
+      applyUnavailableVisualDetectionState()
+      showTimedStatusMessage('仍未检测到摄像头', 'error', 2500)
+      return false
+    }
+
+    showTimedStatusMessage('已检测到摄像头，正在开启...', 'positive', 1600)
+    detectionScheduler.markUserOperation(Date.now())
+    motionActivityTracker.markActive(Date.now())
+    await startCamera()
+    return true
+  } catch (err) {
+    logger.warn('Refresh camera availability failed', err)
+    applyUnavailableVisualDetectionState()
+    showTimedStatusMessage(`刷新摄像头失败：${getErrorMessage(err)}`, 'error', 3000)
+    return false
+  }
 }
 
 function applyOnboardingNavigationBusyState() {
@@ -2702,6 +2809,10 @@ function updatePresence (present) {
     mainView.setPresenceStatus('-')
     return
   }
+  if (isDaylightVisualDetectionUnavailable()) {
+    mainView.setPresenceStatus('-')
+    return
+  }
   mainView.setPresenceStatus(`状态：${present ? '有人' : '无人'}`)
   if (startupClock.steps.get('firstPresence') && !startupClock.steps.get('firstPresence').endPerfMs) {
     endStartupStep('firstPresence', present ? '有人' : '无人')
@@ -2781,6 +2892,11 @@ function updateBlinkStatus () {
     sendFloatingData()
     return
   }
+  if (isDaylightVisualDetectionUnavailable()) {
+    mainView.setBlinkStatus('-')
+    sendFloatingData()
+    return
+  }
   const sinceBlink = (Date.now() - lastBlinkTime) / 1000
   logHotPath('debug', `[BLINK] Update blink status: lastBlinkTime=${new Date(lastBlinkTime).toISOString()}, sinceBlink=${sinceBlink.toFixed(2)}s, threshold=${settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec}s`)
   if (sinceBlink < 3) {
@@ -2803,19 +2919,100 @@ function getSittingStabilizationOptions() {
   }
 }
 
+function renderStartupFallbackMessage(message, remainingSec) {
+  if (!confirmMessageEl) return
+  confirmMessageEl.innerHTML = ''
+
+  const reasonEl = document.createElement('span')
+  reasonEl.className = 'startup-fallback-message-reason'
+  reasonEl.textContent = message
+
+  const countdownEl = document.createElement('strong')
+  countdownEl.className = 'startup-fallback-message-countdown'
+  countdownEl.textContent = `${remainingSec} 秒后自动切换到夜黑模式`
+
+  const hintEl = document.createElement('span')
+  hintEl.className = 'startup-fallback-message-hint'
+  hintEl.textContent = '点击“取消”可继续进入天亮模式。'
+
+  confirmMessageEl.append(reasonEl, countdownEl, hintEl)
+}
+
+function getStartupFallbackMessage(message, remainingSec) {
+  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”可继续进入天亮模式。`
+}
+
+async function confirmStartupDetectionEnvironmentFallback(message) {
+  initializeConfirmDialog()
+  const hadStartupOverlay = Boolean(currentStartupOverlay)
+  if (hadStartupOverlay) hideStartupOverlay()
+
+  let remainingSec = STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC
+  const updateMessage = () => {
+    renderStartupFallbackMessage(message, remainingSec)
+  }
+
+  const dialogPromise = showModalDialog({
+    title: '检测环境自动切换',
+    message: getStartupFallbackMessage(message, remainingSec),
+    buttons: [
+      { label: '取消', class: 'secondary' },
+      { label: '立即切换', class: 'primary' }
+    ],
+    showCheckbox: false
+  })
+  updateMessage()
+
+  const countdownTimer = setInterval(() => {
+    remainingSec -= 1
+    if (remainingSec <= 0) {
+      clearInterval(countdownTimer)
+      confirmDialog.close({ response: 1, checkboxChecked: false })
+      return
+    }
+    updateMessage()
+  }, 1000)
+
+  const result = await dialogPromise.finally(() => {
+    clearInterval(countdownTimer)
+    if (hadStartupOverlay && !currentStartupOverlay) showStartupOverlay()
+  })
+
+  return result.response === 1
+}
+
+async function applyStartupDetectionEnvironmentFallback(message, reason) {
+  if (settings.detectionEnvironment === 'night') return false
+
+  const shouldSwitch = await confirmStartupDetectionEnvironmentFallback(message)
+  if (!shouldSwitch) {
+    startupDetectionEnvironmentFallbackDeclined = true
+    applyUnavailableVisualDetectionState()
+    logger.info(`[ENV] ${reason}; user cancelled automatic night fallback`)
+    return false
+  }
+
+  settings = normalizeSettings({ ...settings, detectionEnvironment: 'night' }, DEFAULTS)
+  logger.info(`[ENV] ${reason}; switching to night detection environment`)
+  if (window.electronAPI?.setSettings) {
+    const savedSettings = await window.electronAPI.setSettings(settings)
+    settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
+  }
+  populateSettingsForm()
+  updateDetectionEnvironmentUI()
+  return true
+}
+
 async function ensureUsableDetectionEnvironment() {
   if (settings.detectionEnvironment === 'night') return
   try {
     const cameras = await cameraController.listCameras()
     if (!cameras.length) {
-      settings = normalizeSettings({ ...settings, detectionEnvironment: 'night' }, DEFAULTS)
-      logger.info('[ENV] No cameras found; switching to night detection environment')
-      if (window.electronAPI?.setSettings) {
-        await window.electronAPI.setSettings(settings)
-      }
+      await applyStartupDetectionEnvironmentFallback('当前未检测到摄像头，将自动切换到夜黑模式。', 'No cameras found')
     }
   } catch (err) {
     logger.warn('Failed to inspect cameras for detection environment', err)
+    await applyStartupDetectionEnvironmentFallback('当前检测摄像头失败，将自动切换到夜黑模式。', 'Camera inspection failed')
   }
 }
 
@@ -2951,6 +3148,11 @@ function updateSitting (isSitting) {
     sendFloatingData()
     return
   }
+  if (isDaylightVisualDetectionUnavailable()) {
+    mainView.setSitStatus('-')
+    sendFloatingData()
+    return
+  }
   const now = Date.now()
   const threshold = settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin
 
@@ -3018,6 +3220,11 @@ function updateFocus (isFocused) {
   }
   if (isDetectionPaused()) {
     mainView.setFocusStatus(getPausedDetectionStatusText())
+    sendFloatingData()
+    return
+  }
+  if (isDaylightVisualDetectionUnavailable()) {
+    mainView.setFocusStatus('-')
     sendFloatingData()
     return
   }
@@ -4175,8 +4382,8 @@ function getDynamicEarThreshold () {
 
 
 
-function isWorkTime() {
-  const now = new Date()
+function isWorkTime(date = new Date()) {
+  const now = date instanceof Date ? date : new Date(date)
   const ranges = getWorkTimeRanges(settings, DEFAULTS)
   const result = isWithinWorkTime(now, ranges)
   const time = now.getHours() * 60 + now.getMinutes()
@@ -4202,6 +4409,10 @@ function updateDrinkStatus() {
   }
   if (isDetectionPaused()) {
     mainView.setDrinkStatus(getPausedDetectionStatusText())
+    return
+  }
+  if (isDaylightVisualDetectionUnavailable()) {
+    mainView.setDrinkStatus('-')
     return
   }
   if (!isPresent) {
@@ -4325,17 +4536,21 @@ async function setup () {
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
-    if (document.visibilityState === 'visible' && !isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (document.visibilityState === 'visible' && !isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
       logger.info('restoring detection after visibility change')
       startDetectionLoop()
+    } else if (document.visibilityState === 'visible' && isDaylightVisualDetectionUnavailable()) {
+      applyUnavailableVisualDetectionState()
     }
   })
 
   window.addEventListener('focus', () => {
     logger.info('window focused')
-    if (!isNightEnvironment() && currentMode === 'detect' && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
       logger.info('restoring detection after focus')
       startDetectionLoop()
+    } else if (isDaylightVisualDetectionUnavailable()) {
+      applyUnavailableVisualDetectionState()
     }
   })
 
@@ -4361,14 +4576,25 @@ async function setup () {
     recordStartupEvent('新手向导已完成，跳过')
   }
 
-  const cameraStarted = isNightEnvironment()
-    ? false
-    : (video?.srcObject
+  let cameraStarted = false
+  if (!isNightEnvironment() && !startupDetectionEnvironmentFallbackDeclined) {
+    cameraStarted = video?.srcObject
       ? true
-      : await observeStartupStep('autoStartCamera', '自动开启摄像头', () => autoStartCamera().catch(err => {
-        logger.warn('Auto camera start failed', err)
-        return false
-      })))
+      : await observeStartupStep('autoStartCamera', '自动开启摄像头', async () => {
+        suppressStartupNoCameraDialog = true
+        try {
+          return await autoStartCamera().catch(err => {
+            logger.warn('Auto camera start failed', err)
+            return false
+          })
+        } finally {
+          suppressStartupNoCameraDialog = false
+        }
+      })
+  }
+  if (!cameraStarted && !isNightEnvironment() && !startupDetectionEnvironmentFallbackDeclined) {
+    await applyStartupDetectionEnvironmentFallback('当前打开摄像头失败，将自动切换到夜黑模式。', 'Camera open failed')
+  }
   if (video?.srcObject) {
     recordStartupEvent('摄像头流已就绪', cameraStarted ? '已打开' : '未打开')
   }
@@ -4397,9 +4623,8 @@ async function setup () {
   endStartupStep('setup', 'ok')
 }
 
-async function updateWorkTime() {
-  const now = Date.now()
-  const currentDate = new Date().toDateString()
+async function updateWorkTime({ now = Date.now(), shouldTrack = isPresent, source = 'visual' } = {}) {
+  const currentDate = new Date(now).toDateString()
   let worktime = worktimeTracker.getSnapshot()
 
   // Check if it's a new day
@@ -4422,15 +4647,15 @@ async function updateWorkTime() {
     return
   }
 
-  if (isPresent) {
-    if (isWorkTime()) {
+  if (shouldTrack) {
+    if (isWorkTime(new Date(now))) {
       worktimeTracker.addWork(elapsedMin)
       worktime = worktimeTracker.getSnapshot()
-      logHotPath('debug', `Work time updated: +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyWorkTime.toFixed(2)}m`)
+      logHotPath('debug', `Work time updated (${source}): +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyWorkTime.toFixed(2)}m`)
     } else {
       worktimeTracker.addOvertime(elapsedMin)
       worktime = worktimeTracker.getSnapshot()
-      logHotPath('debug', `Overtime updated: +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyOvertime.toFixed(2)}m`)
+      logHotPath('debug', `Overtime updated (${source}): +${elapsedMin.toFixed(3)}m, total: ${worktime.dailyOvertime.toFixed(2)}m`)
     }
     // Persist updated values (non-blocking)
       // Use throttled writes to avoid high-frequency persistence

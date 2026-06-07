@@ -1112,6 +1112,21 @@ select:focus-visible {
   border-top-color: hsl(var(--foreground));
   transform: translate(-50%, 0);
 }
+.environment-indicator[data-tooltip]::before,
+.main-controls-menu[data-tooltip]::before {
+  left: auto;
+  right: 0;
+  max-width: min(240px, calc(100vw - 24px));
+  text-align: left;
+  white-space: normal;
+  transform: none;
+}
+.environment-indicator[data-tooltip]::after,
+.main-controls-menu[data-tooltip]::after {
+  left: auto;
+  right: 12px;
+  transform: none;
+}
 .mode-toggle-button[data-tooltip]:hover::before,
 .mode-toggle-button[data-tooltip]:hover::after,
 .mode-toggle-button[data-tooltip]:focus-visible::before,
@@ -1134,16 +1149,16 @@ select:focus-visible {
 }
 .delay-status-slot {
   position: absolute;
-  right: 0;
+  left: 46px;
   top: calc(100% + 8px);
   z-index: 15;
-  display: block;
+  display: grid;
   align-items: center;
-  justify-content: flex-start;
+  justify-items: center;
   min-width: 0;
   min-height: 20px;
   pointer-events: none;
-  transform: none;
+  transform: translateX(-50%);
 }
 .delay-cycle-button {
   display: inline-flex;
@@ -1278,6 +1293,7 @@ select:focus-visible {
   transform: none;
 }
 .delay-countdown-text {
+  grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
@@ -1308,6 +1324,7 @@ select:focus-visible {
   transform: translateY(-4px);
 }
 .delay-hover-text {
+  grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
@@ -1886,6 +1903,19 @@ select:focus-visible {
   margin: 0;
   color: hsl(var(--muted-foreground));
   line-height: 1.6;
+}
+
+.startup-fallback-message-reason,
+.startup-fallback-message-countdown,
+.startup-fallback-message-hint {
+  display: block;
+}
+
+.startup-fallback-message-countdown {
+  margin: 8px 0;
+  color: hsl(var(--warning));
+  font-size: 1.05rem;
+  font-weight: 750;
 }
 
 .confirm-checkbox-label {
