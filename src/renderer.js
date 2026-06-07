@@ -38,7 +38,7 @@ import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 import { createNightActivityDetector } from './lib/night-activity-detector.js'
 import { createOnboardingGuide } from './ui/onboarding-guide.js'
 import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
-import { ICONS } from './ui/icons.js'
+import { ICONS, hydrateIcons } from './ui/icons.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -110,6 +110,8 @@ const delayCountdownText = document.getElementById('delayCountdownText')
 const delayHoverText = document.getElementById('delayHoverText')
 const videoPane = document.getElementById('videoPane')
 
+hydrateIcons()
+
 if (updateAvailableBtn) topBarActions?.appendChild(updateAvailableBtn)
 if (openSettingsHubBtn) topBarActions?.appendChild(openSettingsHubBtn)
 if (openSettingsHubBtn) openSettingsHubBtn.innerHTML = ICONS.settings
@@ -126,12 +128,22 @@ const STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC = 10
 let startupDetectionEnvironmentFallbackDeclined = false
 let suppressStartupNoCameraDialog = false
 const CAMERA_TOGGLE_CAMERA_ICON = ICONS.camera
-const CAMERA_TOGGLE_REFRESH_ICON = ICONS.refresh
+const CAMERA_TOGGLE_REFRESH_ICON = ICONS.cameraRefresh
 
 const DETECTION_ENVIRONMENT_ICONS = Object.freeze({
-  daylight: ICONS.environmentDay,
+  daylight: ICONS.environmentDayMain,
   night: ICONS.environmentNight
 })
+
+const MAIN_CONTROLS_MENU_ICONS = Object.freeze({
+  expanded: ICONS.mainControlsMenuExpanded,
+  collapsed: ICONS.mainControlsMenuCollapsed
+})
+
+function updateMainControlsMenuIcon(expanded = false) {
+  if (!mainControlsMenuBtn) return
+  mainControlsMenuBtn.innerHTML = expanded ? MAIN_CONTROLS_MENU_ICONS.expanded : MAIN_CONTROLS_MENU_ICONS.collapsed
+}
 
 function hideStartupOverlay() {
   loadingOverlay.hide(currentStartupOverlay)
@@ -672,10 +684,12 @@ function updateDetectionEnvironmentUI() {
     if (night) {
       mainControlsMenuBtn.setAttribute('data-tooltip', '夜黑模式下摄像头功能不可用')
       mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
+      updateMainControlsMenuIcon(false)
       mainControlsPanel?.classList.add('hidden')
       mainControlsPanel?.setAttribute('aria-hidden', 'true')
     } else {
       mainControlsMenuBtn.removeAttribute('data-tooltip')
+      updateMainControlsMenuIcon(mainControlsMenuBtn.getAttribute('aria-expanded') === 'true')
     }
   }
   if (night) {
@@ -1938,6 +1952,7 @@ function attachEvents () {
   mainControlsMenuBtn?.addEventListener('click', () => {
     if (isNightEnvironment()) {
       mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
+      updateMainControlsMenuIcon(false)
       mainControlsPanel?.classList.add('hidden')
       mainControlsPanel?.setAttribute('aria-hidden', 'true')
       return
@@ -1946,6 +1961,7 @@ function attachEvents () {
     const nextExpanded = !expanded
     mainControlsMenuBtn.setAttribute('aria-expanded', String(nextExpanded))
     mainControlsMenuBtn.setAttribute('aria-label', nextExpanded ? '收起摄像头扩展菜单' : '展开摄像头扩展菜单')
+    updateMainControlsMenuIcon(nextExpanded)
     mainControlsPanel?.classList.toggle('hidden', !nextExpanded)
     mainControlsPanel?.setAttribute('aria-hidden', String(!nextExpanded))
     if (nextExpanded) {

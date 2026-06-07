@@ -47,9 +47,8 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('开启勿扰模式')
     expect(toggleModeBtn.getAttribute('aria-label')).toBe('开启勿扰模式')
     expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('dnd')
-    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 24 24"')
+    expect(toggleModeBtn.innerHTML).toContain('icons8-favorite-64.png')
     expect(toggleModeBtn.innerHTML).toContain('mode-toggle-icon')
-    expect(toggleModeBtn.innerHTML).toContain('M3 3l18 18')
 
     view.updateMode({ label: '勿扰', manualDndActive: true })
     expect(toggleModeBtn.textContent).toBe('')
@@ -64,8 +63,8 @@ describe('main view adapter', () => {
     expect(toggleModeBtn.getAttribute('aria-label')).toBe('延后检测中，暂不可切换')
     expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('delay')
     expect(toggleModeBtn.getAttribute('aria-disabled')).toBe('true')
-    expect(toggleModeBtn.innerHTML).toContain('viewBox="0 0 24 24"')
-    expect(toggleModeBtn.innerHTML).toContain('M12 7.5V12l3 2')
+    expect(toggleModeBtn.innerHTML).toContain('icons8-time-span-64.png')
+    expect(toggleModeBtn.innerHTML).toContain('mode-toggle-icon')
   })
 
   it('renders compact status values for grouped dashboard cards', () => {
