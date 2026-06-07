@@ -48,7 +48,7 @@ export function createCameraController({
   }
 
   async function autoStartCamera() {
-    showStatusMessage('初始化中...')
+    showStatusMessage('正在开启摄像头...')
     let cams = []
 
     try {
@@ -73,7 +73,7 @@ export function createCameraController({
         }
       }
 
-      notifyReminder('Worklyte', '所有摄像头打开失败，请检查设备')
+      notifyReminder('Worklyte', '摄像头打开失败，请检查连接或权限')
       return false
     } finally {
       hideStatusMessage()

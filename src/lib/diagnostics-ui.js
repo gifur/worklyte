@@ -33,18 +33,6 @@ export function createDiagnosticsUI({ diagnosticEls = {}, statusEls = {} } = {})
     const drinkErrors = getUnavailableReasons(['camera', 'faceMesh'])
     const drinkWarnings = getUnavailableReasons(['pose', 'object', 'holistic'])
 
-    if (faceReasons.length > 0) {
-      if (statusEls.presence) statusEls.presence.textContent = '不可用'
-      if (statusEls.blink) statusEls.blink.textContent = '不可用'
-    }
-    if (poseReasons.length > 0) {
-      if (statusEls.focus) statusEls.focus.textContent = '不可用'
-      if (statusEls.sit) statusEls.sit.textContent = '不可用'
-    }
-    if (drinkErrors.length > 0 && statusEls.drink) {
-      statusEls.drink.textContent = '不可用'
-    }
-
     setDiagnosticText(diagnosticEls.presence, faceReasons.map(reason => `不可用：${reason}`), faceReasons.length ? 'error' : '')
     setDiagnosticText(diagnosticEls.blink, faceReasons.map(reason => `不可用：${reason}`), faceReasons.length ? 'error' : '')
     setDiagnosticText(diagnosticEls.focus, poseReasons.map(reason => `不可用：${reason}`), poseReasons.length ? 'error' : '')

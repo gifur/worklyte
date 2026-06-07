@@ -85,7 +85,7 @@ describe('delay cycle controller', () => {
 
     view.click()
 
-    expect(view.showOptionInfo).toHaveBeenLastCalledWith('延迟到30分钟后再检测')
+    expect(view.showOptionInfo).toHaveBeenLastCalledWith('30分钟后恢复检测')
     expect(view.clearOptionInfo).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(3000)

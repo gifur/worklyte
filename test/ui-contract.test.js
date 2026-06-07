@@ -174,7 +174,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml.indexOf('核心功能一览')).toBeLessThan(indexHtml.indexOf('检测环境模式'))
     expect(indexHtml.indexOf('检测环境模式')).toBeLessThan(indexHtml.indexOf('隐私安全说明'))
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
-    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']切换到勿扰["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
     expect(indexHtml).toContain('viewBox="0 0 1217 1024"')
     expect(indexHtml).toContain('M558.08 460.8')

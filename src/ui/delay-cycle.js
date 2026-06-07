@@ -1,9 +1,9 @@
 export const DELAY_CYCLE_OPTIONS = [
-  { label: '--', value: 'none', aria: '延后检测：不延迟', description: '恢复立即检测' },
-  { label: '30m', value: 30, aria: '延后检测：延迟30分钟', description: '延迟到30分钟后再检测' },
-  { label: '1h', value: 60, aria: '延后检测：延迟1小时', description: '延迟到1小时后再检测' },
-  { label: '2h', value: 120, aria: '延后检测：延迟2小时', description: '延迟到2小时后再检测' },
-  { label: '00h', value: 'midnight', aria: '延后检测：延迟到第二天0点', description: '延迟到明天0点后再检测' }
+  { label: '--', value: 'none', aria: '延后检测：立即恢复检测', description: '立即恢复检测' },
+  { label: '30m', value: 30, aria: '延后检测：30分钟后恢复', description: '30分钟后恢复检测' },
+  { label: '1h', value: 60, aria: '延后检测：1小时后恢复', description: '1小时后恢复检测' },
+  { label: '2h', value: 120, aria: '延后检测：2小时后恢复', description: '2小时后恢复检测' },
+  { label: '00h', value: 'midnight', aria: '延后检测：明天0点恢复', description: '明天0点恢复检测' }
 ]
 
 export function createDelayCycleController({

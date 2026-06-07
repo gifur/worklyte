@@ -597,7 +597,7 @@ function setVisualDetectionStatuses(text) {
 }
 
 function getPausedDetectionStatusText(now = Date.now()) {
-  return `${getModeDisplayText(now)} 已暂停`
+  return '已暂停'
 }
 
 function consumePausedActivityAccounting(now = Date.now()) {
@@ -637,7 +637,7 @@ function updateDetectionEnvironmentUI() {
     detectionEnvironmentIndicator.classList.toggle('environment-indicator-night', night)
     detectionEnvironmentIndicator.classList.toggle('environment-indicator-daylight', !night)
     detectionEnvironmentIndicator.setAttribute('aria-label', night ? '夜黑模式' : '天亮模式')
-    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '夜黑模式，功能受限')
+    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '夜黑模式：使用输入活动统计工作')
     else detectionEnvironmentIndicator.removeAttribute('data-tooltip')
   }
   if (inputActivityCard) {
@@ -655,7 +655,7 @@ function updateDetectionEnvironmentUI() {
   if (mainControlsMenuBtn) {
     mainControlsMenuBtn.setAttribute('aria-disabled', String(night))
     if (night) {
-      mainControlsMenuBtn.setAttribute('data-tooltip', '夜黑模式，功能不可用')
+      mainControlsMenuBtn.setAttribute('data-tooltip', '夜黑模式下摄像头功能不可用')
       mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
       mainControlsPanel?.classList.add('hidden')
       mainControlsPanel?.setAttribute('aria-hidden', 'true')
@@ -895,7 +895,7 @@ function getDelayHoverInfo(now = Date.now()) {
     hour: '2-digit',
     minute: '2-digit'
   })
-  return `延迟剩余 ${formatDelayRemaining(now)}，至 ${endTime}`
+  return `延后检测剩余 ${formatDelayRemaining(now)}，至 ${endTime}`
 }
 
 function clearDelayHoverInfo() {
@@ -1031,7 +1031,7 @@ function checkDelayEnd() {
     consumePausedActivityAccounting(now)
     clearDelayMode()
     clearDelayHoverInfo()
-    showTimedStatusMessage('延后结束，恢复检测模式', 'positive', 1800)
+    showTimedStatusMessage('延后检测结束，已恢复检测', 'positive', 1800)
     detectionScheduler.markUserOperation(now)
     motionActivityTracker.markActive(now)
     refreshEffectiveMode('delayEnd')
@@ -2031,7 +2031,7 @@ const cameraController = createCameraController({
     if (suppressStartupNoCameraDialog) return undefined
     return showModalDialog({
       title: '未检测到摄像头',
-      message: '未检测到可用摄像头，请接入摄像头后重试。',
+      message: '未检测到可用摄像头。请接入摄像头后点击刷新。',
       buttons: [
         { label: '知道了', class: 'primary' }
       ],
@@ -2058,8 +2058,8 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   if (!btnStart) return
   if (isNightEnvironment()) {
     btnStart.disabled = true
-    btnStart.setAttribute('aria-label', '夜黑模式，功能不可用')
-    btnStart.dataset.tooltip = '夜黑模式，功能不可用'
+    btnStart.setAttribute('aria-label', '夜黑模式下摄像头功能不可用')
+    btnStart.dataset.tooltip = '夜黑模式下摄像头功能不可用'
     setCameraToggleIcon('camera')
     btnStart.classList.remove('camera-toggle-running')
     btnStart.classList.add('camera-toggle-unavailable')
@@ -2071,8 +2071,8 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   const cameraRunning = isRunning ?? Boolean(video.srcObject)
   const cameraUnavailable = Boolean(isUnavailable)
   const label = !cameraAvailable
-    ? '刷新摄像头检测'
-    : (cameraUnavailable ? '摄像头不可用' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
+    ? '未检测到摄像头，点击刷新'
+    : (cameraUnavailable ? '摄像头不可用，点击重试' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
 
   btnStart.disabled = false
   btnStart.setAttribute('aria-label', label)
@@ -2102,11 +2102,11 @@ function setOnboardingStepStatus(element, message, tone = '') {
 
 async function refreshCameraAvailability() {
   try {
-    showTimedStatusMessage('正在刷新摄像头检测...', 'positive', 1200)
+    showTimedStatusMessage('正在重新检测摄像头...', 'positive', 1200)
     const cameras = await cameraController.listCameras()
     if (!cameras.length) {
       applyUnavailableVisualDetectionState()
-      showTimedStatusMessage('仍未检测到摄像头', 'error', 2500)
+      showTimedStatusMessage('仍未检测到摄像头，请检查连接', 'error', 2500)
       return false
     }
 
@@ -2118,7 +2118,7 @@ async function refreshCameraAvailability() {
   } catch (err) {
     logger.warn('Refresh camera availability failed', err)
     applyUnavailableVisualDetectionState()
-    showTimedStatusMessage(`刷新摄像头失败：${getErrorMessage(err)}`, 'error', 3000)
+    showTimedStatusMessage(`摄像头检测失败：${getErrorMessage(err)}`, 'error', 3000)
     return false
   }
 }
@@ -2933,13 +2933,13 @@ function renderStartupFallbackMessage(message, remainingSec) {
 
   const hintEl = document.createElement('span')
   hintEl.className = 'startup-fallback-message-hint'
-  hintEl.textContent = '点击“取消”可继续进入天亮模式。'
+  hintEl.textContent = '点击“取消”将继续使用天亮模式，检测状态会显示为“-”。'
 
   confirmMessageEl.append(reasonEl, countdownEl, hintEl)
 }
 
 function getStartupFallbackMessage(message, remainingSec) {
-  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”可继续进入天亮模式。`
+  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”将继续使用天亮模式，检测状态会显示为“-”。`
 }
 
 async function confirmStartupDetectionEnvironmentFallback(message) {
@@ -2953,7 +2953,7 @@ async function confirmStartupDetectionEnvironmentFallback(message) {
   }
 
   const dialogPromise = showModalDialog({
-    title: '检测环境自动切换',
+    title: '摄像头不可用',
     message: getStartupFallbackMessage(message, remainingSec),
     buttons: [
       { label: '取消', class: 'secondary' },
@@ -3008,11 +3008,11 @@ async function ensureUsableDetectionEnvironment() {
   try {
     const cameras = await cameraController.listCameras()
     if (!cameras.length) {
-      await applyStartupDetectionEnvironmentFallback('当前未检测到摄像头，将自动切换到夜黑模式。', 'No cameras found')
+      await applyStartupDetectionEnvironmentFallback('当前未检测到可用摄像头。', 'No cameras found')
     }
   } catch (err) {
     logger.warn('Failed to inspect cameras for detection environment', err)
-    await applyStartupDetectionEnvironmentFallback('当前检测摄像头失败，将自动切换到夜黑模式。', 'Camera inspection failed')
+    await applyStartupDetectionEnvironmentFallback('当前摄像头检测失败。', 'Camera inspection failed')
   }
 }
 
@@ -4593,7 +4593,7 @@ async function setup () {
       })
   }
   if (!cameraStarted && !isNightEnvironment() && !startupDetectionEnvironmentFallbackDeclined) {
-    await applyStartupDetectionEnvironmentFallback('当前打开摄像头失败，将自动切换到夜黑模式。', 'Camera open failed')
+    await applyStartupDetectionEnvironmentFallback('当前摄像头打开失败。', 'Camera open failed')
   }
   if (video?.srcObject) {
     recordStartupEvent('摄像头流已就绪', cameraStarted ? '已打开' : '未打开')

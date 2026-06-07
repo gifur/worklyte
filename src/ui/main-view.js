@@ -179,8 +179,8 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
 
   function updateMode({ manualDndActive, delayActive = false }) {
     const action = delayActive ? 'delay' : (manualDndActive ? 'detect' : 'dnd')
-    const tooltip = manualDndActive ? '切换到检测' : '切换到勿扰'
-    const effectiveTooltip = delayActive ? '延迟中，暂不可用' : tooltip
+    const tooltip = manualDndActive ? '恢复检测' : '开启勿扰模式'
+    const effectiveTooltip = delayActive ? '延后检测中，暂不可切换' : tooltip
     if (!elements.toggleModeBtn) return
     elements.toggleModeBtn.innerHTML = MODE_TOGGLE_ICONS[action]
     elements.toggleModeBtn.setAttribute?.('aria-label', effectiveTooltip)
