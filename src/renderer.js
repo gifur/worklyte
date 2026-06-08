@@ -288,6 +288,7 @@ const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
 const checkUpdateBtn = document.getElementById('checkUpdateBtn')
 const updateStatusEl = document.getElementById('updateStatus')
+const donationSection = document.querySelector('.donation-section')
 const openOfficialSiteBtn = document.getElementById('openOfficialSiteBtn')
 const openGiteeBtn = document.getElementById('openGiteeBtn')
 const openReleaseNotesBtn = document.getElementById('openReleaseNotesBtn')
@@ -355,7 +356,19 @@ const PROJECT_RELEASES_URL = 'https://gitee.com/gifur/worklyte/releases'
 const UPDATE_AUTO_CHECK_STATE_KEY = 'worklyte.updateAutoCheckState'
 const UPDATE_AUTO_CHECK_STARTUP_DELAY_MS = 20 * 1000
 const UPDATE_AUTO_CHECK_DAILY_HOUR = 13
-const UPDATE_AUTO_CHECK_MAX_PER_DAY = 2
+const UPDATE_AUTO_CHECK_MAX_PER_DAY = 1
+let appVariantInfo = {
+  variant: 'public',
+  showDonation: false,
+  projectHomeUrl: PROJECT_HOME_URL,
+  projectReleasesUrl: PROJECT_RELEASES_URL,
+  updateAutoCheck: {
+    mode: 'daily-once',
+    hour: UPDATE_AUTO_CHECK_DAILY_HOUR,
+    startupDelayMs: UPDATE_AUTO_CHECK_STARTUP_DELAY_MS,
+    maxPerDay: UPDATE_AUTO_CHECK_MAX_PER_DAY
+  }
+}
 const hideStatusMessage = statusMessages.hide
 const confirmDialog = createConfirmDialog({
   modal: confirmModal,
@@ -1284,6 +1297,7 @@ function loadPackageInfo() {
   if (!window.electronAPI?.getPackageInfo) return Promise.resolve(null)
   return window.electronAPI.getPackageInfo().then(info => {
     if (info) {
+      applyAppVariantInfo(info)
       mainView.setAboutInfo(info)
       logger.info('Loaded package info:', info)
     }
@@ -1294,6 +1308,22 @@ function loadPackageInfo() {
   })
 }
 
+function applyAppVariantInfo(info = {}) {
+  appVariantInfo = {
+    variant: info.variant || 'public',
+    showDonation: info.showDonation !== false,
+    projectHomeUrl: info.projectHomeUrl || PROJECT_HOME_URL,
+    projectReleasesUrl: info.projectReleasesUrl || PROJECT_RELEASES_URL,
+    updateAutoCheck: {
+      mode: info.updateAutoCheck?.mode || 'daily-once',
+      hour: Number(info.updateAutoCheck?.hour) || UPDATE_AUTO_CHECK_DAILY_HOUR,
+      startupDelayMs: Number(info.updateAutoCheck?.startupDelayMs) || UPDATE_AUTO_CHECK_STARTUP_DELAY_MS,
+      maxPerDay: Number(info.updateAutoCheck?.maxPerDay) || UPDATE_AUTO_CHECK_MAX_PER_DAY
+    }
+  }
+  if (donationSection) donationSection.hidden = !appVariantInfo.showDonation
+}
+
 function setUpdateStatus(text, tone = '') {
   if (!updateStatusEl) return
   updateStatusEl.textContent = text || ''
@@ -1302,7 +1332,7 @@ function setUpdateStatus(text, tone = '') {
 }
 
 function setCheckUpdateButtonLabel(text) {
-  const labelEl = checkUpdateBtn?.querySelector?.('span')
+  const labelEl = checkUpdateBtn?.querySelector?.('.about-update-button-label')
   if (labelEl) labelEl.textContent = text
   else if (checkUpdateBtn) checkUpdateBtn.textContent = text
 }
@@ -1352,7 +1382,7 @@ function normalizeAutoUpdateCheckState(value, today = formatLocalDate(new Date()
 async function consumeAutoUpdateCheckSlot(reason) {
   const today = formatLocalDate(new Date())
   const current = normalizeAutoUpdateCheckState(await getStoreItem(UPDATE_AUTO_CHECK_STATE_KEY), today)
-  if (current.count >= UPDATE_AUTO_CHECK_MAX_PER_DAY) return false
+  if (current.count >= appVariantInfo.updateAutoCheck.maxPerDay) return false
   const next = {
     date: today,
     count: current.count + 1,
@@ -1402,7 +1432,7 @@ async function runAutomaticUpdateCheck(reason = 'scheduled') {
 
 function getNextDailyUpdateCheckDelay(now = new Date()) {
   const target = new Date(now)
-  target.setHours(UPDATE_AUTO_CHECK_DAILY_HOUR, 0, 0, 0)
+  target.setHours(appVariantInfo.updateAutoCheck.hour, 0, 0, 0)
   if (target <= now) target.setDate(target.getDate() + 1)
   return Math.max(0, target.getTime() - now.getTime())
 }
@@ -1410,7 +1440,7 @@ function getNextDailyUpdateCheckDelay(now = new Date()) {
 function scheduleDailyAutoUpdateCheck() {
   if (autoUpdateDailyTimer) clearTimeout(autoUpdateDailyTimer)
   autoUpdateDailyTimer = setTimeout(() => {
-    void runAutomaticUpdateCheck('daily-13:00')
+    void runAutomaticUpdateCheck(`daily-${String(appVariantInfo.updateAutoCheck.hour).padStart(2, '0')}:00`)
     scheduleDailyAutoUpdateCheck()
   }, getNextDailyUpdateCheckDelay())
 }
@@ -1418,10 +1448,14 @@ function scheduleDailyAutoUpdateCheck() {
 function scheduleAutomaticUpdateChecks() {
   if (!window.electronAPI?.checkForUpdate) return
   if (autoUpdateStartupTimer) clearTimeout(autoUpdateStartupTimer)
+  if (autoUpdateDailyTimer) clearTimeout(autoUpdateDailyTimer)
+  if (appVariantInfo.updateAutoCheck.mode === 'daily-at-hour') {
+    scheduleDailyAutoUpdateCheck()
+    return
+  }
   autoUpdateStartupTimer = setTimeout(() => {
-    void runAutomaticUpdateCheck('startup-delay')
-  }, UPDATE_AUTO_CHECK_STARTUP_DELAY_MS)
-  scheduleDailyAutoUpdateCheck()
+    void runAutomaticUpdateCheck('daily-once')
+  }, appVariantInfo.updateAutoCheck.startupDelayMs)
 }
 
 async function openAvailableUpdateFromMain() {
@@ -2005,9 +2039,9 @@ function attachEvents () {
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
   if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', checkForAppUpdate)
   if (updateAvailableBtn) updateAvailableBtn.addEventListener('click', openAvailableUpdateFromMain)
-  if (openOfficialSiteBtn) openOfficialSiteBtn.addEventListener('click', () => openExternalUrl(PROJECT_HOME_URL))
-  if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(PROJECT_HOME_URL))
-  if (openReleaseNotesBtn) openReleaseNotesBtn.addEventListener('click', () => openExternalUrl(PROJECT_RELEASES_URL))
+  if (openOfficialSiteBtn) openOfficialSiteBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectHomeUrl))
+  if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectHomeUrl))
+  if (openReleaseNotesBtn) openReleaseNotesBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectReleasesUrl))
 
 }
 
@@ -4785,7 +4819,12 @@ async function setup () {
   hideStartupOverlay()
   recordStartupEvent('启动遮罩已隐藏')
   scheduleAutomaticUpdateChecks()
-  recordStartupEvent('自动检查更新已安排', '启动后 20 秒，随后每日 13:00')
+  recordStartupEvent(
+    '自动检查更新已安排',
+    appVariantInfo.updateAutoCheck.mode === 'daily-at-hour'
+      ? `每日 ${String(appVariantInfo.updateAutoCheck.hour).padStart(2, '0')}:00`
+      : '每日一次'
+  )
 
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {

@@ -7,6 +7,7 @@ import { pipeline } from 'stream/promises'
 
 const DEFAULT_OWNER = 'gifur'
 const DEFAULT_REPO = 'worklyte'
+const DEFAULT_API_BASE_URL = 'https://gitee.com/api/v5'
 const DEFAULT_PLATFORM = 'win32'
 const DEFAULT_ARCH = 'x64'
 const UPDATE_MANIFEST_NAME = 'worklyte-update.json'
@@ -157,12 +158,13 @@ export async function checkForUpdate({
   currentVersion,
   owner = DEFAULT_OWNER,
   repo = DEFAULT_REPO,
+  apiBaseUrl = DEFAULT_API_BASE_URL,
   platform = process.platform,
   arch = process.arch,
   token = process.env.WORKLYTE_GITEE_TOKEN || '',
   fetchImpl = fetch
 } = {}) {
-  const releaseUrl = `https://gitee.com/api/v5/repos/${owner}/${repo}/releases/latest`
+  const releaseUrl = `${String(apiBaseUrl || DEFAULT_API_BASE_URL).replace(/\/+$/, '')}/repos/${owner}/${repo}/releases/latest`
   let release
   try {
     release = await fetchJson(releaseUrl, { fetchImpl, token })

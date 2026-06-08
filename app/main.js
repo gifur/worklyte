@@ -14,6 +14,7 @@ import { getAllowedRuntimeStoreKeys, isAllowedRuntimeStoreKey } from './storeAcc
 import { registerRuntimeStoreIpc } from './runtimeStoreIpc.js'
 import { requestRendererResponse } from './rendererRequest.js'
 import { checkForUpdate, downloadUpdatePackage, getDefaultUpdateDirectory, preparePortableUpdate } from './updateService.js'
+import { resolveAppVariantConfig } from './appVariant.js'
 import {
   normalizeDownloadedUpdate,
   normalizeExternalUrl,
@@ -38,6 +39,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'))
+const appVariant = resolveAppVariantConfig({ appDir: __dirname, packageJson })
 if (process.platform === 'win32') {
   app.setAppUserModelId(packageJson.build?.appId || 'com.movv.worklyte')
 }
@@ -53,9 +55,10 @@ const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
 const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
 const RESTART_ONBOARDING_REQUESTED_KEY = 'worklyte.restartOnboardingRequested'
 const UPDATE_SOURCE = Object.freeze({
-  owner: process.env.WORKLYTE_GITEE_OWNER || 'gifur',
-  repo: process.env.WORKLYTE_GITEE_REPO || 'worklyte',
-  token: process.env.WORKLYTE_GITEE_TOKEN || ''
+  owner: process.env.WORKLYTE_GITEE_OWNER || appVariant.updateSource.owner,
+  repo: process.env.WORKLYTE_GITEE_REPO || appVariant.updateSource.repo,
+  apiBaseUrl: process.env.WORKLYTE_GITEE_API_BASE_URL || appVariant.updateSource.apiBaseUrl,
+  token: process.env.WORKLYTE_GITEE_TOKEN || appVariant.updateSource.token
 })
 
 function getModelServerUrl () {
@@ -648,8 +651,13 @@ ipcMain.handle('get-package-info', () => {
   return {
     name: packageJson.name,
     version: packageJson.version,
-    author: packageJson.author,
-    description: packageJson.description
+    author: appVariant.author || packageJson.author,
+    description: packageJson.description,
+    variant: appVariant.variant,
+    showDonation: appVariant.showDonation,
+    projectHomeUrl: appVariant.projectHomeUrl,
+    projectReleasesUrl: appVariant.projectReleasesUrl,
+    updateAutoCheck: appVariant.updateAutoCheck
   }
 })
 
@@ -659,6 +667,7 @@ ipcMain.handle('check-for-update', async () => {
       currentVersion: packageJson.version,
       owner: UPDATE_SOURCE.owner,
       repo: UPDATE_SOURCE.repo,
+      apiBaseUrl: UPDATE_SOURCE.apiBaseUrl,
       token: UPDATE_SOURCE.token
     })
     return { success: true, ...result }
