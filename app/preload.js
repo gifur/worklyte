@@ -73,6 +73,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadUpdate: async (update) => {
     return ipcRenderer.invoke('download-update', update)
   },
+  selectOfflineUpdatePackage: async () => {
+    return ipcRenderer.invoke('select-offline-update-package')
+  },
   installDownloadedUpdate: async (download) => {
     return ipcRenderer.invoke('install-downloaded-update', download)
   },

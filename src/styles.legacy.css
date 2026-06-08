@@ -1104,6 +1104,16 @@ select:focus-visible {
 .about-update-button:hover {
   transform: translateY(-1px);
 }
+#offlineUpdateBtn {
+  color: hsl(var(--foreground));
+  background: #F9EED8;
+  border-color: #efcf96;
+  box-shadow: 0 8px 20px rgba(249, 174, 63, 0.18);
+}
+#offlineUpdateBtn:hover {
+  background: #f6e4c2;
+  box-shadow: 0 10px 24px rgba(249, 174, 63, 0.22);
+}
 .about-action-button svg,
 .about-update-button svg {
   width: 18px;

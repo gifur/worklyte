@@ -13,6 +13,7 @@ function runElectronBuilder({ variant, publish }) {
   const localCommand = path.join(projectRoot, 'node_modules', '.bin', binaryName)
   const command = fs.existsSync(localCommand) ? localCommand : binaryName
   const args = ['--win']
+  args.push('-c.artifactName=Worklyte-${version}-win32-${arch}.${ext}')
   if (publish) args.push('--publish', 'always')
   if (variant?.variant === 'spec') args.push(`-c.extraMetadata.author=${variant.author}`)
 

@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import fsp from 'fs/promises'
 import Store from 'electron-store'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
@@ -60,6 +61,7 @@ const UPDATE_SOURCE = Object.freeze({
   apiBaseUrl: process.env.WORKLYTE_GITEE_API_BASE_URL || appVariant.updateSource.apiBaseUrl,
   token: process.env.WORKLYTE_GITEE_TOKEN || appVariant.updateSource.token
 })
+const OFFLINE_UPDATE_PACKAGE_PATTERN = /^Worklyte-(\d+\.\d+\.\d+(?:[-.][0-9A-Za-z]+)*)-win32-(x64|ia32|arm64)\.zip$/i
 
 function getModelServerUrl () {
   return modelServer.getUrl()
@@ -68,6 +70,39 @@ function getModelServerUrl () {
 function getUpdaterExtractorPath() {
   const arch = ['x64', 'ia32', 'arm64'].includes(process.arch) ? process.arch : 'x64'
   return path.join(process.resourcesPath, 'updater', '7zip', 'win', arch, '7za.exe')
+}
+
+async function prepareOfflineUpdatePackage(filePath) {
+  const resolvedFilePath = path.resolve(String(filePath || ''))
+  const fileName = path.basename(resolvedFilePath)
+  const match = fileName.match(OFFLINE_UPDATE_PACKAGE_PATTERN)
+  if (!match) {
+    throw new Error('离线更新包命名应为 Worklyte-x.y.z-win32-x64.zip')
+  }
+  if (match[2].toLowerCase() !== process.arch) {
+    throw new Error(`离线更新包架构不匹配：${match[2]}`)
+  }
+
+  const stat = await fsp.stat(resolvedFilePath)
+  if (!stat.isFile()) throw new Error('离线更新包不是有效文件')
+
+  const updateBaseDir = getDefaultUpdateDirectory()
+  const version = match[1]
+  const offlineDir = path.join(updateBaseDir, `offline-v${version}`)
+  await fsp.mkdir(offlineDir, { recursive: true })
+  const targetPath = path.join(offlineDir, fileName)
+  if (path.resolve(targetPath) !== resolvedFilePath) {
+    await fsp.copyFile(resolvedFilePath, targetPath)
+  }
+
+  return {
+    version,
+    fileName,
+    filePath: targetPath,
+    directory: offlineDir,
+    size: stat.size,
+    offline: true
+  }
 }
 
 function stopLocalModelServer () {
@@ -656,6 +691,7 @@ ipcMain.handle('get-package-info', () => {
     variant: appVariant.variant,
     showDonation: appVariant.showDonation,
     updateSupported: appVariant.updateSupported,
+    offlineUpdateSupported: appVariant.offlineUpdateSupported,
     projectHomeUrl: appVariant.projectHomeUrl,
     projectRepositoryUrl: appVariant.projectRepositoryUrl,
     projectReleasesUrl: appVariant.projectReleasesUrl,
@@ -696,6 +732,30 @@ ipcMain.handle('download-update', async (_event, update) => {
     return { success: true, ...result }
   } catch (err) {
     logger.warn('[UPDATE] Download failed:', err)
+    return { success: false, error: err.message || String(err) }
+  }
+})
+
+ipcMain.handle('select-offline-update-package', async () => {
+  try {
+    if (!appVariant.offlineUpdateSupported) {
+      return { success: false, error: '当前版本不支持离线更新' }
+    }
+    const dialogOptions = {
+      title: '选择离线更新包',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Worklyte offline update package', extensions: ['zip'] }
+      ]
+    }
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions)
+    if (result.canceled || !result.filePaths?.[0]) return { success: false, canceled: true }
+    const prepared = await prepareOfflineUpdatePackage(result.filePaths[0])
+    return { success: true, ...prepared }
+  } catch (err) {
+    logger.warn('[UPDATE] Offline package selection failed:', err)
     return { success: false, error: err.message || String(err) }
   }
 })

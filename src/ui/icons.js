@@ -100,6 +100,7 @@ export const ICONS = Object.freeze({
   gitee: icon('<path d="M4 12a8 8 0 0 1 8-8h5v5h-5a3 3 0 0 0-3 3v5H4z" /><path d="M9 17h3a3 3 0 0 0 3-3v-1h-5v-4h10v5a8 8 0 0 1-8 8H9z" />'),
   externalLink: icon('<path d="M14 3h7v7" /><path d="M10 14 21 3" /><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />'),
   download: icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />'),
+  packageInstall: icon('<path d="M21 8 12 3 3 8l9 5 9-5Z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /><path d="M9 16l3 3 3-3" /><path d="M12 11v8" />'),
   rest: icon('<circle cx="7" cy="5" r="2" /><path d="M7 7v6h6" /><path d="M13 13l4 6" /><path d="M5 21v-8" /><path d="M14 6h5" />'),
   checkCircle: icon('<circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9" />')
 })

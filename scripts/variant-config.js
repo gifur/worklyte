@@ -42,6 +42,7 @@ export function readSpecConfig(projectRoot) {
     author,
     showDonation: false,
     updateSupported: false,
+    offlineUpdateSupported: true,
     homepageUrl,
     repoUrl: parsedRepo.repoUrl,
     updateSource: {

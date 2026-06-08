@@ -287,6 +287,7 @@ const aboutAuthorEl = document.getElementById('aboutAuthor')
 const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
 const checkUpdateBtn = document.getElementById('checkUpdateBtn')
+const offlineUpdateBtn = document.getElementById('offlineUpdateBtn')
 const updateStatusEl = document.getElementById('updateStatus')
 const donationSection = document.querySelector('.donation-section')
 const openOfficialSiteBtn = document.getElementById('openOfficialSiteBtn')
@@ -361,6 +362,7 @@ let appVariantInfo = {
   variant: 'public',
   showDonation: false,
   updateSupported: true,
+  offlineUpdateSupported: false,
   projectHomeUrl: PROJECT_HOME_URL,
   projectRepositoryUrl: PROJECT_HOME_URL,
   projectReleasesUrl: PROJECT_RELEASES_URL,
@@ -1315,6 +1317,7 @@ function applyAppVariantInfo(info = {}) {
     variant: info.variant || 'public',
     showDonation: info.showDonation !== false,
     updateSupported: info.updateSupported !== false,
+    offlineUpdateSupported: !!info.offlineUpdateSupported,
     projectHomeUrl: info.projectHomeUrl || PROJECT_HOME_URL,
     projectRepositoryUrl: info.projectRepositoryUrl || info.projectHomeUrl || PROJECT_HOME_URL,
     projectReleasesUrl: info.projectReleasesUrl || PROJECT_RELEASES_URL,
@@ -1326,6 +1329,7 @@ function applyAppVariantInfo(info = {}) {
     }
   }
   if (donationSection) donationSection.hidden = !appVariantInfo.showDonation
+  if (offlineUpdateBtn) offlineUpdateBtn.hidden = !appVariantInfo.offlineUpdateSupported
   applyUpdateSupportUI()
 }
 
@@ -1591,6 +1595,42 @@ async function downloadAppUpdate(update) {
     setUpdateStatus(`下载更新失败：${getErrorMessage(err)}`, 'error')
   } finally {
     if (checkUpdateBtn) checkUpdateBtn.disabled = false
+  }
+}
+
+async function installOfflineUpdatePackage() {
+  if (!window.electronAPI?.selectOfflineUpdatePackage || !window.electronAPI?.installDownloadedUpdate) return
+  if (offlineUpdateBtn) offlineUpdateBtn.disabled = true
+  try {
+    const selected = await window.electronAPI.selectOfflineUpdatePackage()
+    if (selected?.canceled) return
+    if (!selected?.success) {
+      showTimedStatusMessage(selected?.error || '离线更新包无效', 'error', 2600)
+      return
+    }
+
+    const confirmed = await showModalDialog({
+      title: '安装离线更新',
+      message: `将安装离线更新包：${selected.fileName}\n\n命名约定：Worklyte-版本号-win32-架构.zip\n例如：Worklyte-1.4.2-win32-x64.zip\n\n安装会重启应用并替换当前版本。`,
+      buttons: [
+        { label: '取消', class: 'secondary' },
+        { label: '重启并更新', class: 'primary' }
+      ],
+      showCheckbox: false
+    }).then(response => response.response === 1)
+    if (!confirmed) return
+
+    const installed = await window.electronAPI.installDownloadedUpdate(selected)
+    if (installed?.success) {
+      showTimedStatusMessage('即将退出并安装更新...', 'positive', 2200)
+      return
+    }
+    showTimedStatusMessage(`自动更新失败：${installed?.error || '未知错误'}`, 'error', 3200)
+  } catch (err) {
+    logger.warn('Failed to install offline update package', err)
+    showTimedStatusMessage(`离线更新失败：${getErrorMessage(err)}`, 'error', 3200)
+  } finally {
+    if (offlineUpdateBtn) offlineUpdateBtn.disabled = false
   }
 }
 
@@ -2069,6 +2109,7 @@ function attachEvents () {
   if (trainDrinkActionMainBtn) trainDrinkActionMainBtn.addEventListener('click', trainDrinkActionTemplate)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.addEventListener('click', clearDrinkActionTemplates)
   if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', checkForAppUpdate)
+  if (offlineUpdateBtn) offlineUpdateBtn.addEventListener('click', installOfflineUpdatePackage)
   if (updateAvailableBtn) updateAvailableBtn.addEventListener('click', openAvailableUpdateFromMain)
   if (openOfficialSiteBtn) openOfficialSiteBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectHomeUrl))
   if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectRepositoryUrl))
