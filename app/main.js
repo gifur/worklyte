@@ -655,13 +655,18 @@ ipcMain.handle('get-package-info', () => {
     description: packageJson.description,
     variant: appVariant.variant,
     showDonation: appVariant.showDonation,
+    updateSupported: appVariant.updateSupported,
     projectHomeUrl: appVariant.projectHomeUrl,
+    projectRepositoryUrl: appVariant.projectRepositoryUrl,
     projectReleasesUrl: appVariant.projectReleasesUrl,
     updateAutoCheck: appVariant.updateAutoCheck
   }
 })
 
 ipcMain.handle('check-for-update', async () => {
+  if (!appVariant.updateSupported) {
+    return { success: false, error: '暂不支持，敬请期待。' }
+  }
   try {
     const result = await checkForUpdate({
       currentVersion: packageJson.version,

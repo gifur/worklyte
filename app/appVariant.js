@@ -61,7 +61,9 @@ export function resolveAppVariantConfig({ appDir, packageJson }) {
     variant,
     author: trimString(localVariant?.author) || packageJson.author || '',
     showDonation: variant === 'spec' ? false : localVariant?.showDonation !== false,
-    projectHomeUrl: updateSource.repoUrl || PUBLIC_REPO_URL,
+    updateSupported: variant === 'spec' ? false : localVariant?.updateSupported !== false,
+    projectHomeUrl: trimString(localVariant?.homepageUrl) || updateSource.repoUrl || PUBLIC_REPO_URL,
+    projectRepositoryUrl: updateSource.repoUrl || PUBLIC_REPO_URL,
     projectReleasesUrl: `${updateSource.repoUrl || PUBLIC_REPO_URL}/releases`,
     updateSource,
     updateAutoCheck: {

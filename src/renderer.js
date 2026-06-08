@@ -360,7 +360,9 @@ const UPDATE_AUTO_CHECK_MAX_PER_DAY = 1
 let appVariantInfo = {
   variant: 'public',
   showDonation: false,
+  updateSupported: true,
   projectHomeUrl: PROJECT_HOME_URL,
+  projectRepositoryUrl: PROJECT_HOME_URL,
   projectReleasesUrl: PROJECT_RELEASES_URL,
   updateAutoCheck: {
     mode: 'daily-once',
@@ -1312,7 +1314,9 @@ function applyAppVariantInfo(info = {}) {
   appVariantInfo = {
     variant: info.variant || 'public',
     showDonation: info.showDonation !== false,
+    updateSupported: info.updateSupported !== false,
     projectHomeUrl: info.projectHomeUrl || PROJECT_HOME_URL,
+    projectRepositoryUrl: info.projectRepositoryUrl || info.projectHomeUrl || PROJECT_HOME_URL,
     projectReleasesUrl: info.projectReleasesUrl || PROJECT_RELEASES_URL,
     updateAutoCheck: {
       mode: info.updateAutoCheck?.mode || 'daily-once',
@@ -1322,6 +1326,26 @@ function applyAppVariantInfo(info = {}) {
     }
   }
   if (donationSection) donationSection.hidden = !appVariantInfo.showDonation
+  applyUpdateSupportUI()
+}
+
+function applyUpdateSupportUI() {
+  if (!checkUpdateBtn) return
+  if (appVariantInfo.updateSupported) {
+    checkUpdateBtn.disabled = false
+    checkUpdateBtn.removeAttribute('title')
+    if (updateStatusEl) updateStatusEl.hidden = false
+    if (updateStatusEl?.textContent === '暂不支持，敬请期待。') {
+      setUpdateStatus('当前版本已就绪，尚未检查更新。')
+    }
+    setCheckUpdateButtonLabel('检查更新')
+    return
+  }
+  checkUpdateBtn.disabled = true
+  checkUpdateBtn.title = '暂不支持，敬请期待。'
+  setCheckUpdateButtonLabel('检查更新')
+  if (updateStatusEl) updateStatusEl.hidden = true
+  clearUpdateAvailableIndicator()
 }
 
 function setUpdateStatus(text, tone = '') {
@@ -1394,6 +1418,7 @@ async function consumeAutoUpdateCheckSlot(reason) {
 }
 
 async function runAutomaticUpdateCheck(reason = 'scheduled') {
+  if (!appVariantInfo.updateSupported) return null
   if (autoUpdateCheckInFlight || !window.electronAPI?.checkForUpdate) return null
   const shouldRun = await consumeAutoUpdateCheckSlot(reason)
   if (!shouldRun) {
@@ -1446,6 +1471,7 @@ function scheduleDailyAutoUpdateCheck() {
 }
 
 function scheduleAutomaticUpdateChecks() {
+  if (!appVariantInfo.updateSupported) return
   if (!window.electronAPI?.checkForUpdate) return
   if (autoUpdateStartupTimer) clearTimeout(autoUpdateStartupTimer)
   if (autoUpdateDailyTimer) clearTimeout(autoUpdateDailyTimer)
@@ -1467,6 +1493,11 @@ async function openAvailableUpdateFromMain() {
 }
 
 async function checkForAppUpdate() {
+  if (!appVariantInfo.updateSupported) {
+    setUpdateStatus('暂不支持，敬请期待。')
+    showTimedStatusMessage('暂不支持，敬请期待。', 'positive', 2200)
+    return
+  }
   if (!window.electronAPI?.checkForUpdate) {
     setUpdateStatus('当前版本不支持在线更新', 'error')
     return
@@ -2040,7 +2071,7 @@ function attachEvents () {
   if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', checkForAppUpdate)
   if (updateAvailableBtn) updateAvailableBtn.addEventListener('click', openAvailableUpdateFromMain)
   if (openOfficialSiteBtn) openOfficialSiteBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectHomeUrl))
-  if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectHomeUrl))
+  if (openGiteeBtn) openGiteeBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectRepositoryUrl))
   if (openReleaseNotesBtn) openReleaseNotesBtn.addEventListener('click', () => openExternalUrl(appVariantInfo.projectReleasesUrl))
 
 }
@@ -4682,7 +4713,7 @@ async function setup () {
     })
   }
 
-  void observeStartupStep('packageInfo', '读取应用信息', loadPackageInfo)
+  await observeStartupStep('packageInfo', '读取应用信息', loadPackageInfo)
   // load primary face descriptor from store (if any)
   primaryMatchThreshold = settings.primaryMatchThreshold || DEFAULTS.primaryMatchThreshold || PRIMARY_DEFAULT_THRESHOLD
   const primaryFaceLoadPromise = observeStartupStep('primaryFace', '读取当前用户锁定', loadPrimaryFaceFromStore)
@@ -4820,12 +4851,13 @@ async function setup () {
   recordStartupEvent('启动遮罩已隐藏')
   scheduleAutomaticUpdateChecks()
   recordStartupEvent(
-    '自动检查更新已安排',
-    appVariantInfo.updateAutoCheck.mode === 'daily-at-hour'
-      ? `每日 ${String(appVariantInfo.updateAutoCheck.hour).padStart(2, '0')}:00`
-      : '每日一次'
+    'update auto check state',
+    appVariantInfo.updateSupported
+      ? (appVariantInfo.updateAutoCheck.mode === 'daily-at-hour'
+          ? 'daily at configured hour'
+          : 'daily once')
+      : 'unsupported'
   )
-
   if (window.electronAPI?.minimizeToTray) {
     if (settings.startMinimized) {
       notifyReminder('Worklyte', '程序已启动')

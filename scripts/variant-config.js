@@ -31,14 +31,18 @@ export function readSpecConfig(projectRoot) {
   const config = JSON.parse(fs.readFileSync(localSpecConfigPath, 'utf-8'))
   const author = String(config.author || '').trim()
   const repoUrl = String(config.repoUrl || config.updateSource?.repoUrl || '').trim()
+  const homepageUrl = String(config.homepageUrl || '').trim()
   if (!author) throw new Error('config/spec.local.json is missing author')
   if (!repoUrl) throw new Error('config/spec.local.json is missing repoUrl')
+  if (!homepageUrl) throw new Error('config/spec.local.json is missing homepageUrl')
 
   const parsedRepo = parseRepoUrl(repoUrl)
   return {
     variant: 'spec',
     author,
     showDonation: false,
+    updateSupported: false,
+    homepageUrl,
     repoUrl: parsedRepo.repoUrl,
     updateSource: {
       owner: String(config.updateSource?.owner || parsedRepo.owner).trim(),

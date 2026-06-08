@@ -1,4 +1,5 @@
 {
   "author": "Local spec author",
+  "homepageUrl": "https://your-internal-homepage.example.com/worklyte",
   "repoUrl": "https://your-internal-gitee.example.com/owner/worklyte.git"
 }
