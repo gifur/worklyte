@@ -24,7 +24,7 @@
   --surface-solid: hsl(var(--card));
   --shadow-card: 0 1px 2px hsl(220 20% 10% / 0.05), 0 12px 32px hsl(220 20% 10% / 0.06);
   --shadow-popover: 0 24px 60px hsl(220 20% 10% / 0.16);
-  --tooltip-background: hsl(var(--card));
+  --tooltip-background: #fff;
   --tooltip-foreground: hsl(var(--foreground));
   --tooltip-border: hsl(var(--border));
   --tooltip-shadow: 0 8px 22px hsl(220 20% 10% / 0.12);
@@ -785,6 +785,50 @@ select:focus-visible {
   box-shadow: none;
   opacity: 0.52;
 }
+.detection-switch-card[data-tooltip] {
+  position: relative;
+}
+.detection-switch-card[data-tooltip]::before,
+.detection-switch-card[data-tooltip]::after {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.detection-switch-card[data-tooltip]::before {
+  content: attr(data-tooltip);
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 9px;
+  border: 1px solid var(--tooltip-border);
+  border-radius: var(--radius);
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  box-shadow: var(--tooltip-shadow);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, 4px);
+}
+.detection-switch-card[data-tooltip]::after {
+  content: "";
+  bottom: calc(100% + 5px);
+  border: 5px solid transparent;
+  border-top-color: var(--tooltip-background);
+  transform: translate(-50%, 4px);
+}
+.detection-switch-card[data-tooltip]:hover::before,
+.detection-switch-card[data-tooltip]:hover::after,
+.detection-switch-card[data-tooltip]:focus-within::before,
+.detection-switch-card[data-tooltip]:focus-within::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 .template-status-callout {
   display: flex;
   align-items: center;
@@ -1290,9 +1334,51 @@ select:focus-visible {
   background: hsl(var(--primary));
   border-color: hsl(var(--primary));
   box-shadow: 0 8px 20px hsl(var(--primary) / 0.22);
+  position: relative;
 }
 .about-update-button:hover {
   transform: translateY(-1px);
+}
+.about-update-button[data-tooltip]::before,
+.about-update-button[data-tooltip]::after {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.about-update-button[data-tooltip]::before {
+  content: attr(data-tooltip);
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 9px;
+  border: 1px solid var(--tooltip-border);
+  border-radius: var(--radius);
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  box-shadow: var(--tooltip-shadow);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, 4px);
+}
+.about-update-button[data-tooltip]::after {
+  content: "";
+  bottom: calc(100% + 5px);
+  border: 5px solid transparent;
+  border-top-color: var(--tooltip-background);
+  transform: translate(-50%, 4px);
+}
+.about-update-button[data-tooltip]:hover::before,
+.about-update-button[data-tooltip]:hover::after,
+.about-update-button[data-tooltip]:focus-visible::before,
+.about-update-button[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 #offlineUpdateBtn {
   color: hsl(var(--foreground));

@@ -276,6 +276,8 @@ describe('UI DOM contract', () => {
     expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
     expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
     expect(rendererJs).toContain('未检测到摄像头，无法切换到天亮模式')
+    expect(rendererJs).toContain('Failed to inspect cameras before daylight environment switch')
+    expect(rendererJs).toContain("if (settings.detectionEnvironment === 'night') return")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('blink'), night || !blinkEnabled)")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('drink'), night || !drinkEnabled)")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('sitting'), night || !sittingEnabled)")
@@ -562,6 +564,20 @@ describe('UI DOM contract', () => {
     expect(legacyCss).toContain('background: hsl(var(--muted));')
     expect(legacyCss).toContain('.preference-segmented label:hover input:checked + span')
     expect(legacyCss).toContain('color-mix(in srgb, hsl(var(--primary)) 90%, black)')
+  })
+
+  it('keeps tooltips on a consistent white surface', () => {
+    expect(legacyCss).toContain('--tooltip-background: #fff;')
+    expect(legacyCss).toContain('background: var(--tooltip-background);')
+    expect(indexHtml).not.toContain('title="导入本地安装包"')
+    expect(rendererJs).toContain("checkUpdateBtn.dataset.tooltip = '暂不支持，敬请期待。'")
+    expect(rendererJs).not.toContain("checkUpdateBtn.title = '暂不支持，敬请期待。'")
+    expect(rendererJs).not.toContain('label.title =')
+    expect(rendererJs).not.toContain('inputReminderCard.title =')
+    expect(rendererJs).not.toContain('sittingReminderCard.title =')
+    expect(rendererJs).toContain("label.dataset.tooltip = title || (value === 'daylight' ? '使用摄像头视觉检测' : '使用系统输入活动检测')")
+    expect(legacyCss).toContain('.about-update-button[data-tooltip]::before')
+    expect(legacyCss).toContain('.detection-switch-card[data-tooltip]::before')
   })
 
   it('keeps night mode settings as a collapsible settings panel', () => {

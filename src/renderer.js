@@ -656,8 +656,8 @@ function setDetectionEnvironmentOptionDisabled(value, disabled, title = '') {
   if (!label) return
   label.dataset.disabled = String(disabled)
   label.setAttribute('aria-disabled', String(disabled))
-  if (title) label.title = title
-  else label.removeAttribute('title')
+  label.dataset.tooltip = title || (value === 'daylight' ? '使用摄像头视觉检测' : '使用系统输入活动检测')
+  label.removeAttribute('title')
 }
 
 function refreshDetectionEnvironmentAvailability() {
@@ -701,7 +701,9 @@ function refreshSettingsAvailability() {
   if (inputReminderCard) {
     inputReminderCard.dataset.disabled = String(!night)
     inputReminderCard.setAttribute('aria-disabled', String(!night))
-    inputReminderCard.title = night ? '' : '仅夜黑模式可用'
+    if (night) delete inputReminderCard.dataset.tooltip
+    else inputReminderCard.dataset.tooltip = '仅夜黑模式可用'
+    inputReminderCard.removeAttribute('title')
   }
 
   const sittingReminderControl = settingsForm.elements?.enableSittingReminder
@@ -710,7 +712,9 @@ function refreshSettingsAvailability() {
   if (sittingReminderCard) {
     sittingReminderCard.dataset.disabled = String(night)
     sittingReminderCard.setAttribute('aria-disabled', String(night))
-    sittingReminderCard.title = night ? '仅天亮模式可用' : ''
+    if (night) sittingReminderCard.dataset.tooltip = '仅天亮模式可用'
+    else delete sittingReminderCard.dataset.tooltip
+    sittingReminderCard.removeAttribute('title')
   }
 }
 
@@ -1442,6 +1446,7 @@ function applyUpdateSupportUI() {
   if (appVariantInfo.updateSupported) {
     checkUpdateBtn.disabled = false
     checkUpdateBtn.removeAttribute('title')
+    checkUpdateBtn.removeAttribute('data-tooltip')
     if (updateStatusEl) updateStatusEl.hidden = false
     if (updateStatusEl?.textContent === '暂不支持，敬请期待。') {
       setUpdateStatus('当前版本已就绪，尚未检查更新。')
@@ -1450,7 +1455,8 @@ function applyUpdateSupportUI() {
     return
   }
   checkUpdateBtn.disabled = true
-  checkUpdateBtn.title = '暂不支持，敬请期待。'
+  checkUpdateBtn.removeAttribute('title')
+  checkUpdateBtn.dataset.tooltip = '暂不支持，敬请期待。'
   setCheckUpdateButtonLabel('检查更新')
   if (updateStatusEl) updateStatusEl.hidden = true
   clearUpdateAvailableIndicator()
@@ -1992,6 +1998,13 @@ async function runSmokeModelChecks() {
 async function handleDetectionEnvironmentChangeRequest() {
   const selected = settingsForm?.elements?.['detectionEnvironment']?.value || settings.detectionEnvironment
   if (selected === settings.detectionEnvironment) return
+  if (selected === 'daylight' && !hasCameraDevices()) {
+    try {
+      await cameraController.listCameras()
+    } catch (err) {
+      logger.warn('Failed to inspect cameras before daylight environment switch', err)
+    }
+  }
   if (selected === 'daylight' && !hasCameraDevices()) {
     if (settingsForm?.elements?.['detectionEnvironment']) {
       settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
@@ -3426,14 +3439,18 @@ async function applyStartupDetectionEnvironmentFallback(message, reason) {
 }
 
 async function ensureUsableDetectionEnvironment() {
-  if (settings.detectionEnvironment === 'night') return
   try {
     const cameras = await cameraController.listCameras()
+    if (settings.detectionEnvironment === 'night') return
     if (!cameras.length) {
       await applyStartupDetectionEnvironmentFallback('当前未检测到可用摄像头。', 'No cameras found')
     }
   } catch (err) {
     logger.warn('Failed to inspect cameras for detection environment', err)
+    if (settings.detectionEnvironment === 'night') {
+      refreshSettingsAvailability()
+      return
+    }
     await applyStartupDetectionEnvironmentFallback('当前摄像头检测失败。', 'Camera inspection failed')
   }
 }
