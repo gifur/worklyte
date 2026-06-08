@@ -30,6 +30,11 @@ const TIME_SETTING_FIELDS = Object.freeze([
 ])
 
 const BOOLEAN_SETTING_FIELDS = Object.freeze([
+  'enableBlinkReminder',
+  'enableDrinkReminder',
+  'enableSittingReminder',
+  'enableInputReminder',
+  'enableWorkStats',
   'showFloatingBall',
   'showFloatingBallOnMain',
   'eyeBasedBlinkDetection',

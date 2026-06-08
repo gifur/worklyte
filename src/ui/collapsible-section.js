@@ -47,6 +47,12 @@ export function initializeSettingsCollapsibleSections(root = document, options =
 
     summary.addEventListener('click', event => {
       event.preventDefault()
+      if (section.dataset.disabled === 'true' || section.getAttribute?.('aria-disabled') === 'true') {
+        section.open = false
+        delete section.dataset.collapsibleState
+        resetCollapsibleAnimationStyles(body, content)
+        return
+      }
       if (section.dataset.collapsibleState) return
 
       if (prefersReducedMotion) {

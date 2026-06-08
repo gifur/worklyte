@@ -86,6 +86,7 @@ export const ICONS = Object.freeze({
   objectAssist: icon('<path d="M8 3h8" /><path d="M9 3v5l-3 5a5 5 0 0 0 4.3 7.5h3.4A5 5 0 0 0 18 13l-3-5V3" /><path d="M8 14h8" />'),
   sitting: icon('<path d="M8 3h8" /><path d="M10 3v6l-4 7a3 3 0 0 0 2.6 4.5h6.8A3 3 0 0 0 18 16l-4-7V3" /><path d="M8.5 14h7" />'),
   clock: icon('<circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" />'),
+  keyboard: icon('<path d="M4 6h16v12H4z" /><path d="M8 10h.01" /><path d="M12 10h.01" /><path d="M16 10h.01" /><path d="M8 14h8" />'),
   power: icon('<path d="M12 3v9" /><path d="M7.5 6.5a7 7 0 1 0 9 0" />'),
   silent: icon('<path d="M4 12a8 8 0 0 1 12.9-6.3" /><path d="M20 12a8 8 0 0 1-12.9 6.3" /><path d="M7 7 4 4" /><path d="M20 20 17 17" />'),
   monitor: icon('<path d="M5 5h14v12H5z" /><path d="M8 21h8" /><path d="M12 17v4" />'),

@@ -519,6 +519,15 @@ function isNightEnvironment() {
   return (settings.detectionEnvironment || DEFAULTS.detectionEnvironment) === 'night'
 }
 
+function isSettingEnabled(name) {
+  return settings?.[name] !== false
+}
+
+function isSettingsFormSwitchEnabled(name) {
+  const control = settingsForm?.elements?.[name]
+  return control ? !!control.checked : isSettingEnabled(name)
+}
+
 function shouldHideVideoPane(night = isNightEnvironment()) {
   return night || isOnboardingSessionActive() || !toggleVideo?.checked
 }
@@ -608,6 +617,62 @@ function updateDetectionEnvironmentUI() {
     setVisualDetectionStatuses('-')
   }
   updateCameraToggleButton()
+  refreshSettingsAvailability()
+}
+
+function setControlDisabled(control, disabled) {
+  if (!control) return
+  control.disabled = disabled
+  control.setAttribute?.('aria-disabled', String(disabled))
+}
+
+function setSettingsItemDisabled(item, disabled) {
+  if (!item) return
+  item.dataset.disabled = String(disabled)
+  item.setAttribute('aria-disabled', String(disabled))
+  item.querySelectorAll('input, select, textarea, button').forEach(control => {
+    setControlDisabled(control, disabled)
+  })
+}
+
+function setSettingsPanelDisabled(panel, disabled) {
+  if (!panel) return
+  panel.dataset.disabled = String(disabled)
+  panel.setAttribute('aria-disabled', String(disabled))
+  if (disabled) panel.open = false
+  panel.querySelectorAll('.settings-collapsible-body input, .settings-collapsible-body select, .settings-collapsible-body textarea, .settings-collapsible-body button').forEach(control => {
+    setControlDisabled(control, disabled)
+  })
+}
+
+function refreshSettingsAvailability() {
+  if (!settingsForm) return
+  const night = isNightEnvironment()
+  const panelByName = name => settingsForm.querySelector(`[data-settings-panel="${name}"]`)
+  const blinkEnabled = isSettingsFormSwitchEnabled('enableBlinkReminder')
+  const drinkEnabled = isSettingsFormSwitchEnabled('enableDrinkReminder')
+  const sittingEnabled = isSettingsFormSwitchEnabled('enableSittingReminder')
+  const inputEnabled = isSettingsFormSwitchEnabled('enableInputReminder')
+  const workStatsEnabled = isSettingsFormSwitchEnabled('enableWorkStats')
+
+  setSettingsPanelDisabled(panelByName('night'), !night)
+  setSettingsPanelDisabled(panelByName('blink'), !blinkEnabled)
+  setSettingsPanelDisabled(panelByName('drink'), !drinkEnabled)
+  setSettingsPanelDisabled(panelByName('sitting'), !sittingEnabled)
+  setSettingsPanelDisabled(panelByName('workStats'), !workStatsEnabled)
+
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="inputReminder"]'), !night || !inputEnabled)
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightEyeRest"]'), !night || !blinkEnabled)
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightDrink"]'), !night || !drinkEnabled)
+
+  const inputReminderControl = settingsForm.elements?.enableInputReminder
+  const inputReminderCard = settingsForm.querySelector('[data-night-only-switch="inputReminder"]')
+  setControlDisabled(inputReminderControl, !night)
+  if (inputReminderCard) {
+    inputReminderCard.dataset.disabled = String(!night)
+    inputReminderCard.setAttribute('aria-disabled', String(!night))
+    inputReminderCard.title = night ? '' : '仅夜黑模式可用'
+  }
 }
 
 function setStatusText(key, text) {
@@ -695,11 +760,11 @@ async function runNightActivityTick() {
       resetBlinkTimer()
       lastDrinkTime = now
       logger.info('[NIGHT] Activity returned after away; replanned reminders')
-    } else if (event.type === 'inputReminder') {
+    } else if (event.type === 'inputReminder' && isSettingEnabled('enableInputReminder')) {
       await recordNightInputReminder()
-    } else if (event.type === 'eyeRestReminder') {
+    } else if (event.type === 'eyeRestReminder' && isSettingEnabled('enableBlinkReminder')) {
       await notifyReminder('Worklyte', '请休息眼睛，远眺放松一下')
-    } else if (event.type === 'drinkReminder') {
+    } else if (event.type === 'drinkReminder' && isSettingEnabled('enableDrinkReminder')) {
       await notifyReminder('Worklyte', '请记得喝水')
       lastDrinkTime = now
     }
@@ -1903,6 +1968,7 @@ async function handleDetectionEnvironmentChangeRequest() {
     if (settingsForm?.elements?.['detectionEnvironment']) {
       settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
     }
+    refreshSettingsAvailability()
     return
   }
 
@@ -1927,6 +1993,17 @@ function attachEvents () {
     event.stopImmediatePropagation?.()
     void handleDetectionEnvironmentChangeRequest()
   }, true)
+
+  settingsForm?.addEventListener('change', (event) => {
+    if (![
+      'enableBlinkReminder',
+      'enableDrinkReminder',
+      'enableSittingReminder',
+      'enableInputReminder',
+      'enableWorkStats'
+    ].includes(event.target?.name)) return
+    refreshSettingsAvailability()
+  })
 
   btnStart.addEventListener('click', async () => {
     if (btnStart.disabled) return
@@ -2220,8 +2297,14 @@ const settingsPageController = createSettingsPage({
   },
   primaryDefaultThreshold: PRIMARY_DEFAULT_THRESHOLD
 })
-const applySettingsFromForm = settingsPageController.applySettingsFromForm
-const populateSettingsForm = settingsPageController.populateSettingsForm
+const applySettingsFromForm = () => {
+  settingsPageController.applySettingsFromForm()
+  refreshSettingsAvailability()
+}
+const populateSettingsForm = () => {
+  settingsPageController.populateSettingsForm()
+  refreshSettingsAvailability()
+}
 const updateAutoStartStatus = settingsPageController.updateAutoStartStatus
 
 const statsPageController = createStatsPage({
@@ -3167,6 +3250,16 @@ function updateBlinkStatus () {
     sendFloatingData()
     return
   }
+  if (!isSettingEnabled('enableBlinkReminder')) {
+    mainView.setBlinkStatus('-')
+    lastBlinkTime = Date.now()
+    blinkFrameCount = 0
+    eyeClosedFrameCount = 0
+    eyeOpenFrameCount = 0
+    isEyesClosed = false
+    sendFloatingData()
+    return
+  }
   if (isDetectionPaused()) {
     mainView.setBlinkStatus(getPausedDetectionStatusText())
     sendFloatingData()
@@ -3419,6 +3512,15 @@ function resetSittingTimer() {
 
 function updateSitting (isSitting) {
   if (isNightEnvironment()) {
+    mainView.setSitStatus('-')
+    sendFloatingData()
+    return
+  }
+  if (!isSettingEnabled('enableSittingReminder')) {
+    resetSittingDetectionState()
+    sittingStart = null
+    sitReminderActive = false
+    lastSitReminderAt = null
     mainView.setSitStatus('-')
     sendFloatingData()
     return
@@ -4456,7 +4558,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   prevRightWrist = rightWrist ? { x: rightWrist.x, y: rightWrist.y } : null
 
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
-  if (isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
+  if (isSettingEnabled('enableDrinkReminder') && isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
     logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
     notifyReminder('Worklyte', '请记得喝水', 'drink')
     lastDrinkTime = Date.now()
@@ -4684,6 +4786,10 @@ function updateActivityDisplay() {
 
 function updateDrinkStatus() {
   if (isNightEnvironment()) {
+    mainView.setDrinkStatus('-')
+    return
+  }
+  if (!isSettingEnabled('enableDrinkReminder')) {
     mainView.setDrinkStatus('-')
     return
   }
@@ -4928,6 +5034,12 @@ async function updateWorkTime({ now = Date.now(), shouldTrack = isPresent, sourc
   }
 
   const elapsedMin = worktimeTracker.consumeElapsedMinutes(now)
+
+  if (!isSettingEnabled('enableWorkStats')) {
+    updateWorkTimeDisplay()
+    sendFloatingData(true)
+    return
+  }
 
   if (isStatsPaused(now)) {
     updateWorkTimeDisplay()

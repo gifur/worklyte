@@ -275,7 +275,48 @@
           </div>
         </div>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="夜黑模式设置">
+        <div class="settings-section detection-switch-section" data-settings-section="检测开关控制">
+          <h3>检测开关控制</h3>
+          <div class="detection-switch-segmented">
+            <label class="detection-switch-card">
+              <input type="checkbox" name="enableBlinkReminder" />
+              <span class="detection-switch-pill">
+                <span class="detection-switch-icon" aria-hidden="true"><span data-icon="eyeRecord"></span></span>
+                <span class="detection-switch-title">眨/护眼提醒</span>
+              </span>
+            </label>
+            <label class="detection-switch-card">
+              <input type="checkbox" name="enableDrinkReminder" />
+              <span class="detection-switch-pill">
+                <span class="detection-switch-icon" aria-hidden="true"><span data-icon="drink"></span></span>
+                <span class="detection-switch-title">喝水提醒</span>
+              </span>
+            </label>
+            <label class="detection-switch-card">
+              <input type="checkbox" name="enableSittingReminder" />
+              <span class="detection-switch-pill">
+                <span class="detection-switch-icon" aria-hidden="true"><span data-icon="sitting"></span></span>
+                <span class="detection-switch-title">久坐提醒</span>
+              </span>
+            </label>
+            <label class="detection-switch-card" data-night-only-switch="inputReminder">
+              <input type="checkbox" name="enableInputReminder" />
+              <span class="detection-switch-pill">
+                <span class="detection-switch-icon" aria-hidden="true"><span data-icon="keyboard"></span></span>
+                <span class="detection-switch-title">输入提醒</span>
+              </span>
+            </label>
+            <label class="detection-switch-card">
+              <input type="checkbox" name="enableWorkStats" />
+              <span class="detection-switch-pill">
+                <span class="detection-switch-icon" aria-hidden="true"><span data-icon="chart"></span></span>
+                <span class="detection-switch-title">工作统计</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <details class="settings-section settings-collapsible-section" data-settings-section="夜黑模式设置" data-settings-panel="night">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon" aria-hidden="true">
               <span data-icon="beaker"></span>
@@ -291,17 +332,17 @@
           <div class="settings-collapsible-body">
             <div class="settings-collapsible-content">
               <div class="settings-config-grid settings-config-grid-two">
-              <label class="settings-config-item">
+              <label class="settings-config-item" data-settings-option="inputReminder">
                 <span class="settings-config-title">输入检测提醒</span>
                 <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
                 <span class="settings-config-description">连续在电脑前活动达到该分钟数后提醒</span>
               </label>
-              <label class="settings-config-item">
+              <label class="settings-config-item" data-settings-option="nightEyeRest">
                 <span class="settings-config-title">轮询间隔</span>
                 <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
                 <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
               </label>
-              <label class="settings-config-item">
+              <label class="settings-config-item" data-settings-option="nightDrink">
                 <span class="settings-config-title">空闲阈值</span>
                 <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
                 <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲</span>
@@ -326,7 +367,7 @@
           </div>
         </details>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="眨眼检测设置">
+        <details class="settings-section settings-collapsible-section" data-settings-section="眨眼检测设置" data-settings-panel="blink">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon settings-collapsible-icon-primary" aria-hidden="true">
               <span data-icon="detect"></span>
@@ -357,7 +398,7 @@
           </div>
         </details>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="喝水检测设置">
+        <details class="settings-section settings-collapsible-section" data-settings-section="喝水检测设置" data-settings-panel="drink">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon" aria-hidden="true">
               <span data-icon="drink"></span>
@@ -404,7 +445,7 @@
           </div>
         </details>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="久坐检测设置">
+        <details class="settings-section settings-collapsible-section" data-settings-section="久坐检测设置" data-settings-panel="sitting">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon settings-collapsible-icon-warning" aria-hidden="true">
               <span data-icon="sitting"></span>
@@ -473,7 +514,7 @@
           </div>
         </div>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="工作时间设置">
+        <details class="settings-section settings-collapsible-section" data-settings-section="工作时间设置" data-settings-panel="workStats">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon settings-collapsible-icon-primary" aria-hidden="true">
               <span data-icon="clock"></span>

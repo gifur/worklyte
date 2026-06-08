@@ -61,6 +61,11 @@ const NUMBER_RULES = Object.freeze({
 })
 
 const BOOLEAN_KEYS = Object.freeze([
+  'enableBlinkReminder',
+  'enableDrinkReminder',
+  'enableSittingReminder',
+  'enableInputReminder',
+  'enableWorkStats',
   'enableObjectDrinkAssist',
   'showFloatingBall',
   'showFloatingBallOnMain',
