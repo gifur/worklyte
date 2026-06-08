@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { formatDuration, formatSeconds } from '../src/lib/time-format.js'
+import { describe, expect, it } from 'vitest'
+import { formatDuration, formatLocalDateTime, formatSeconds } from '../src/lib/time-format.js'
 
 describe('time formatting', () => {
   it('formats missing values as a placeholder', () => {
@@ -13,5 +13,22 @@ describe('time formatting', () => {
     expect(formatDuration(75, 's')).toBe('1分15秒')
     expect(formatDuration(90, 'm')).toBe('1时30分')
     expect(formatDuration(26, 'h')).toBe('1天2时')
+  })
+
+  it('formats local date time without exposing UTC ISO notation', () => {
+    const formatted = formatLocalDateTime(new Date(2026, 5, 8, 19, 57, 53))
+
+    expect(formatted).toBe('2026-06-08 19:57:53')
+    expect(formatted).not.toContain('T')
+    expect(formatted).not.toContain('Z')
+  })
+
+  it('converts stored ISO timestamps through local date accessors', () => {
+    const value = '2026-06-08T11:57:53.085Z'
+    const date = new Date(value)
+    const pad = number => String(number).padStart(2, '0')
+    const expected = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+
+    expect(formatLocalDateTime(value)).toBe(expected)
   })
 })

@@ -391,7 +391,14 @@ select:focus-visible {
 }
 .secondary-back {
   flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
   font-size: 1.2rem;
+}
+.secondary-back svg,
+.secondary-back img {
+  width: 32px;
+  height: 32px;
 }
 .secondary-nav {
   display: grid;
@@ -985,6 +992,48 @@ select:focus-visible {
   min-width: 0;
   padding: 0;
   cursor: pointer;
+  position: relative;
+}
+.environment-segmented label[data-tooltip]::before,
+.environment-segmented label[data-tooltip]::after {
+  position: absolute;
+  left: 50%;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.environment-segmented label[data-tooltip]::before {
+  content: attr(data-tooltip);
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 9px;
+  border: 1px solid var(--tooltip-border);
+  border-radius: var(--radius);
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: var(--tooltip-shadow);
+  transform: translate(-50%, 4px);
+}
+.environment-segmented label[data-tooltip]::after {
+  content: "";
+  bottom: calc(100% + 5px);
+  border: 5px solid transparent;
+  border-top-color: var(--tooltip-background);
+  transform: translate(-50%, 4px);
+}
+.environment-segmented label[data-tooltip]:hover::before,
+.environment-segmented label[data-tooltip]:hover::after,
+.environment-segmented label[data-tooltip]:focus-within::before,
+.environment-segmented label[data-tooltip]:focus-within::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 .settings-form .preference-segmented input {
   position: absolute;

@@ -274,7 +274,10 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
     expect(rendererJs).toContain('检测环境切换需要重启应用后生效，是否立即重启应用？')
     expect(rendererJs).toContain('window.electronAPI?.restartApp')
-    expect(indexHtml).toContain('天亮模式：使用摄像头视觉检测')
+    expect(indexHtml).not.toContain('天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测')
+    expect(indexHtml).toContain('data-tooltip="使用摄像头视觉检测"')
+    expect(indexHtml).toContain('data-tooltip="使用系统输入活动检测"')
+    expect(indexHtml).toContain('无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用')
     expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>/)
@@ -387,8 +390,8 @@ describe('UI DOM contract', () => {
       '3D EAR 权重混合'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '未检测到人眼时暂停眨眼计时，降低误判',
-      '切换有人/无人状态前需要持续时间确认',
+      '未检测到人眼时暂停眨眼计时，以降低误判',
+      '切换有人/无人状态前持续一定时间再确认，减少抖动',
       '根据头部偏转动态切换 2D/3D 眨眼阈值'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
@@ -400,8 +403,8 @@ describe('UI DOM contract', () => {
       'template-status-callout'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '未学习喝水动作模板时使用的距离阈值，单位像素，范围 20-200',
-      '已学习喝水模板后，继续结合杯子/水瓶等物体辅助判断'
+      '未学习喝水动作模板时使用的距离阈值，用于手腕靠近嘴部判断，单位像素，范围 20-200',
+      '已学习喝水动作模板后，继续结合杯子/水瓶等物体进行辅助判断'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 

@@ -12,7 +12,7 @@ import { createModelManager } from './lib/model-manager.js'
 import logger, { logHotPath } from './lib/logger.js'
 import { DEFAULT_SETTINGS } from './lib/default-settings.js'
 import { mergeAndNormalizeSettings, normalizeSettings } from './lib/settings-schema.js'
-import { formatDuration } from './lib/time-format.js'
+import { formatDuration, formatLocalDateTime } from './lib/time-format.js'
 import { getWorkTimeRanges, isWithinWorkTime } from './lib/worktime.js'
 import { createStatusMessageController } from './ui/status-message.js'
 import { createMainView } from './ui/main-view.js'
@@ -1717,7 +1717,7 @@ function updatePrimaryStatusUI() {
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   } else {
-    const at = primaryFace.meta && primaryFace.meta.createdAt ? primaryFace.meta.createdAt : ''
+    const at = formatLocalDateTime(primaryFace.meta?.createdAt)
     mainView.setPrimaryFaceStatus(`当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`)
     primaryLockEnabled = true
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
@@ -2140,7 +2140,7 @@ function attachEvents () {
   async function registerPrimaryFaceAction() {
     const confirmed = await showModalDialog({
       title: '登记当前用户',
-      message: '这是可选增强功能，适合多人环境。登记后，只有匹配当前用户的人脸才会计入你的健康统计和提醒；数据仅保存在本地。请坐正对摄像头并点击“拍照”。',
+      message: '登记后，只有匹配当前用户的人脸才会计入健康统计和提醒；数据仅保存在本地，适用于人多环境。请坐正对摄像头并点击“拍照”。',
       buttons: [
         { label: '取消', class: 'secondary' },
         { label: '拍照', class: 'primary' }
@@ -2161,7 +2161,7 @@ function attachEvents () {
   }
 
   async function clearPrimaryFaceAction() {
-    const confirmed = await openConfirmDialog('确定要停用当前用户锁定吗？此操作会删除本地保存的人脸数据，并恢复普通有人/无人检测。')
+    const confirmed = await openConfirmDialog('确定要停用当前用户锁定吗？此操作会删除本地保存的人脸特征数据，并恢复普通有人/无人检测')
     if (!confirmed) return
     try {
       const ok = await faceLock.clearPrimaryFace()
@@ -4049,8 +4049,8 @@ function getDrinkTemplateSuccessAdvice(templateCount, coverage) {
 }
 
 function getDrinkNegativeTemplateSuccessAdvice(negativeCount) {
-  if (negativeCount < 2) {
-    return '建议再录入 1 次不同手势的如托腮、摸嘴、挠颈等防误判样本。'
+  if (negativeCount < 3) {
+    return `建议再录入 ${3 - negativeCount} 次不同手势的如托腮、摸嘴、挠颈等防误判样本。`
   }
   return ''
 }
@@ -4183,7 +4183,7 @@ async function finishDrinkActionTraining(reason = 'manual') {
   drinkPendingTemplateMode = 'append'
   drinkPendingTemplateKind = 'positive'
   const cappedGroups = getDrinkTemplateGroups()
-  drinkActionTemplates = [...cappedGroups.positive.slice(-5), ...cappedGroups.negative.slice(-2)]
+  drinkActionTemplates = [...cappedGroups.positive.slice(-5), ...cappedGroups.negative.slice(-3)]
   await saveDrinkActionTemplates()
   const savedGroups = getDrinkTemplateGroups()
   const successAdvice = isNegativeTemplate
