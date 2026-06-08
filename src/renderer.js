@@ -3990,7 +3990,7 @@ function updateDrinkTemplateStatusUI() {
     : 0
   const latestText = latest ? `，最近 ${new Date(latest).toLocaleString()}` : ''
   const text = groups.totalCount > 0
-    ? `已学习喝水模板：正样本 ${groups.positiveCount} 个，防误判样本 ${groups.negativeCount} 个${latestText}`
+    ? `已学习喝水动作模板：正样本 ${groups.positiveCount} 个，防误判样本 ${groups.negativeCount} 个${latestText}`
     : '未学习喝水动作模板'
   mainView.setDrinkTemplateStatus(text)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = groups.totalCount === 0 || drinkTrainingActive

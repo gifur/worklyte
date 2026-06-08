@@ -422,7 +422,7 @@
                 <label class="settings-config-item">
                   <span class="settings-config-title">传统检测距离</span>
                   <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
-                  <span class="settings-config-description">未学习喝水动作模板时使用的距离阈值，单位像素，范围 20-200</span>
+                  <span class="settings-config-description">未学习喝水动作模板时使用的距离阈值，用于手腕靠近嘴部判断，单位像素，范围 20-200</span>
                 </label>
               </div>
               <div class="preference-list drink-assist-preference-list">
@@ -432,7 +432,7 @@
                   </span>
                   <span class="preference-copy">
                     <span class="preference-title">物体辅助检测</span>
-                    <span class="preference-description">已学习喝水模板后，继续结合杯子/水瓶等物体辅助判断</span>
+                    <span class="preference-description">已学习喝水动作模板后，继续结合杯子/水瓶等物体进行辅助判断</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="enableObjectDrinkAssist" />
@@ -664,7 +664,7 @@
                   </span>
                   <span class="preference-copy">
                     <span class="preference-title">人眼眨眼记录</span>
-                    <span class="preference-description">未检测到人眼时暂停眨眼计时，降低误判</span>
+                    <span class="preference-description">未检测到人眼时暂停眨眼计时，以降低误判</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="eyeBasedBlinkDetection" />
@@ -678,7 +678,7 @@
                   </span>
                   <span class="preference-copy">
                     <span class="preference-title">有人无人状态稳定化</span>
-                    <span class="preference-description">切换有人/无人状态前需要持续时间确认</span>
+                    <span class="preference-description">切换有人/无人状态前持续一定时间再确认，减少抖动</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="presenceStateStabilization" />
