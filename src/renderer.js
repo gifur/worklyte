@@ -519,6 +519,10 @@ function isNightEnvironment() {
   return (settings.detectionEnvironment || DEFAULTS.detectionEnvironment) === 'night'
 }
 
+function hasCameraDevices() {
+  return Boolean(cameraSelect?.options?.length)
+}
+
 function isSettingEnabled(name) {
   return settings?.[name] !== false
 }
@@ -645,6 +649,28 @@ function setSettingsPanelDisabled(panel, disabled) {
   })
 }
 
+function setDetectionEnvironmentOptionDisabled(value, disabled, title = '') {
+  const input = settingsForm?.querySelector?.(`input[name="detectionEnvironment"][value="${value}"]`)
+  const label = input?.closest?.('label')
+  setControlDisabled(input, disabled)
+  if (!label) return
+  label.dataset.disabled = String(disabled)
+  label.setAttribute('aria-disabled', String(disabled))
+  if (title) label.title = title
+  else label.removeAttribute('title')
+}
+
+function refreshDetectionEnvironmentAvailability() {
+  if (!settingsForm) return
+  const hasCameras = hasCameraDevices()
+  const detectionEnvironmentControl = settingsForm.elements?.detectionEnvironment
+  if (!hasCameras && detectionEnvironmentControl?.value === 'daylight' && settings.detectionEnvironment !== 'daylight') {
+    detectionEnvironmentControl.value = settings.detectionEnvironment || 'night'
+  }
+  setDetectionEnvironmentOptionDisabled('daylight', !hasCameras, hasCameras ? '' : '未检测到摄像头，天亮模式不可用')
+  setDetectionEnvironmentOptionDisabled('night', false)
+}
+
 function refreshSettingsAvailability() {
   if (!settingsForm) return
   const night = isNightEnvironment()
@@ -655,15 +681,19 @@ function refreshSettingsAvailability() {
   const inputEnabled = isSettingsFormSwitchEnabled('enableInputReminder')
   const workStatsEnabled = isSettingsFormSwitchEnabled('enableWorkStats')
 
+  refreshDetectionEnvironmentAvailability()
+
   setSettingsPanelDisabled(panelByName('night'), !night)
-  setSettingsPanelDisabled(panelByName('blink'), !blinkEnabled)
-  setSettingsPanelDisabled(panelByName('drink'), !drinkEnabled)
-  setSettingsPanelDisabled(panelByName('sitting'), !sittingEnabled)
+  setSettingsPanelDisabled(panelByName('blink'), night || !blinkEnabled)
+  setSettingsPanelDisabled(panelByName('drink'), night || !drinkEnabled)
+  setSettingsPanelDisabled(panelByName('sitting'), night || !sittingEnabled)
+  setSettingsPanelDisabled(panelByName('stability'), night)
   setSettingsPanelDisabled(panelByName('workStats'), !workStatsEnabled)
 
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="inputReminder"]'), !night || !inputEnabled)
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightEyeRest"]'), !night || !blinkEnabled)
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightDrink"]'), !night || !drinkEnabled)
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="primaryMatchThreshold"]'), night)
 
   const inputReminderControl = settingsForm.elements?.enableInputReminder
   const inputReminderCard = settingsForm.querySelector('[data-night-only-switch="inputReminder"]')
@@ -672,6 +702,15 @@ function refreshSettingsAvailability() {
     inputReminderCard.dataset.disabled = String(!night)
     inputReminderCard.setAttribute('aria-disabled', String(!night))
     inputReminderCard.title = night ? '' : '仅夜黑模式可用'
+  }
+
+  const sittingReminderControl = settingsForm.elements?.enableSittingReminder
+  const sittingReminderCard = settingsForm.querySelector('[data-daylight-only-switch="sittingReminder"]')
+  setControlDisabled(sittingReminderControl, night)
+  if (sittingReminderCard) {
+    sittingReminderCard.dataset.disabled = String(night)
+    sittingReminderCard.setAttribute('aria-disabled', String(night))
+    sittingReminderCard.title = night ? '仅天亮模式可用' : ''
   }
 }
 
@@ -1953,6 +1992,14 @@ async function runSmokeModelChecks() {
 async function handleDetectionEnvironmentChangeRequest() {
   const selected = settingsForm?.elements?.['detectionEnvironment']?.value || settings.detectionEnvironment
   if (selected === settings.detectionEnvironment) return
+  if (selected === 'daylight' && !hasCameraDevices()) {
+    if (settingsForm?.elements?.['detectionEnvironment']) {
+      settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
+    }
+    refreshSettingsAvailability()
+    showTimedStatusMessage('未检测到摄像头，无法切换到天亮模式', 'error', 2500)
+    return
+  }
 
   const result = await showModalDialog({
     title: '检测环境变更',
@@ -2428,6 +2475,7 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
     btnStart.classList.add('camera-toggle-unavailable')
     syncOnboardingPreviews()
     updateSetupGuidanceUI()
+    refreshSettingsAvailability()
     return
   }
   const cameraAvailable = hasCameras ?? Boolean(cameraSelect?.options?.length)
@@ -2445,6 +2493,7 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   btnStart.classList.toggle('camera-toggle-unavailable', !cameraAvailable || cameraUnavailable)
   syncOnboardingPreviews()
   updateSetupGuidanceUI()
+  refreshSettingsAvailability()
 }
 
 function getOnboardingStepIndex(kind) {

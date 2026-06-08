@@ -262,11 +262,11 @@
           <h3>检测环境</h3>
           <div class="settings-section-stack">
             <span class="preference-segmented environment-segmented">
-              <label data-tooltip="使用摄像头视觉检测">
+              <label data-environment-option="daylight" data-tooltip="使用摄像头视觉检测">
                 <input type="radio" name="detectionEnvironment" value="daylight" />
                 <span>天亮模式</span>
               </label>
-              <label data-tooltip="使用系统输入活动检测">
+              <label data-environment-option="night" data-tooltip="使用系统输入活动检测">
                 <input type="radio" name="detectionEnvironment" value="night" />
                 <span>夜黑模式</span>
               </label>
@@ -292,7 +292,7 @@
                 <span class="detection-switch-title">喝水提醒</span>
               </span>
             </label>
-            <label class="detection-switch-card">
+            <label class="detection-switch-card" data-daylight-only-switch="sittingReminder">
               <input type="checkbox" name="enableSittingReminder" />
               <span class="detection-switch-pill">
                 <span class="detection-switch-icon" aria-hidden="true"><span data-icon="sitting"></span></span>
@@ -501,7 +501,7 @@
             <h3>通用检测设置</h3>
           </div>
           <div class="settings-config-grid">
-            <label class="settings-config-item">
+            <label class="settings-config-item" data-settings-option="primaryMatchThreshold">
               <span class="settings-config-title">相似度阈值</span>
               <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
               <span class="settings-config-description">与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00</span>
@@ -642,7 +642,7 @@
           </div>
         </div>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="高级辅助：检测稳定性">
+        <details class="settings-section settings-collapsible-section" data-settings-section="高级辅助：检测稳定性" data-settings-panel="stability">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon" aria-hidden="true">
               <span data-icon="shieldCheck"></span>

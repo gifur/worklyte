@@ -270,8 +270,16 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\btype=["']radio["'])(?=[^>]*\bname=["']detectionEnvironment["'])(?=[^>]*\bvalue=["']daylight["'])[^>]*>/)
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\btype=["']radio["'])(?=[^>]*\bname=["']detectionEnvironment["'])(?=[^>]*\bvalue=["']night["'])[^>]*>/)
     expect(indexHtml).toContain('environment-segmented')
+    expect(indexHtml).toContain('data-environment-option="daylight"')
+    expect(indexHtml).toContain('data-environment-option="night"')
+    expect(indexHtml).toContain('data-daylight-only-switch="sittingReminder"')
     expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
     expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
+    expect(rendererJs).toContain('未检测到摄像头，无法切换到天亮模式')
+    expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('blink'), night || !blinkEnabled)")
+    expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('drink'), night || !drinkEnabled)")
+    expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('sitting'), night || !sittingEnabled)")
+    expect(rendererJs).toContain("settingsForm.querySelector('[data-daylight-only-switch=\"sittingReminder\"]')")
     expect(rendererJs).toContain('检测环境切换需要重启应用后生效，是否立即重启应用？')
     expect(rendererJs).toContain('window.electronAPI?.restartApp')
     expect(indexHtml).not.toContain('天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测')
@@ -288,6 +296,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('settings-collapsible-content')
     expect(indexHtml).toContain('settings-collapsible-chevron')
     expect(indexHtml).toContain('settings-config-grid-two')
+    expect(legacyCss).toContain('.environment-segmented label[data-disabled="true"]')
     ;[
       'autoStartStatus',
       'restartOnboarding',
@@ -351,7 +360,8 @@ describe('UI DOM contract', () => {
   it('keeps stability assist settings in the shared collapsible pattern below window behavior', () => {
     expect(indexHtml.indexOf('data-settings-section="窗口行为"')).toBeLessThan(indexHtml.indexOf('data-settings-section="高级辅助：检测稳定性"'))
     expect(indexHtml.indexOf('data-settings-section="高级辅助：检测稳定性"')).toBeLessThan(indexHtml.indexOf('data-settings-section="高级选项"'))
-    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']高级辅助：检测稳定性["'])[^>]*>[\s\S]*?<div class=["']preference-list["'][\s\S]*?name=["']eyeBasedBlinkDetection["'][\s\S]*?name=["']presenceStateStabilization["'][\s\S]*?name=["']enable3dEarWeighting["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']高级辅助：检测稳定性["'])(?=[^>]*\bdata-settings-panel=["']stability["'])[^>]*>[\s\S]*?<div class=["']preference-list["'][\s\S]*?name=["']eyeBasedBlinkDetection["'][\s\S]*?name=["']presenceStateStabilization["'][\s\S]*?name=["']enable3dEarWeighting["'][\s\S]*?<\/details>/)
+    expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('stability'), night)")
   })
 
   it('keeps work time settings in the shared collapsible two-column pattern', () => {
@@ -425,6 +435,8 @@ describe('UI DOM contract', () => {
       '与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00',
       '两次检测循环之间的间隔，单位毫秒，范围 50-1000'
     ].forEach(text => expect(indexHtml).toContain(text))
+    expect(indexHtml).toContain('data-settings-option="primaryMatchThreshold"')
+    expect(rendererJs).toContain('setSettingsItemDisabled(settingsForm.querySelector(\'[data-settings-option="primaryMatchThreshold"]\'), night)')
   })
 
   it('keeps sitting detection settings in the config item contract', () => {

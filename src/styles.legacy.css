@@ -987,6 +987,9 @@ select:focus-visible {
   width: min(320px, 100%);
   margin-top: 0;
 }
+.environment-segmented label[data-disabled="true"] {
+  cursor: not-allowed;
+}
 .preference-segmented label {
   display: block;
   min-width: 0;
@@ -1068,6 +1071,12 @@ select:focus-visible {
   background: hsl(var(--primary));
   box-shadow: 0 8px 18px hsl(var(--primary) / 0.22);
 }
+.environment-segmented label[data-disabled="true"] span {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.62);
+  box-shadow: none;
+  opacity: 0.52;
+}
 .preference-segmented label:hover input:checked + span {
   color: hsl(var(--primary-foreground));
   background: hsl(var(--primary));
@@ -1077,6 +1086,14 @@ select:focus-visible {
   .preference-segmented label:hover input:checked + span {
     background: color-mix(in srgb, hsl(var(--primary)) 90%, black);
   }
+}
+.environment-segmented label[data-disabled="true"] input:checked + span,
+.environment-segmented label[data-disabled="true"]:hover span,
+.environment-segmented label[data-disabled="true"]:hover input:checked + span {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.62);
+  box-shadow: none;
+  opacity: 0.52;
 }
 .preference-segmented input:focus-visible + span {
   outline: 2px solid hsl(var(--ring) / 0.42);
