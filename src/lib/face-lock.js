@@ -70,6 +70,22 @@ function loadLocalScript(win, src, baseHref = win.location.href) {
   })
 }
 
+function ensureDocumentShell(doc) {
+  if (!doc) return
+  if (doc.head && doc.body) return
+
+  const html = doc.documentElement || doc.createElement?.('html')
+  if (!html) return
+  if (!doc.documentElement && doc.appendChild) doc.appendChild(html)
+
+  if (!doc.head && html.appendChild && doc.createElement) {
+    html.appendChild(doc.createElement('head'))
+  }
+  if (!doc.body && html.appendChild && doc.createElement) {
+    html.appendChild(doc.createElement('body'))
+  }
+}
+
 function createIsolatedRuntime(hostWin) {
   if (_faceApiRuntime?.hostWin === hostWin && _faceApiRuntime?.win?.document) return _faceApiRuntime
 
@@ -81,9 +97,7 @@ function createIsolatedRuntime(hostWin) {
 
   const runtimeWin = iframe.contentWindow
   const runtimeDoc = runtimeWin.document
-  runtimeDoc.open()
-  runtimeDoc.write('<!doctype html><html><head></head><body></body></html>')
-  runtimeDoc.close()
+  ensureDocumentShell(runtimeDoc)
 
   _faceApiRuntime = {
     hostWin,

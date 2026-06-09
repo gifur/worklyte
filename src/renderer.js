@@ -156,6 +156,15 @@ function showStartupOverlay() {
   currentStartupOverlay = loadingOverlay.show()
 }
 
+function hideInteractiveLoadingOverlays() {
+  const overlays = Array.from(document.querySelectorAll('.loading-overlay'))
+    .filter(overlayEl => overlayEl && !overlayEl.classList.contains('loading-overlay-hidden'))
+  if (overlays.length === 0) return
+
+  overlays.forEach(overlayEl => loadingOverlay.hide(overlayEl))
+  currentStartupOverlay = null
+}
+
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
@@ -2382,6 +2391,11 @@ const populateSettingsForm = () => {
 }
 const updateAutoStartStatus = settingsPageController.updateAutoStartStatus
 
+function handleSettingsPageSelected() {
+  hideInteractiveLoadingOverlays()
+  populateSettingsForm()
+}
+
 const statsPageController = createStatsPage({
   elements: {
     dateRangeInput,
@@ -2443,7 +2457,7 @@ const navigationController = createNavigation({
     ],
     showCheckbox: false
   }).then(result => result.response === 1),
-  onSettingsPageSelected: populateSettingsForm,
+  onSettingsPageSelected: handleSettingsPageSelected,
   onStatsPageSelected: () => {
     void initStatsPage()
   },
