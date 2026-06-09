@@ -322,50 +322,62 @@ export function createStatsPage({
         datasets: [
           {
             label: '眨眼提醒',
-            borderColor: '#2563eb',
-            backgroundColor: 'rgba(37,99,235,0.2)',
+            borderColor: '#0a89ff',
+            backgroundColor: 'rgba(10,137,255,0.12)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           },
           {
             label: '久坐提醒',
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16,185,129,0.2)',
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245,158,11,0.12)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           },
           {
             label: '喝水提醒',
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.2)',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16,185,129,0.12)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           },
           {
             label: '输入活动提醒',
             borderColor: '#14b8a6',
-            backgroundColor: 'rgba(20,184,166,0.2)',
+            backgroundColor: 'rgba(20,184,166,0.12)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           },
           {
             label: '工作时长',
-            borderColor: '#8b5cf6',
-            backgroundColor: 'rgba(139,92,246,0.2)',
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37,99,235,0.1)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           },
           {
             label: '加班时长',
             borderColor: '#ef4444',
-            backgroundColor: 'rgba(239,68,68,0.2)',
+            backgroundColor: 'rgba(239,68,68,0.12)',
             tension: 0.2,
             borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
             data: []
           }
         ]
@@ -384,12 +396,18 @@ export function createStatsPage({
         },
         scales: {
           x: {
+            grid: {
+              color: 'rgba(148,163,184,0.18)'
+            },
             title: {
               display: true,
               text: '日期'
             }
           },
           y: {
+            grid: {
+              color: 'rgba(148,163,184,0.18)'
+            },
             title: {
               display: true,
               text: '数值'

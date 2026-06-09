@@ -22,8 +22,8 @@
   --radius: 8px;
   --surface: hsl(var(--card) / 0.78);
   --surface-solid: hsl(var(--card));
-  --shadow-card: 0 1px 2px hsl(220 20% 10% / 0.05), 0 12px 32px hsl(220 20% 10% / 0.06);
-  --shadow-popover: 0 24px 60px hsl(220 20% 10% / 0.16);
+  --shadow-card: 0 1px 2px hsl(220 20% 10% / 0.04), 0 8px 22px hsl(220 20% 10% / 0.045);
+  --shadow-popover: 0 18px 44px hsl(220 20% 10% / 0.12);
   --tooltip-background: #fff;
   --tooltip-foreground: hsl(var(--foreground));
   --tooltip-border: hsl(var(--border));
@@ -134,7 +134,7 @@ select:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgb(248 245 255 / 0.34);
+  background: hsl(214 44% 97% / 0.72);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   color: hsl(var(--foreground));
@@ -164,19 +164,19 @@ select:focus-visible {
   width: 100%;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 0 18px rgb(139 92 246 / 0.46));
+  filter: drop-shadow(0 10px 22px hsl(var(--primary) / 0.18));
 }
 .loading-feather-gray {
-  filter: grayscale(12%) saturate(1.55) contrast(1.12) drop-shadow(0 0 16px rgb(139 92 246 / 0.38));
-  opacity: 0.74;
+  filter: grayscale(18%) saturate(1.08) contrast(1.04) drop-shadow(0 8px 18px hsl(220 20% 10% / 0.12));
+  opacity: 0.62;
 }
 .loading-feather-color {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: saturate(1.95) contrast(1.18) brightness(1.04) drop-shadow(0 0 22px rgb(124 58 237 / 0.52));
-  opacity: 1;
+  filter: saturate(1.18) contrast(1.06) brightness(1.02) drop-shadow(0 10px 24px hsl(var(--primary) / 0.2));
+  opacity: 0.94;
   animation: loading-feather-fill 8s linear infinite;
 }
 @keyframes loading-feather-flutter {
@@ -448,10 +448,9 @@ select:focus-visible {
   gap: 16px;
   padding: 20px;
   border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid hsl(var(--border) / 0.78);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.82);
+  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.04);
 }
 .settings-tier-heading {
   display: flex;
@@ -496,9 +495,9 @@ select:focus-visible {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border) / 0.82);
   border-radius: var(--radius);
-  background: hsl(var(--muted) / 0.62);
+  background: hsl(var(--muted) / 0.42);
 }
 .settings-section h3 {
   margin: 0;
@@ -532,8 +531,8 @@ select:focus-visible {
   display: block;
   padding: 0;
   overflow: hidden;
-  background: hsl(var(--card) / 0.88);
-  border-radius: calc(var(--radius) + 10px);
+  background: hsl(var(--card));
+  border-radius: var(--radius);
   transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .settings-collapsible-section[data-disabled="true"] {
@@ -3195,11 +3194,10 @@ video,
   gap: 14px;
   margin-bottom: 22px;
   padding: 18px 20px;
-  border: 1px solid hsl(var(--border) / 0.82);
+  border: 1px solid hsl(var(--border) / 0.86);
   border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.04);
 }
 
 .stats-insights-header {
@@ -3272,19 +3270,19 @@ video,
 }
 
 .stat-card {
-  background: var(--surface);
+  background: hsl(var(--card));
   border-radius: var(--radius);
   padding: 18px 22px;
   margin-bottom: 5px;
-  box-shadow: var(--shadow-card);
-  border: 1px solid hsl(var(--border) / 0.78);
-  backdrop-filter: blur(18px);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.04);
+  border: 1px solid hsl(var(--border) / 0.84);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-popover);
+  transform: translateY(-1px);
+  border-color: hsl(var(--primary) / 0.22);
+  box-shadow: 0 8px 18px hsl(220 20% 10% / 0.065);
 }
 
 .stat-card-header {
@@ -3319,10 +3317,9 @@ video,
   margin-top: 28px;
   padding: 20px;
   border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid hsl(var(--border) / 0.78);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.84);
+  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.04);
 }
 
 .details-header {
@@ -3377,7 +3374,7 @@ video,
   background: hsl(var(--card));
   border-radius: var(--radius);
   border: 1px solid hsl(var(--border));
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 1px 2px hsl(220 20% 10% / 0.04);
 }
 
 .chart-wrapper canvas {
@@ -3412,7 +3409,7 @@ video,
   border-radius: var(--radius);
   background: hsl(var(--accent));
   color: hsl(var(--accent-foreground));
-  font-weight: 700;
+  font-weight: 500;
   font-size: 0.95rem;
   border: 1px solid hsl(var(--primary) / 0.18);
 }
@@ -3440,7 +3437,7 @@ video,
 }
 
 .detail-date {
-  font-weight: 700;
+  font-weight: 500;
   color: hsl(var(--foreground));
   margin: 0;
   font-size: 0.95rem;
@@ -3457,10 +3454,10 @@ video,
   justify-content: center;
   padding: 6px 10px;
   border-radius: 999px;
-  background: hsl(var(--accent));
-  color: hsl(var(--accent-foreground));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .details-empty {
@@ -3491,8 +3488,9 @@ video,
 }
 
 .stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-popover);
+  transform: translateY(-1px);
+  border-color: hsl(var(--primary) / 0.22);
+  box-shadow: 0 8px 18px hsl(220 20% 10% / 0.065);
 }
 
 .stat-card h3 {
