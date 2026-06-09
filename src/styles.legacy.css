@@ -453,6 +453,26 @@ select:focus-visible {
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(18px);
 }
+.settings-tier-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 0;
+}
+.settings-tier-heading h3 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1.05rem;
+  font-weight: 760;
+  line-height: 1.25;
+}
+.settings-tier-heading p {
+  margin: 4px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
 .settings-form label {
   display: flex;
   flex-direction: column;
@@ -619,6 +639,29 @@ select:focus-visible {
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.settings-advanced-entry {
+  background: hsl(var(--card) / 0.72);
+  border-style: dashed;
+}
+.settings-advanced-entry > .settings-collapsible-summary {
+  min-height: 76px;
+}
+.settings-advanced-entry > .settings-collapsible-summary .settings-collapsible-icon {
+  color: hsl(var(--muted-foreground));
+}
+.settings-advanced-content {
+  display: grid;
+  gap: 14px;
+}
+.settings-advanced-note {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--muted) / 0.58);
+  color: hsl(var(--muted-foreground));
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
 .settings-collapsible-section[data-collapsible-state="opening"] .settings-collapsible-content,
 .settings-collapsible-section[data-collapsible-state="closing"] .settings-collapsible-content {

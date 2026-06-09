@@ -690,6 +690,9 @@ function refreshSettingsAvailability() {
   setSettingsPanelDisabled(panelByName('stability'), night)
   setSettingsPanelDisabled(panelByName('workStats'), !workStatsEnabled)
 
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="blinkReminder"]'), night || !blinkEnabled)
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="drinkReminder"]'), night || !drinkEnabled)
+  setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="sittingReminder"]'), night || !sittingEnabled)
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="inputReminder"]'), !night || !inputEnabled)
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightEyeRest"]'), !night || !blinkEnabled)
   setSettingsItemDisabled(settingsForm.querySelector('[data-settings-option="nightDrink"]'), !night || !drinkEnabled)
@@ -4918,6 +4921,10 @@ async function setup () {
   currentMode = manualDndActive ? 'dnd' : 'detect'
   updateModeUI()
   publishModeState()
+  initializeSettingsCollapsibleSections()
+  initializeConfirmDialog()
+  attachEvents()
+  recordStartupEvent('主界面事件已绑定')
 
   if (!isNightEnvironment() && currentMode === 'detect') {
     void observeStartupStep('faceMeshWarmup', 'FaceMesh 预热', loadModels).catch(err => {
@@ -4935,16 +4942,12 @@ async function setup () {
     .catch(err => {
       logger.warn('face-api primary lock warmup failed during startup', err)
     })
-  initializeSettingsCollapsibleSections()
-  attachEvents()
-  recordStartupEvent('主界面事件已绑定')
   const drinkTemplatesLoadPromise = observeStartupStep('drinkTemplates', '读取喝水动作模板', async () => {
     await loadDrinkActionTemplates()
     if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
       void ensureHolisticModelLoaded()
     }
   })
-  initializeConfirmDialog()
   attachRendererIpcHandlers({
     electronAPI: window.electronAPI,
     logger,

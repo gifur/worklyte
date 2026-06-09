@@ -97,17 +97,20 @@ The form ID must remain:
 The settings page currently presents sections in this order:
 
 - `检测环境`
+- `提醒开关`
+- `提醒频率`
+- `工作时间设置`
+- `窗口行为`
+- `高级设置`
 - `夜黑模式设置`
 - `眨眼检测设置`
 - `喝水检测设置`
 - `久坐检测设置`
 - `通用检测设置`
-- `工作时间设置`
-- `窗口行为`
 - `高级辅助：检测稳定性`
 - `高级选项`
 
-`夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, `高级辅助：检测稳定性`, and `工作时间设置` are collapsible settings panels implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern. Configuration fields inside `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `工作时间设置` use `settings-config-grid settings-config-grid-two` for a two-column layout on desktop. The general `提醒频次` section no longer exists; `blinkTimeoutSec`, `drinkTimeoutMin`, and `sitTimeoutMin` live as the first fields in their corresponding detection settings sections.
+`工作时间设置`, `高级设置`, `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `高级辅助：检测稳定性` are collapsible settings panels implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern. `高级设置` is the weak secondary entry for calibration/debug controls and should stay collapsed by default. Configuration fields inside `提醒频率`, `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `工作时间设置` use `settings-config-grid settings-config-grid-two` for a two-column layout on desktop. `blinkTimeoutSec`, `drinkTimeoutMin`, `sitTimeoutMin`, `nightInputReminderMin`, `nightEyeRestReminderMin`, and `nightDrinkReminderMin` live in `提醒频率` so ordinary reminder timing stays in the basic settings tier.
 
 The `检测环境` and `窗口行为` sections use segmented radio controls for `detectionEnvironment` and `closeAction`. The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings. Preference rows are also used by the main-page extension menu toggles. Keep their light gray hover/focus-within feedback and keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
 

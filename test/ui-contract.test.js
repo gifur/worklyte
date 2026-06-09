@@ -288,6 +288,11 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-tooltip="使用摄像头视觉检测"')
     expect(indexHtml).toContain('data-tooltip="使用系统输入活动检测"')
     expect(indexHtml).toContain('无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用')
+    expect(indexHtml).toContain('基本设置')
+    expect(indexHtml).toContain('data-settings-section="提醒开关"')
+    expect(indexHtml).toContain('data-settings-section="提醒频率"')
+    expect(indexHtml).toContain('settings-advanced-entry')
+    expect(indexHtml).toContain('通常无需调整，检测不准时再修改')
     expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>/)
@@ -317,13 +322,16 @@ describe('UI DOM contract', () => {
   it('keeps settings page section order', () => {
     const sectionNames = [
       '检测环境',
+      '提醒开关',
+      '提醒频率',
+      '工作时间设置',
+      '窗口行为',
+      '高级设置',
       '夜黑模式设置',
       '眨眼检测设置',
       '喝水检测设置',
       '久坐检测设置',
       '通用检测设置',
-      '工作时间设置',
-      '窗口行为',
       '高级辅助：检测稳定性',
       '高级选项'
     ]
@@ -346,17 +354,20 @@ describe('UI DOM contract', () => {
   })
 
   it('keeps sitting detection settings in the shared collapsible two-column pattern', () => {
-    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']sitTimeoutMin["'][\s\S]*?name=["']sitFaceHeightRatioThreshold["'][\s\S]*?name=["']sitTorsoRatioThreshold["'][\s\S]*?name=["']sitKneeHipRatioThreshold["'][\s\S]*?name=["']sitConfirmMs["'][\s\S]*?name=["']sitReleaseMs["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toMatch(/data-settings-section=["']提醒频率["'][\s\S]*?name=["']sitTimeoutMin["']/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']sitFaceHeightRatioThreshold["'][\s\S]*?name=["']sitTorsoRatioThreshold["'][\s\S]*?name=["']sitKneeHipRatioThreshold["'][\s\S]*?name=["']sitConfirmMs["'][\s\S]*?name=["']sitReleaseMs["'][\s\S]*?<\/details>/)
     expect(indexHtml).toContain('settings-collapsible-icon-warning')
   })
 
   it('keeps blink detection settings in the shared collapsible two-column pattern', () => {
     expect(indexHtml).not.toContain('data-settings-section="提醒频次"')
-    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']blinkTimeoutSec["'][\s\S]*?name=["']earThreshold["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toMatch(/data-settings-section=["']提醒频率["'][\s\S]*?name=["']blinkTimeoutSec["']/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']earThreshold["'][\s\S]*?<\/details>/)
   })
 
   it('keeps drink detection settings in the shared collapsible two-column pattern', () => {
-    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']喝水检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']drinkTimeoutMin["'][\s\S]*?name=["']drinkDistanceThresholdPx["'][\s\S]*?<div class=["'][^"']*\bpreference-list\b[^"']*\bdrink-assist-preference-list\b[^"']*["'][\s\S]*?name=["']enableObjectDrinkAssist["'][\s\S]*?id=["']drinkTemplateStatus["'][\s\S]*?<\/details>/)
+    expect(indexHtml).toMatch(/data-settings-section=["']提醒频率["'][\s\S]*?name=["']drinkTimeoutMin["']/)
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']喝水检测设置["'])[^>]*>[\s\S]*?<div class=["']settings-config-grid settings-config-grid-two["'][\s\S]*?name=["']drinkDistanceThresholdPx["'][\s\S]*?<div class=["'][^"']*\bpreference-list\b[^"']*\bdrink-assist-preference-list\b[^"']*["'][\s\S]*?name=["']enableObjectDrinkAssist["'][\s\S]*?id=["']drinkTemplateStatus["'][\s\S]*?<\/details>/)
   })
 
   it('keeps stability assist settings in the shared collapsible pattern below window behavior', () => {
@@ -430,9 +441,9 @@ describe('UI DOM contract', () => {
       '检测间隔'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '连续未眨眼超过该时间后提醒，单位秒，范围 5-120',
-      '距离上次喝水超过该时间后提醒，单位分钟，范围 5-120',
-      '连续坐姿超过该时间后提醒，单位分钟，范围 1-120',
+      '摄像头检测模式下，连续未眨眼超过该时间后提醒，单位秒',
+      '距离上次喝水超过该时间后提醒，单位分钟',
+      '连续坐姿超过该时间后提醒，单位分钟',
       '眼睛纵横比低于该值时倾向判断为闭眼，范围 0.12-0.35',
       '与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00',
       '两次检测循环之间的间隔，单位毫秒，范围 50-1000'
