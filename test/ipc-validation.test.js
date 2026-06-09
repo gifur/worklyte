@@ -111,7 +111,17 @@ describe('IPC validation', () => {
       mode: 'invalid',
       modeLabel: 'x'.repeat(120),
       present: 1,
-      personalTimersPaused: 0
+      personalTimersPaused: 0,
+      thresholds: {
+        blinkTimeoutSec: 999,
+        sitTimeoutMin: '15',
+        drinkTimeoutMin: Number.POSITIVE_INFINITY
+      },
+      reminders: {
+        blink: false,
+        sit: true,
+        drink: 0
+      }
     })
 
     expect(payload).toMatchObject({
@@ -122,7 +132,17 @@ describe('IPC validation', () => {
       overtime: 5,
       mode: 'detect',
       present: true,
-      personalTimersPaused: false
+      personalTimersPaused: false,
+      thresholds: {
+        blinkTimeoutSec: 120,
+        sitTimeoutMin: 15,
+        drinkTimeoutMin: 10
+      },
+      reminders: {
+        blink: false,
+        sit: true,
+        drink: true
+      }
     })
     expect(payload.modeLabel).toHaveLength(80)
     expect(normalizeFloatingDataPayload(null)).toBeNull()

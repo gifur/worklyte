@@ -165,6 +165,16 @@ export function normalizeFloatingDataPayload(payload) {
     mode,
     modeLabel: boundedString(payload.modeLabel, MAX_FLOATING_MODE_LABEL_LENGTH),
     present: !!payload.present,
-    personalTimersPaused: !!payload.personalTimersPaused
+    personalTimersPaused: !!payload.personalTimersPaused,
+    thresholds: {
+      blinkTimeoutSec: finiteNumber(payload.thresholds?.blinkTimeoutSec, 30, { min: 5, max: 120 }),
+      sitTimeoutMin: finiteNumber(payload.thresholds?.sitTimeoutMin, 30, { min: 1, max: 120 }),
+      drinkTimeoutMin: finiteNumber(payload.thresholds?.drinkTimeoutMin, 10, { min: 1, max: 240 })
+    },
+    reminders: {
+      blink: payload.reminders?.blink !== false,
+      sit: payload.reminders?.sit !== false,
+      drink: payload.reminders?.drink !== false
+    }
   }
 }

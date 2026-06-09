@@ -11,6 +11,8 @@ describe('floating data payload', () => {
       lastBlinkTime: 1000,
       sittingStart: 2000,
       lastDrinkTime: 3000,
+      thresholds: { blinkTimeoutSec: 40, sitTimeoutMin: 25, drinkTimeoutMin: 20 },
+      reminders: { blink: true, sit: false, drink: true },
       now: 63000
     })
 
@@ -23,7 +25,9 @@ describe('floating data payload', () => {
       mode: 'detect',
       modeLabel: '检测',
       present: true,
-      personalTimersPaused: false
+      personalTimersPaused: false,
+      thresholds: { blinkTimeoutSec: 40, sitTimeoutMin: 25, drinkTimeoutMin: 20 },
+      reminders: { blink: true, sit: false, drink: true }
     })
   })
 

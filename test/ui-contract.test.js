@@ -521,6 +521,10 @@ describe('UI DOM contract', () => {
   it('keeps floating window ids used by floating.js', () => {
     const ids = [
       'floatCard',
+      'floatTipIcon',
+      'floatTipTitle',
+      'floatTipMessage',
+      'floatTipMeta',
       'blinkTime',
       'sitTime',
       'workTime',
@@ -530,6 +534,8 @@ describe('UI DOM contract', () => {
     ]
 
     ids.forEach(id => expect(hasId(floatingHtml, id), id).toBe(true))
+    expect(floatingHtml).toContain('float-tip')
+    expect(floatingHtml).toContain('float-details')
     expect(floatingHtml).toContain('-webkit-app-region: drag')
     expect(floatingHtml).toContain('-webkit-app-region: no-drag')
   })

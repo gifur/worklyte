@@ -8,6 +8,8 @@ export function buildFloatingDataPayload({
   lastBlinkTime = 0,
   sittingStart = null,
   lastDrinkTime = 0,
+  thresholds = {},
+  reminders = {},
   now = Date.now()
 } = {}) {
   const nightActive = Boolean(nightEnvironment && nightActivityState !== 'away')
@@ -21,7 +23,17 @@ export function buildFloatingDataPayload({
     mode: currentMode,
     modeLabel,
     present: isPresent || nightActive,
-    personalTimersPaused: !shouldShowPersonalTimers
+    personalTimersPaused: !shouldShowPersonalTimers,
+    thresholds: {
+      blinkTimeoutSec: thresholds.blinkTimeoutSec,
+      sitTimeoutMin: thresholds.sitTimeoutMin,
+      drinkTimeoutMin: thresholds.drinkTimeoutMin
+    },
+    reminders: {
+      blink: reminders.blink !== false,
+      sit: reminders.sit !== false,
+      drink: reminders.drink !== false
+    }
   }
 }
 

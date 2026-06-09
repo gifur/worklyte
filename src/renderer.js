@@ -464,6 +464,16 @@ function buildFloatingDataPayload() {
     lastBlinkTime,
     sittingStart,
     lastDrinkTime,
+    thresholds: {
+      blinkTimeoutSec: settings.blinkTimeoutSec || DEFAULTS.blinkTimeoutSec,
+      sitTimeoutMin: settings.sitTimeoutMin || DEFAULTS.sitTimeoutMin,
+      drinkTimeoutMin: settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin
+    },
+    reminders: {
+      blink: isSettingEnabled('enableBlinkReminder'),
+      sit: isSettingEnabled('enableSittingReminder') && !isNightEnvironment(),
+      drink: isSettingEnabled('enableDrinkReminder')
+    },
     now: Date.now()
   })
 }

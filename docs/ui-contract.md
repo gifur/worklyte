@@ -224,6 +224,10 @@ Confirm dialog IDs:
 Used by `src/floating.js`:
 
 - `floatCard`
+- `floatTipIcon`
+- `floatTipTitle`
+- `floatTipMessage`
+- `floatTipMeta`
 - `blinkTime`
 - `sitTime`
 - `workTime`
@@ -231,4 +235,4 @@ Used by `src/floating.js`:
 - `overtime`
 - `floatMode`
 
-The floating card drag behavior depends on `-webkit-app-region` styles. Visual refactors may change styling, but keep one draggable surface and keep interactive content `no-drag` where needed.
+The floating card defaults to a single health tip and keeps detailed timers in the expandable `float-details` surface. The drag behavior depends on `-webkit-app-region` styles. Visual refactors may change styling, but keep one draggable surface and keep interactive content `no-drag` where needed.
