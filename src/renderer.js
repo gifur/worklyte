@@ -658,7 +658,7 @@ function setDetectionEnvironmentOptionDisabled(value, disabled, title = '') {
   if (!label) return
   label.dataset.disabled = String(disabled)
   label.setAttribute('aria-disabled', String(disabled))
-  label.dataset.tooltip = title || (value === 'daylight' ? '使用摄像头视觉检测' : '使用系统输入活动检测')
+  label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不用摄像头，只看键鼠活动')
   label.removeAttribute('title')
 }
 
@@ -669,7 +669,7 @@ function refreshDetectionEnvironmentAvailability() {
   if (!hasCameras && detectionEnvironmentControl?.value === 'daylight' && settings.detectionEnvironment !== 'daylight') {
     detectionEnvironmentControl.value = settings.detectionEnvironment || 'night'
   }
-  setDetectionEnvironmentOptionDisabled('daylight', !hasCameras, hasCameras ? '' : '未检测到摄像头，天亮模式不可用')
+  setDetectionEnvironmentOptionDisabled('daylight', !hasCameras, hasCameras ? '' : '没找到摄像头，暂时不能用天亮模式')
   setDetectionEnvironmentOptionDisabled('night', false)
 }
 
@@ -1759,7 +1759,7 @@ async function openExternalUrl(url) {
 
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
-    mainView.setPrimaryFaceStatus('可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测。')
+    mainView.setPrimaryFaceStatus('可选：多人办公时可以登记当前用户，避免把别人经过或坐下算进你的统计。没登记也可以正常使用。')
     primaryLockEnabled = false
     if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
   } else if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
@@ -2015,13 +2015,13 @@ async function handleDetectionEnvironmentChangeRequest() {
       settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
     }
     refreshSettingsAvailability()
-    showTimedStatusMessage('未检测到摄像头，无法切换到天亮模式', 'error', 2500)
+    showTimedStatusMessage('没找到摄像头，暂时不能切到天亮模式', 'error', 2500)
     return
   }
 
   const result = await showModalDialog({
     title: '检测环境变更',
-    message: '检测环境切换需要重启应用后生效，是否立即重启应用？',
+    message: '切换检测模式需要重启应用才会生效。现在重启吗？',
     buttons: [
       { label: '取消', class: 'secondary' },
       { label: '重启', class: 'primary' }
@@ -2128,11 +2128,11 @@ function attachEvents () {
     } catch (err) {
       logger.warn('Failed to update focusStateDetector confirmFrames', err)
     }
-    showTimedStatusMessage('设置已保存')
+    showTimedStatusMessage('已保存')
   })
 
   settingsPageController.attachRestoreDefaults(async () => {
-    const confirmed = await openConfirmDialog('确定要还原所有设置到默认值吗？此操作不可撤销。')
+    const confirmed = await openConfirmDialog('要把所有设置恢复成默认值吗？这个操作不能撤销。')
     if (confirmed) {
       logger.info('User confirmed restoring settings to defaults')
       const newSettings = await window.electronAPI.resetSettings()
@@ -2143,7 +2143,7 @@ function attachEvents () {
       refreshEffectiveMode('settings-reset')
       populateSettingsForm()
       updateAutoStartStatus()
-      showTimedStatusMessage('已还原到默认设置')
+      showTimedStatusMessage('已恢复默认设置')
       logger.info('Settings restored to defaults, UI updated')
     } else {
       logger.info('User cancelled restoring settings to defaults')
@@ -2151,7 +2151,7 @@ function attachEvents () {
   })
 
   settingsPageController.attachRestartOnboarding(async () => {
-    const confirmed = await openConfirmDialog('应用将重启，并在启动后重新进入新手引导。未保存的设置更改不会自动保存，是否继续？')
+    const confirmed = await openConfirmDialog('应用会重启，并重新进入新手引导。还没保存的设置不会保留，继续吗？')
     if (!confirmed) {
       logger.info('User cancelled restarting into onboarding guide')
       return
@@ -2226,7 +2226,7 @@ function attachEvents () {
   }
 
   async function clearPrimaryFaceAction() {
-    const confirmed = await openConfirmDialog('确定要停用当前用户锁定吗？此操作会删除本地保存的人脸特征数据，并恢复普通有人/无人检测')
+    const confirmed = await openConfirmDialog('要停用当前用户锁定吗？本地保存的人脸特征会被删除，之后会恢复普通有人/无人检测。')
     if (!confirmed) return
     try {
       const ok = await faceLock.clearPrimaryFace()
@@ -2236,7 +2236,7 @@ function attachEvents () {
         lastPrimaryFaceCheckAt = 0
         lastPrimaryFaceDistance = Infinity
         updatePrimaryStatusUI()
-        showTimedStatusMessage('已停用当前用户锁定，恢复普通有人/无人检测')
+        showTimedStatusMessage('已停用当前用户锁定')
       } else {
         showTimedStatusMessage('停用失败', 'positive', 1500)
       }
@@ -2426,7 +2426,7 @@ const navigationController = createNavigation({
   hasUnsavedChanges: () => hasUnsavedSettingsChanges,
   confirmDiscardChanges: () => showModalDialog({
     title: '未保存的设置',
-    message: '您有未保存的设置更改。切换页面将丢失这些更改。是否继续？',
+    message: '还有设置没保存。现在切换页面的话，这些改动会丢掉。继续吗？',
     buttons: [
       { label: '取消', class: 'secondary' },
       { label: '继续切换', class: 'danger' }
@@ -2460,8 +2460,8 @@ const cameraController = createCameraController({
   showNoCameraDialog: () => {
     if (suppressStartupNoCameraDialog) return undefined
     return showModalDialog({
-      title: '未检测到摄像头',
-      message: '未检测到可用摄像头。请接入摄像头后点击刷新。',
+      title: '没找到摄像头',
+      message: '先检查一下摄像头或权限，然后点刷新再试。',
       buttons: [
         { label: '知道了', class: 'primary' }
       ],
@@ -2502,8 +2502,8 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   const cameraRunning = isRunning ?? Boolean(video.srcObject)
   const cameraUnavailable = Boolean(isUnavailable)
   const label = !cameraAvailable
-    ? '未检测到摄像头，点击刷新'
-    : (cameraUnavailable ? '摄像头不可用，点击重试' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
+    ? '没找到摄像头，点一下刷新'
+    : (cameraUnavailable ? '摄像头没打开，点一下重试' : (cameraRunning ? '关闭摄像头' : '开启摄像头'))
 
   btnStart.disabled = false
   btnStart.setAttribute('aria-label', label)
@@ -2534,15 +2534,15 @@ function setOnboardingStepStatus(element, message, tone = '') {
 
 async function refreshCameraAvailability() {
   try {
-    showTimedStatusMessage('正在重新检测摄像头...', 'positive', 1200)
+    showTimedStatusMessage('正在找摄像头...', 'positive', 1200)
     const cameras = await cameraController.listCameras()
     if (!cameras.length) {
       applyUnavailableVisualDetectionState()
-      showTimedStatusMessage('仍未检测到摄像头，请检查连接', 'error', 2500)
+      showTimedStatusMessage('还是没找到摄像头，检查一下连接或权限', 'error', 2500)
       return false
     }
 
-    showTimedStatusMessage('已检测到摄像头，正在开启...', 'positive', 1600)
+    showTimedStatusMessage('找到摄像头了，正在打开...', 'positive', 1600)
     detectionScheduler.markUserOperation(Date.now())
     motionActivityTracker.markActive(Date.now())
     await startCamera()
@@ -2550,7 +2550,7 @@ async function refreshCameraAvailability() {
   } catch (err) {
     logger.warn('Refresh camera availability failed', err)
     applyUnavailableVisualDetectionState()
-    showTimedStatusMessage(`摄像头检测失败：${getErrorMessage(err)}`, 'error', 3000)
+    showTimedStatusMessage(`摄像头没打开成功：${getErrorMessage(err)}`, 'error', 3000)
     return false
   }
 }
@@ -2772,11 +2772,11 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
 
   if (kind === 'camera-check') {
     if (state.cameraRunning) {
-      setOnboardingStepStatus(onboardingCameraStatus, '摄像头已开启，画面已回显。可以进入下一步继续个性化配置', 'positive')
+      setOnboardingStepStatus(onboardingCameraStatus, '摄像头打开了，画面也出来了。可以继续下一步。', 'positive')
     } else if (!state.hasCameras) {
-      setOnboardingStepStatus(onboardingCameraStatus, '尚未验证摄像头。点击“开启摄像头”后将检测可用设备')
+      setOnboardingStepStatus(onboardingCameraStatus, '还没试摄像头。点击“开启摄像头”后会帮你检查。')
     } else {
-      setOnboardingStepStatus(onboardingCameraStatus, '已检测到摄像头设备，点击“开启摄像头”开始回显')
+      setOnboardingStepStatus(onboardingCameraStatus, '找到摄像头了，点击“开启摄像头”看看画面')
     }
   } else if (kind === 'primary-face') {
     if (shouldPreserveOnboardingPrimaryFaceStatus()) return
@@ -2787,9 +2787,9 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
     } else if (!state.detectionRunning) {
       setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头已开启，可以拍照锁定当前使用用户。系统会在拍照时识别人脸')
     } else if (!state.faceDetected) {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头已开启，暂未检测到人脸。请正对摄像头后再拍照锁定')
+      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头打开了，但还没看到人脸。正对摄像头后再拍照锁定。')
     } else {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '已检测到人脸，可以拍照锁定当前使用用户')
+      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '看到人脸了，可以拍照锁定当前用户。')
     }
   } else if (kind === 'drink-template') {
     if (isDrinkTemplateOnboardingStatusBusy()) return
@@ -2805,11 +2805,11 @@ async function startOnboardingCamera() {
   let started = false
   startStartupStep('onboardingCamera', '新手向导开启摄像头')
   onboardingNextBtn.disabled = true
-  setOnboardingStepStatus(onboardingCameraStatus, '正在检测并开启摄像头...')
+  setOnboardingStepStatus(onboardingCameraStatus, '正在找摄像头并打开...')
   try {
     const cams = await cameraController.listCameras()
     if (!cams.length) {
-      setOnboardingStepStatus(onboardingCameraStatus, '未检测到摄像头。请确认摄像头已连接，或暂时跳过该环节。', 'error')
+      setOnboardingStepStatus(onboardingCameraStatus, '没找到摄像头。可以先检查连接，也可以暂时跳过。', 'error')
       return false
     }
     await startCamera({ startDetection: false })
@@ -2937,7 +2937,7 @@ async function handleOnboardingComplete() {
     return true
   } catch (err) {
     logger.warn('Failed to apply onboarding detection environment', err)
-    showTimedStatusMessage('应用检测模式失败，请重试', 'error', 3000)
+    showTimedStatusMessage('检测模式没切成功，再试一次', 'error', 3000)
     return false
   }
 }
@@ -3450,7 +3450,7 @@ async function ensureUsableDetectionEnvironment() {
     const cameras = await cameraController.listCameras()
     if (settings.detectionEnvironment === 'night') return
     if (!cameras.length) {
-      await applyStartupDetectionEnvironmentFallback('当前未检测到可用摄像头。', 'No cameras found')
+    await applyStartupDetectionEnvironmentFallback('现在没找到可用摄像头。', 'No cameras found')
     }
   } catch (err) {
     logger.warn('Failed to inspect cameras for detection environment', err)
@@ -3458,7 +3458,7 @@ async function ensureUsableDetectionEnvironment() {
       refreshSettingsAvailability()
       return
     }
-    await applyStartupDetectionEnvironmentFallback('当前摄像头检测失败。', 'Camera inspection failed')
+    await applyStartupDetectionEnvironmentFallback('摄像头这次没检测成功。', 'Camera inspection failed')
   }
 }
 
@@ -4959,7 +4959,7 @@ async function setup () {
     showUnsavedDialog: async () => {
       const result = await showModalDialog({
         title: '未保存的设置',
-        message: '您有未保存的设置更改。关闭程序将丢失这些更改。',
+        message: '还有设置没保存。现在关闭程序的话，这些改动会丢掉。',
         buttons: [
           { label: '保存并关闭', class: 'primary' },
           { label: '放弃更改', class: 'danger' },

@@ -150,9 +150,9 @@ describe('stats page adapter', () => {
     expect(elements.inputRemindersCountEl.textContent).toBe(4)
     expect(elements.totalWorkTimeEl.textContent).toBe(formatDuration(90, 'm'))
     expect(elements.totalOvertimeEl.textContent).toBe(formatDuration(15, 'm'))
-    expect(elements.statsInsightsSummaryEl.textContent).toBe('发现 2 项需要留意的趋势。')
+    expect(elements.statsInsightsSummaryEl.textContent).toBe('有 2 件事值得稍微留意一下。')
     expect(elements.statsInsightsListEl.children.map(child => child.children[0].textContent)).toEqual([
-      '久坐趋势',
+      '起身活动',
       '护眼提醒',
       '喝水习惯'
     ])
@@ -189,7 +189,7 @@ describe('stats page adapter', () => {
       overtime: 60
     })
 
-    const overtimeInsight = elements.statsInsightsListEl.children.find(child => child.children[0].textContent === '加班负荷')
+    const overtimeInsight = elements.statsInsightsListEl.children.find(child => child.children[0].textContent === '加班情况')
     expect(overtimeInsight.children[1].textContent).toContain('辛苦')
     expect(overtimeInsight.children[1].textContent).toContain('能少加就少加')
     expect(overtimeInsight.children[1].textContent).not.toContain('勿扰')
@@ -227,8 +227,8 @@ describe('stats page adapter', () => {
       overtime: 0
     })
 
-    expect(elements.statsInsightsSummaryEl.textContent).toBe('开始记录后，会在这里显示趋势洞察。')
+    expect(elements.statsInsightsSummaryEl.textContent).toBe('先用一会儿，之后这里会慢慢给出提醒。')
     expect(elements.statsInsightsListEl.children).toHaveLength(1)
-    expect(elements.statsInsightsListEl.children[0].children[0].textContent).toBe('暂无可分析数据')
+    expect(elements.statsInsightsListEl.children[0].children[0].textContent).toBe('还没有足够记录')
   })
 })

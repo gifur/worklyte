@@ -114,6 +114,8 @@ The settings page currently presents sections in this order:
 
 The `检测环境` and `窗口行为` sections use segmented radio controls for `detectionEnvironment` and `closeAction`. The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings. Preference rows are also used by the main-page extension menu toggles. Keep their light gray hover/focus-within feedback and keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
 
+User-facing settings descriptions and statistics insights should stay conversational: prefer short, direct Chinese that explains what the user can do or expect, and keep technical terms such as thresholds in advanced labels only when they are unavoidable.
+
 The following form control `name` values are the settings contract used by `src/ui/settings-page.js`:
 
 - `blinkTimeoutSec`

@@ -111,7 +111,7 @@
           <button type="button" id="registerPrimaryFaceBtn" class="primary">登记当前用户</button>
           <button type="button" id="clearPrimaryFaceBtn" class="secondary">停用锁定</button>
         </div>
-        <div id="primaryFaceStatus" class="primary-status-callout">可选：多人环境下登记当前用户，可避免别人经过或坐下时被计入你的健康统计。未登记时使用普通有人/无人检测</div>
+        <div id="primaryFaceStatus" class="primary-status-callout">可选：多人办公时可以登记当前用户，避免把别人经过或坐下算进你的统计。没登记也可以正常使用。</div>
         <div class="main-controls-actions">
           <button id="trainDrinkActionMainBtn" class="primary" title="录制喝水动作或手靠脸但不喝水的防误判样本，用于建立个性化喝水动作模板">学习喝水动作</button>
           <button id="resetDrinkActionTemplatesBtn" class="secondary" title="清空已学习的喝水动作模板和防误判样本">重置喝水模板</button>
@@ -261,7 +261,7 @@
         <div class="settings-tier-heading">
           <div>
             <h3>基本设置</h3>
-            <p>日常会调整的提醒、检测模式和窗口行为。</p>
+            <p>常用的提醒、模式和窗口习惯都放在这里。</p>
           </div>
         </div>
 
@@ -269,16 +269,16 @@
           <h3>检测模式</h3>
           <div class="settings-section-stack">
             <span class="preference-segmented environment-segmented">
-              <label data-environment-option="daylight" data-tooltip="使用摄像头视觉检测">
+              <label data-environment-option="daylight" data-tooltip="用摄像头识别你的状态">
                 <input type="radio" name="detectionEnvironment" value="daylight" />
                 <span>天亮模式</span>
               </label>
-              <label data-environment-option="night" data-tooltip="使用系统输入活动检测">
+              <label data-environment-option="night" data-tooltip="不用摄像头，只看键鼠活动">
                 <input type="radio" name="detectionEnvironment" value="night" />
                 <span>夜黑模式</span>
               </label>
             </span>
-            <p class="settings-section-description">无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用</p>
+            <p class="settings-section-description">没有摄像头就用夜黑模式；有摄像头时，两种模式都可以选。</p>
           </div>
         </div>
 
@@ -331,32 +331,32 @@
             <label class="settings-config-item" data-settings-option="blinkReminder">
               <span class="settings-config-title">护眼提醒</span>
               <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
-              <span class="settings-config-description">摄像头检测模式下，连续未眨眼超过该时间后提醒，单位秒</span>
+              <span class="settings-config-description">在天亮模式下，太久没眨眼就提醒你一下，单位秒</span>
             </label>
             <label class="settings-config-item" data-settings-option="drinkReminder">
               <span class="settings-config-title">喝水提醒</span>
               <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
-              <span class="settings-config-description">距离上次喝水超过该时间后提醒，单位分钟</span>
+              <span class="settings-config-description">距离上次喝水太久时提醒你，单位分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="sittingReminder">
               <span class="settings-config-title">久坐提醒</span>
               <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
-              <span class="settings-config-description">连续坐姿超过该时间后提醒，单位分钟</span>
+              <span class="settings-config-description">坐得太久时提醒你起来动动，单位分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="inputReminder">
-              <span class="settings-config-title">输入检测提醒</span>
+              <span class="settings-config-title">电脑前活动提醒</span>
               <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下，连续在电脑前活动达到该分钟数后提醒</span>
+              <span class="settings-config-description">夜黑模式下，在电脑前连续忙太久就提醒你</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightEyeRest">
               <span class="settings-config-title">夜黑护眼提醒</span>
               <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下按固定时间提醒护眼，单位分钟</span>
+              <span class="settings-config-description">夜黑模式下，隔一段时间提醒你休息眼睛，单位分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightDrink">
               <span class="settings-config-title">夜黑喝水提醒</span>
               <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下按固定时间提醒喝水，单位分钟</span>
+              <span class="settings-config-description">夜黑模式下，隔一段时间提醒你喝水，单位分钟</span>
             </label>
           </div>
         </div>
@@ -368,7 +368,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>工作时间设置</h3>
-              <span>配置正常工作时间和加班统计的时间边界</span>
+              <span>告诉 Worklyte 哪些时间算正常工作，哪些算加班</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -380,22 +380,22 @@
                 <label class="settings-config-item">
                   <span class="settings-config-title">上午开始</span>
                   <input type="time" name="workTimeMorningStart" />
-                  <span class="settings-config-description">上午正常工作时间的开始时间</span>
+                  <span class="settings-config-description">上午通常几点开始工作</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">上午结束</span>
                   <input type="time" name="workTimeMorningEnd" />
-                  <span class="settings-config-description">上午正常工作时间的结束时间</span>
+                  <span class="settings-config-description">上午通常几点结束工作</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">下午开始</span>
                   <input type="time" name="workTimeAfternoonStart" />
-                  <span class="settings-config-description">下午正常工作时间的开始时间</span>
+                  <span class="settings-config-description">下午通常几点开始工作</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">下午结束</span>
                   <input type="time" name="workTimeAfternoonEnd" />
-                  <span class="settings-config-description">下午正常工作时间的结束时间</span>
+                  <span class="settings-config-description">下午通常几点结束工作</span>
                 </label>
               </div>
             </div>
@@ -411,7 +411,7 @@
               </span>
               <span class="preference-copy">
                 <span class="preference-title">开机自启</span>
-                <span class="preference-description">随系统启动自动运行 Worklyte</span>
+                <span class="preference-description">开电脑后自动打开 Worklyte</span>
                 <span id="autoStartStatus" class="status-indicator"></span>
               </span>
               <span class="switch-control">
@@ -426,7 +426,7 @@
               </span>
               <span class="preference-copy">
                 <span class="preference-title">静默启动</span>
-                <span class="preference-description">程序启动时不显示主窗口，仅在系统托盘运行</span>
+                <span class="preference-description">启动后先待在托盘里，不打扰你</span>
               </span>
               <span class="switch-control">
                 <input type="checkbox" name="startMinimized" />
@@ -435,25 +435,25 @@
             </label>
 
             <fieldset class="preference-row preference-row-fieldset">
-              <legend class="visually-hidden">关闭窗口时的默认行为</legend>
+              <legend class="visually-hidden">点关闭按钮时</legend>
               <span class="preference-icon preference-icon-primary" aria-hidden="true">
                 <span data-icon="monitor"></span>
               </span>
               <span class="preference-copy">
-                <span class="preference-title">关闭窗口时的默认行为</span>
-                <span class="preference-description">选择点击关闭按钮后的处理方式</span>
+                <span class="preference-title">点关闭按钮时</span>
+                <span class="preference-description">决定是退出，还是先收进托盘</span>
                 <span class="preference-segmented">
                   <label>
                     <input type="radio" name="closeAction" value="ask" />
-                    <span>每次询问我</span>
+                    <span>每次问我</span>
                   </label>
                   <label>
                     <input type="radio" name="closeAction" value="quit" />
-                    <span>直接关闭程序</span>
+                    <span>直接退出</span>
                   </label>
                   <label>
                     <input type="radio" name="closeAction" value="minimize" />
-                    <span>最小化到托盘</span>
+                    <span>收进托盘</span>
                   </label>
                 </span>
               </span>
@@ -465,7 +465,7 @@
               </span>
               <span class="preference-copy">
                 <span class="preference-title">显示悬浮球</span>
-                <span class="preference-description">在桌面显示健康状态悬浮窗</span>
+                <span class="preference-description">在桌面上留一个小状态窗</span>
               </span>
               <span class="switch-control">
                 <input type="checkbox" name="showFloatingBall" />
@@ -479,7 +479,7 @@
               </span>
               <span class="preference-copy">
                 <span class="preference-title">主页面显示悬浮球</span>
-                <span class="preference-description">主页面打开时仍保持悬浮球可见</span>
+                <span class="preference-description">打开主页面时，小状态窗也继续显示</span>
               </span>
               <span class="switch-control">
                 <input type="checkbox" name="showFloatingBallOnMain" />
@@ -496,7 +496,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>高级设置</h3>
-              <span>用于检测校准和调试。通常无需调整，检测不准时再修改。</span>
+              <span>检测不准时再看这里，平时不用动。</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -504,7 +504,7 @@
           </summary>
           <div class="settings-collapsible-body">
             <div class="settings-collapsible-content settings-advanced-content">
-              <div class="settings-advanced-note">这些选项会影响识别准确性和性能。若不确定含义，建议保持默认值。</div>
+              <div class="settings-advanced-note">这些选项会影响识别准确性和性能。看不懂也没关系，保持默认就好。</div>
 
         <details class="settings-section settings-collapsible-section" data-settings-section="夜黑模式设置" data-settings-panel="night">
           <summary class="settings-collapsible-summary">
@@ -513,7 +513,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>夜黑模式设置</h3>
-              <span>配置夜黑模式下的输入活动判断阈值</span>
+              <span>不用摄像头时，怎么判断你还在电脑前</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -523,19 +523,19 @@
             <div class="settings-collapsible-content">
               <div class="settings-config-grid settings-config-grid-two">
               <label class="settings-config-item">
-                <span class="settings-config-title">轮询间隔</span>
+                <span class="settings-config-title">检查频率</span>
                 <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
-                <span class="settings-config-description">读取系统输入空闲时间的间隔，单位毫秒</span>
+                <span class="settings-config-description">多久看一次键鼠有没有活动，单位毫秒</span>
               </label>
               <label class="settings-config-item">
-                <span class="settings-config-title">空闲阈值</span>
+                <span class="settings-config-title">多久算空闲</span>
                 <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
-                <span class="settings-config-description">系统输入空闲达到该秒数后显示为空闲</span>
+                <span class="settings-config-description">键鼠多久没动，就先当作空闲，单位秒</span>
               </label>
               <label class="settings-config-item">
-                <span class="settings-config-title">离开阈值</span>
+                <span class="settings-config-title">多久算离开</span>
                 <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
-                <span class="settings-config-description">系统输入空闲达到该秒数后认为离开并重置提醒</span>
+                <span class="settings-config-description">键鼠很久没动，就当作已经离开，单位秒</span>
               </label>
               </div>
             </div>
@@ -549,7 +549,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>眨眼检测设置</h3>
-              <span>配置闭眼识别阈值</span>
+              <span>觉得眨眼识别不准时，再微调这里</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -559,9 +559,9 @@
             <div class="settings-collapsible-content">
               <div class="settings-config-grid settings-config-grid-two">
                 <label class="settings-config-item">
-                  <span class="settings-config-title">EAR 阈值</span>
+                  <span class="settings-config-title">闭眼判断值</span>
                   <input type="number" name="earThreshold" min="0.12" max="0.35" step="0.01" />
-                  <span class="settings-config-description">眼睛纵横比低于该值时倾向判断为闭眼，范围 0.12-0.35</span>
+                  <span class="settings-config-description">数值越高，越容易判定为闭眼。范围 0.12-0.35</span>
                 </label>
               </div>
             </div>
@@ -575,7 +575,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>喝水检测设置</h3>
-              <span>配置传统检测阈值和物体辅助策略</span>
+              <span>觉得喝水识别不准时，再微调这里</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -585,9 +585,9 @@
             <div class="settings-collapsible-content">
               <div class="settings-config-grid settings-config-grid-two">
                 <label class="settings-config-item">
-                  <span class="settings-config-title">传统检测距离</span>
+                  <span class="settings-config-title">手靠近嘴的距离</span>
                   <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
-                  <span class="settings-config-description">未学习喝水动作模板时使用的距离阈值，用于手腕靠近嘴部判断，单位像素，范围 20-200</span>
+                  <span class="settings-config-description">还没学习喝水动作时，用这个距离判断是不是在喝水。单位像素，范围 20-200</span>
                 </label>
               </div>
               <div class="preference-list drink-assist-preference-list">
@@ -596,8 +596,8 @@
                     <span data-icon="objectAssist"></span>
                   </span>
                   <span class="preference-copy">
-                    <span class="preference-title">物体辅助检测</span>
-                    <span class="preference-description">已学习喝水动作模板后，继续结合杯子/水瓶等物体进行辅助判断</span>
+                    <span class="preference-title">结合水杯判断</span>
+                    <span class="preference-description">学过喝水动作后，再结合杯子、水瓶一起判断</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="enableObjectDrinkAssist" />
@@ -617,7 +617,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>久坐检测设置</h3>
-              <span>配置视觉久坐检测使用的姿态阈值和状态防抖时间</span>
+              <span>觉得久坐识别不准时，再微调这里</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -627,29 +627,29 @@
             <div class="settings-collapsible-content">
               <div class="settings-config-grid settings-config-grid-two">
                 <label class="settings-config-item">
-                  <span class="settings-config-title">人脸框比例</span>
+                  <span class="settings-config-title">人脸占画面比例</span>
                   <input type="number" name="sitFaceHeightRatioThreshold" min="0.10" max="0.50" step="0.01" />
-                  <span class="settings-config-description">通过人脸框占画面高度比例辅助判断坐姿，范围 0.10-0.50</span>
+                  <span class="settings-config-description">用人脸在画面里的大小辅助判断坐姿，范围 0.10-0.50</span>
                 </label>
                 <label class="settings-config-item">
-                  <span class="settings-config-title">躯干比例</span>
+                  <span class="settings-config-title">上半身比例</span>
                   <input type="number" name="sitTorsoRatioThreshold" min="0.10" max="0.50" step="0.01" />
-                  <span class="settings-config-description">通过姿态躯干高度比例辅助判断坐姿，范围 0.10-0.50</span>
+                  <span class="settings-config-description">用上半身姿态辅助判断是不是坐着，范围 0.10-0.50</span>
                 </label>
                 <label class="settings-config-item">
-                  <span class="settings-config-title">膝髋比例</span>
+                  <span class="settings-config-title">腿部姿态比例</span>
                   <input type="number" name="sitKneeHipRatioThreshold" min="0.05" max="0.50" step="0.01" />
-                  <span class="settings-config-description">通过膝髋关键点比例辅助判断坐姿，范围 0.05-0.50</span>
+                  <span class="settings-config-description">用腿部关键点辅助判断是不是坐着，范围 0.05-0.50</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">坐姿确认</span>
                   <input type="number" name="sitConfirmMs" min="0" max="30000" step="100" />
-                  <span class="settings-config-description">连续满足坐姿条件后确认，单位毫秒，范围 0-30000</span>
+                  <span class="settings-config-description">持续多久都像坐着，才确认久坐状态。单位毫秒，范围 0-30000</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">坐姿退出</span>
                   <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
-                  <span class="settings-config-description">连续不满足坐姿条件后退出，单位毫秒，范围 0-30000</span>
+                  <span class="settings-config-description">持续多久不像坐着，才退出久坐状态。单位毫秒，范围 0-30000</span>
                 </label>
               </div>
             </div>
@@ -662,14 +662,14 @@
           </div>
           <div class="settings-config-grid">
             <label class="settings-config-item" data-settings-option="primaryMatchThreshold">
-              <span class="settings-config-title">相似度阈值</span>
+              <span class="settings-config-title">当前用户匹配严格度</span>
               <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
-              <span class="settings-config-description">与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00</span>
+              <span class="settings-config-description">数值越高，越不容易把别人认成你。范围 0.20-1.00</span>
             </label>
             <label class="settings-config-item">
               <span class="settings-config-title">检测间隔</span>
               <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
-              <span class="settings-config-description">两次检测循环之间的间隔，单位毫秒，范围 50-1000</span>
+              <span class="settings-config-description">多久检测一次。数值越小越及时，也更占性能。单位毫秒，范围 50-1000</span>
             </label>
           </div>
         </div>
@@ -681,7 +681,7 @@
             </span>
             <span class="settings-collapsible-copy">
               <h3>高级辅助：检测稳定性</h3>
-              <span>配置视觉检测中的稳定化和辅助判断策略</span>
+              <span>减少抖动和误判用的辅助选项</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
               <span data-icon="chevronDown"></span>
@@ -695,8 +695,8 @@
                     <span data-icon="eyeRecord"></span>
                   </span>
                   <span class="preference-copy">
-                    <span class="preference-title">人眼眨眼记录</span>
-                    <span class="preference-description">未检测到人眼时暂停眨眼计时，以降低误判</span>
+                    <span class="preference-title">看不到眼睛时先不计时</span>
+                    <span class="preference-description">画面里没识别到眼睛时，先暂停眨眼计时，少一些误判</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="eyeBasedBlinkDetection" />
@@ -709,8 +709,8 @@
                     <span data-icon="shieldCheck"></span>
                   </span>
                   <span class="preference-copy">
-                    <span class="preference-title">有人无人状态稳定化</span>
-                    <span class="preference-description">切换有人/无人状态前持续一定时间再确认，减少抖动</span>
+                    <span class="preference-title">有人/无人别切太快</span>
+                    <span class="preference-description">状态变化先等一小会儿再确认，画面抖动时更稳</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="presenceStateStabilization" />
@@ -723,8 +723,8 @@
                     <span data-icon="cube"></span>
                   </span>
                   <span class="preference-copy">
-                    <span class="preference-title">3D EAR 权重混合</span>
-                    <span class="preference-description">根据头部偏转动态切换 2D/3D 眨眼阈值</span>
+                    <span class="preference-title">侧脸时自动调整</span>
+                    <span class="preference-description">头稍微偏过去时，自动换一种方式判断眨眼</span>
                   </span>
                   <span class="switch-control">
                     <input type="checkbox" name="enable3dEarWeighting" />
@@ -745,7 +745,7 @@
               </span>
               <span class="preference-copy">
                 <span class="preference-title">打开调试模式</span>
-                <span class="preference-description">调试模式用于调试校准部分检测功能逻辑的准确性，需重启应用才生效</span>
+                <span class="preference-description">给排查问题用，打开后需要重启应用才生效</span>
               </span>
               <span class="switch-control">
                 <input type="checkbox" name="debugMode" />
@@ -820,8 +820,8 @@
       <section class="stats-insights" aria-labelledby="statsInsightsTitle">
         <div class="stats-insights-header">
           <div>
-            <h3 id="statsInsightsTitle">本周期洞察</h3>
-            <p id="statsInsightsSummary">开始记录后，会在这里显示趋势洞察。</p>
+            <h3 id="statsInsightsTitle">这段时间看下来</h3>
+            <p id="statsInsightsSummary">先用一会儿，之后这里会慢慢给出提醒。</p>
           </div>
         </div>
         <div id="statsInsightsList" class="stats-insights-list" role="list"></div>
@@ -850,8 +850,8 @@
         </div>
         <div class="stat-card">
           <div class="stat-card-header">
-            <h3>输入检测提醒次数</h3>
-            <p class="stat-desc">夜黑模式输入检测提醒触发次数</p>
+            <h3>电脑前活动提醒次数</h3>
+            <p class="stat-desc">夜黑模式下，连续忙太久触发提醒的次数</p>
             <div class="stat-value" id="inputRemindersCount">0</div>
           </div>
         </div>
@@ -948,11 +948,11 @@
         <section class="onboarding-step active" data-onboarding-step>
           <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="onboarding-logo" />
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
-          <p class="onboarding-desc">Worklyte 是一款专注于工作健康监测的桌面应用，它可以提醒您及时眨眼、喝水、起身活动，同时自动记录工作时长与加班时长，帮您逐步养成健康的办公习惯</p>
+          <p class="onboarding-desc">Worklyte 会提醒你眨眨眼、喝点水、起来动动，也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">核心功能一览</h2>
-          <p class="onboarding-desc">Worklyte 支持多种实用提醒与检测模式，灵活适配您的办公场景：</p>
+          <p class="onboarding-desc">Worklyte 有几类常用提醒，也能适配不同办公场景：</p>
           <div class="onboarding-feature-grid">
             <div class="onboarding-feature">
               <span class="onboarding-feature-icon" aria-hidden="true">
@@ -992,7 +992,7 @@
                 </span>
                 <span>天亮模式</span>
               </h3>
-              <p>要求电脑<span class="onboarding-emphasis-blue">安装并允许使用摄像头</span>。通过摄像头画面检测用户是否存在，是否眨眼、是否正在喝水（录入喝水动作样本将更精准）。从而更能准确、及时地对用户进行健康提醒</p>
+              <p>需要电脑<span class="onboarding-emphasis-blue">安装并允许使用摄像头</span>。它会通过画面判断你是否在座位上、有没有眨眼、有没有喝水。录入喝水动作后会更准。</p>
             </article>
             <article class="onboarding-mode-card onboarding-mode-card-night">
               <h3 class="onboarding-mode-title">
@@ -1001,10 +1001,10 @@
                 </span>
                 <span>夜黑模式</span>
               </h3>
-              <p>无需使用摄像头。通过检测用户操作电脑活动（比如移动、点击鼠标、敲击键盘等）来检测用户是否存在。功能有限，只能<span class="onboarding-emphasis-blue">定时提醒</span>用户进行眨眼、喝水、起身活动</p>
+              <p>不需要摄像头。它会看鼠标、键盘有没有活动，判断你是否还在电脑前。功能会简单一些，主要做<span class="onboarding-emphasis-blue">定时提醒</span>。</p>
             </article>
           </div>
-          <p class="onboarding-desc onboarding-desc-compact">点击下一步进入天亮模式设置；点击暂时跳过则进入夜黑模式设置。（可以后续在应用中进行切换）</p>
+          <p class="onboarding-desc onboarding-desc-compact">下一步会进入天亮模式设置；暂时跳过则使用夜黑模式。之后也可以在设置里切换。</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <div class="onboarding-success onboarding-privacy" aria-hidden="true">
@@ -1015,12 +1015,12 @@
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">摄像头建议安装位置</h2>
-          <p class="onboarding-desc">为了能够准确监测您的活动，建议将摄像头摆放在您的正前方，推荐安装位置引导示意图如下（选择其一即可）：</p>
+          <p class="onboarding-desc">为了识别得更准，建议把摄像头放在正前方。下面这些摆放方式，选一种就行：</p>
           <img class="onboarding-camera-image" src="../assets/tuorial_camrea_pos.jpg" alt="摄像头建议安装在用户正前方的示意图" />
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="camera-check" hidden>
           <h2 class="onboarding-title">摄像头检测与回显</h2>
-          <p class="onboarding-desc">如果您电脑上已连接摄像头，并且已按照示意 方式摆放摄像头。接下来我们将验证摄像头的可用性并进行个性化的配置，如果您不想现在立即处理，我们可以跳过该环节</p>
+          <p class="onboarding-desc">如果摄像头已经接好，也按示意放好了，接下来先试一下能不能正常打开。不想现在处理的话，也可以先跳过。</p>
           <div class="onboarding-preview-frame">
             <video id="onboardingCameraPreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
             <div id="onboardingCameraPlaceholder" class="onboarding-preview-placeholder">等待摄像头开启</div>
@@ -1029,7 +1029,7 @@
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="primary-face" hidden>
           <h2 class="onboarding-title">登记当前使用用户</h2>
-          <p class="onboarding-desc">登记以锁定当前使用用户，后面所有监测活动都将先识别锁定的用户</br>适用于多人办公场所，避免误将同事或路人计入健康统计中。如果您不想现在锁定，后续可以在应用中设置</p>
+          <p class="onboarding-desc">可以登记当前使用者，后续统计会优先识别你本人</br>多人办公时会更稳，避免把同事或路人计入你的健康统计。不想现在锁定的话，之后也能在设置里处理</p>
           <div class="onboarding-preview-frame">
             <video id="onboardingPrimaryFacePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
             <div id="onboardingPrimaryFacePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
@@ -1038,7 +1038,7 @@
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="drink-template" hidden>
           <h2 class="onboarding-title">录制喝水动作模板</h2>
-          <p class="onboarding-desc">录制喝水动作是为了更精准地捕获您的喝水行为</br>建议录制1-3个您常用的不同的喝水动作（速度/方向/水杯）作为<span class="onboarding-emphasis-blue">正向样本</span>。如果您不想现在录制，后续可以在应用相关入口再设置</p>
+          <p class="onboarding-desc">录一下喝水动作后，Worklyte 会更容易认出你真的在喝水</br>建议录 1-3 个常见动作，比如不同速度、方向或水杯，作为<span class="onboarding-emphasis-blue">正向样本</span>。不想现在录的话，之后也能再设置</p>
           <div class="onboarding-preview-frame">
             <video id="onboardingDrinkTemplatePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
             <div id="onboardingDrinkTemplatePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
@@ -1050,7 +1050,7 @@
             <span data-icon="onboardingComplete"></span>
           </div>
           <h2 class="onboarding-title">引导完成</h2>
-          <p class="onboarding-desc onboarding-desc-center">我们已顺利完成使用引导，接下来将有更多功能等您来探索和体验，如在使用过程中您有新的想法或优化建议，欢迎及时反馈。呵护自身的健康，让我们从现在开始吧！</p>
+          <p class="onboarding-desc onboarding-desc-center">引导完成了。接下来就让 Worklyte 陪你慢慢把办公节奏调舒服一点，有想法也欢迎随时反馈。</p>
         </section>
       </div>
       <div class="onboarding-actions">

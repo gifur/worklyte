@@ -136,13 +136,13 @@ function createTrendText(current, previous, unit = '次') {
   const previousValue = Number(previous || 0)
   const delta = currentValue - previousValue
   if (previousValue === 0) {
-    if (currentValue === 0) return '与上周期一样暂无记录'
-    return `上周期暂无记录，本周期为 ${formatInsightNumber(currentValue)}${unit}`
+    if (currentValue === 0) return '这段时间还没记录到'
+    return `这段时间记录到 ${formatInsightNumber(currentValue)}${unit}`
   }
-  if (delta === 0) return `与上周期持平，均为 ${formatInsightNumber(currentValue)}${unit}`
-  const direction = delta > 0 ? '增加' : '减少'
+  if (delta === 0) return `和之前差不多，都是 ${formatInsightNumber(currentValue)}${unit}`
+  const direction = delta > 0 ? '多了' : '少了'
   const percent = Math.round((Math.abs(delta) / previousValue) * 100)
-  return `比上周期${direction} ${formatInsightNumber(Math.abs(delta))}${unit}（${percent}%）`
+  return `比之前${direction} ${formatInsightNumber(Math.abs(delta))}${unit}，大约 ${percent}%`
 }
 
 function formatInsightNumber(value) {
@@ -170,11 +170,11 @@ function createInsightCard({ title, message, tone = 'neutral' }) {
 function buildStatsInsights(currentStats, previousStats) {
   if (sumStats(currentStats) === 0 && sumStats(previousStats) === 0) {
     return {
-      summary: '开始记录后，会在这里显示趋势洞察。',
+      summary: '先用一会儿，之后这里会慢慢给出提醒。',
       items: [
         {
-          title: '暂无可分析数据',
-          message: '继续使用 Worklyte 后，统计页会根据提醒、工作时长和加班变化生成建议。',
+          title: '还没有足够记录',
+          message: '等提醒和工作时长多一些后，这里会帮你看出一点变化。',
           tone: 'neutral'
         }
       ]
@@ -189,8 +189,8 @@ function buildStatsInsights(currentStats, previousStats) {
 
   if ((currentStats.sitReminders || 0) > 0 || (previousStats.sitReminders || 0) > 0) {
     items.push({
-      title: '久坐趋势',
-      message: `${createTrendText(currentStats.sitReminders, previousStats.sitReminders)}。${sitDelta <= 0 ? '起身节奏保持得不错。' : '可以把水杯或常用物品放远一点，给自己创造起身机会。'}`,
+      title: '起身活动',
+      message: `${createTrendText(currentStats.sitReminders, previousStats.sitReminders)}。${sitDelta <= 0 ? '这段时间起身节奏不错，继续保持。' : '坐得有点久了，忙完手头这一小段就起来走走。'}`,
       tone: sitDelta <= 0 ? 'positive' : 'warning'
     })
   }
@@ -198,7 +198,7 @@ function buildStatsInsights(currentStats, previousStats) {
   if ((currentStats.blinkReminders || 0) > 0 || (previousStats.blinkReminders || 0) > 0) {
     items.push({
       title: '护眼提醒',
-      message: `${createTrendText(currentStats.blinkReminders, previousStats.blinkReminders)}。${blinkDelta <= 0 ? '眼部休息节奏比之前更平稳。' : '如果下午更容易触发提醒，可以适当缩短专注时段并主动远眺。'}`,
+      message: `${createTrendText(currentStats.blinkReminders, previousStats.blinkReminders)}。${blinkDelta <= 0 ? '眼睛休息得比之前稳一点了。' : '眼睛可能有点累，记得眨眨眼，偶尔看看远处。'}`,
       tone: blinkDelta <= 0 ? 'positive' : 'warning'
     })
   }
@@ -206,23 +206,23 @@ function buildStatsInsights(currentStats, previousStats) {
   if ((currentStats.drinkReminders || 0) > 0 || (previousStats.drinkReminders || 0) > 0) {
     items.push({
       title: '喝水习惯',
-      message: `${createTrendText(currentStats.drinkReminders, previousStats.drinkReminders)}。${drinkDelta <= 0 ? '喝水节奏有改善。' : '提醒变多通常表示忘记喝水的次数增加，可以把水杯放在视线范围内。'}`,
+      message: `${createTrendText(currentStats.drinkReminders, previousStats.drinkReminders)}。${drinkDelta <= 0 ? '喝水这件事有在变顺。' : '可能忙起来又忘了喝水，看到水杯就顺手喝两口。'}`,
       tone: drinkDelta <= 0 ? 'positive' : 'warning'
     })
   }
 
   if ((currentStats.overtime || 0) > 0 || (previousStats.overtime || 0) > 0) {
     items.push({
-      title: '加班负荷',
-      message: `${createTrendText(currentStats.overtime, previousStats.overtime, '分钟')}。${overtimeDelta <= 0 ? '加班负荷没有继续上升，辛苦了，今晚尽量早点收尾。' : '这段时间辛苦了，加班有点多，能少加就少加，早点休息更重要。'}`,
+      title: '加班情况',
+      message: `${createTrendText(currentStats.overtime, previousStats.overtime, '分钟')}。${overtimeDelta <= 0 ? '辛苦了，加班没有继续变多，今晚尽量早点收尾。' : '这段时间辛苦了，加班有点多，能少加就少加，早点休息更重要。'}`,
       tone: overtimeDelta <= 0 ? 'positive' : 'warning'
     })
   }
 
   if (items.length === 0) {
     items.push({
-      title: '本周期有记录',
-      message: '提醒次数不多，继续保持当前节奏即可。',
+      title: '状态还不错',
+      message: '提醒不算多，现在这个节奏可以继续保持。',
       tone: 'positive'
     })
   }
@@ -230,8 +230,8 @@ function buildStatsInsights(currentStats, previousStats) {
   const warningCount = items.filter(item => item.tone === 'warning').length
   return {
     summary: warningCount > 0
-      ? `发现 ${warningCount} 项需要留意的趋势。`
-      : '本周期整体趋势平稳。',
+      ? `有 ${warningCount} 件事值得稍微留意一下。`
+      : '整体看起来还挺稳的。',
     items: items.slice(0, 3)
   }
 }

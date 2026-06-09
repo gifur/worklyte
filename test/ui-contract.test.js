@@ -276,24 +276,24 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-daylight-only-switch="sittingReminder"')
     expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
     expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
-    expect(rendererJs).toContain('未检测到摄像头，无法切换到天亮模式')
+    expect(rendererJs).toContain('没找到摄像头，暂时不能切到天亮模式')
     expect(rendererJs).toContain('Failed to inspect cameras before daylight environment switch')
     expect(rendererJs).toContain("if (settings.detectionEnvironment === 'night') return")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('blink'), night || !blinkEnabled)")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('drink'), night || !drinkEnabled)")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('sitting'), night || !sittingEnabled)")
     expect(rendererJs).toContain("settingsForm.querySelector('[data-daylight-only-switch=\"sittingReminder\"]')")
-    expect(rendererJs).toContain('检测环境切换需要重启应用后生效，是否立即重启应用？')
+    expect(rendererJs).toContain('切换检测模式需要重启应用才会生效。现在重启吗？')
     expect(rendererJs).toContain('window.electronAPI?.restartApp')
     expect(indexHtml).not.toContain('天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测')
-    expect(indexHtml).toContain('data-tooltip="使用摄像头视觉检测"')
-    expect(indexHtml).toContain('data-tooltip="使用系统输入活动检测"')
-    expect(indexHtml).toContain('无摄像头时仅能使用夜黑模式；有摄像头时两种模式都可使用')
+    expect(indexHtml).toContain('data-tooltip="用摄像头识别你的状态"')
+    expect(indexHtml).toContain('data-tooltip="不用摄像头，只看键鼠活动"')
+    expect(indexHtml).toContain('没有摄像头就用夜黑模式；有摄像头时，两种模式都可以选。')
     expect(indexHtml).toContain('基本设置')
     expect(indexHtml).toContain('data-settings-section="提醒开关"')
     expect(indexHtml).toContain('data-settings-section="提醒频率"')
     expect(indexHtml).toContain('settings-advanced-entry')
-    expect(indexHtml).toContain('通常无需调整，检测不准时再修改')
+    expect(indexHtml).toContain('检测不准时再看这里，平时不用动。')
     expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>/)
@@ -394,41 +394,41 @@ describe('UI DOM contract', () => {
     ;[
       '开机自启',
       '静默启动',
-      '关闭窗口时的默认行为',
+      '点关闭按钮时',
       '显示悬浮球',
       '主页面显示悬浮球'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '随系统启动自动运行 Worklyte',
-      '程序启动时不显示主窗口，仅在系统托盘运行',
-      '选择点击关闭按钮后的处理方式',
-      '在桌面显示健康状态悬浮窗',
-      '主页面打开时仍保持悬浮球可见'
+      '开电脑后自动打开 Worklyte',
+      '启动后先待在托盘里，不打扰你',
+      '决定是退出，还是先收进托盘',
+      '在桌面上留一个小状态窗',
+      '打开主页面时，小状态窗也继续显示'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 
   it('keeps stability assist controls in the preference row contract', () => {
     ;[
-      '人眼眨眼记录',
-      '有人无人状态稳定化',
-      '3D EAR 权重混合'
+      '看不到眼睛时先不计时',
+      '有人/无人别切太快',
+      '侧脸时自动调整'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '未检测到人眼时暂停眨眼计时，以降低误判',
-      '切换有人/无人状态前持续一定时间再确认，减少抖动',
-      '根据头部偏转动态切换 2D/3D 眨眼阈值'
+      '画面里没识别到眼睛时，先暂停眨眼计时，少一些误判',
+      '状态变化先等一小会儿再确认，画面抖动时更稳',
+      '头稍微偏过去时，自动换一种方式判断眨眼'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 
   it('keeps drink detection settings in the config and preference contracts', () => {
     ;[
-      '传统检测距离',
-      '物体辅助检测',
+      '手靠近嘴的距离',
+      '结合水杯判断',
       'template-status-callout'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '未学习喝水动作模板时使用的距离阈值，用于手腕靠近嘴部判断，单位像素，范围 20-200',
-      '已学习喝水动作模板后，继续结合杯子/水瓶等物体进行辅助判断'
+      '还没学习喝水动作时，用这个距离判断是不是在喝水。单位像素，范围 20-200',
+      '学过喝水动作后，再结合杯子、水瓶一起判断'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 
@@ -437,17 +437,17 @@ describe('UI DOM contract', () => {
       '眨眼提醒',
       '喝水提醒',
       '久坐提醒',
-      'EAR 阈值',
-      '相似度阈值',
+      '闭眼判断值',
+      '当前用户匹配严格度',
       '检测间隔'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '摄像头检测模式下，连续未眨眼超过该时间后提醒，单位秒',
-      '距离上次喝水超过该时间后提醒，单位分钟',
-      '连续坐姿超过该时间后提醒，单位分钟',
-      '眼睛纵横比低于该值时倾向判断为闭眼，范围 0.12-0.35',
-      '与已登记人脸的匹配阈值，数值越高越严格，范围 0.20-1.00',
-      '两次检测循环之间的间隔，单位毫秒，范围 50-1000'
+      '在天亮模式下，太久没眨眼就提醒你一下，单位秒',
+      '距离上次喝水太久时提醒你，单位分钟',
+      '坐得太久时提醒你起来动动，单位分钟',
+      '数值越高，越容易判定为闭眼。范围 0.12-0.35',
+      '数值越高，越不容易把别人认成你。范围 0.20-1.00',
+      '多久检测一次。数值越小越及时，也更占性能。单位毫秒，范围 50-1000'
     ].forEach(text => expect(indexHtml).toContain(text))
     expect(indexHtml).toContain('data-settings-option="primaryMatchThreshold"')
     expect(rendererJs).toContain('setSettingsItemDisabled(settingsForm.querySelector(\'[data-settings-option="primaryMatchThreshold"]\'), night)')
@@ -456,18 +456,18 @@ describe('UI DOM contract', () => {
   it('keeps sitting detection settings in the config item contract', () => {
     expect(indexHtml).toContain('class="settings-config-grid"')
     ;[
-      '人脸框比例',
-      '躯干比例',
-      '膝髋比例',
+      '人脸占画面比例',
+      '上半身比例',
+      '腿部姿态比例',
       '坐姿确认',
       '坐姿退出'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '通过人脸框占画面高度比例辅助判断坐姿，范围 0.10-0.50',
-      '通过姿态躯干高度比例辅助判断坐姿，范围 0.10-0.50',
-      '通过膝髋关键点比例辅助判断坐姿，范围 0.05-0.50',
-      '连续满足坐姿条件后确认，单位毫秒，范围 0-30000',
-      '连续不满足坐姿条件后退出，单位毫秒，范围 0-30000'
+      '用人脸在画面里的大小辅助判断坐姿，范围 0.10-0.50',
+      '用上半身姿态辅助判断是不是坐着，范围 0.10-0.50',
+      '用腿部关键点辅助判断是不是坐着，范围 0.05-0.50',
+      '持续多久都像坐着，才确认久坐状态。单位毫秒，范围 0-30000',
+      '持续多久不像坐着，才退出久坐状态。单位毫秒，范围 0-30000'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 
@@ -501,7 +501,7 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     ;['day', 'week', 'month', 'quarter', 'year'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
-    expect(indexHtml).toContain('本周期洞察')
+    expect(indexHtml).toContain('这段时间看下来')
     expect(indexHtml).toContain('stats-insights-list')
     expect(legacyCss).toContain('.stats-controls #refreshStats')
     expect(legacyCss).toContain('.stats-controls #resetAllStats')
@@ -597,7 +597,7 @@ describe('UI DOM contract', () => {
     expect(rendererJs).not.toContain('label.title =')
     expect(rendererJs).not.toContain('inputReminderCard.title =')
     expect(rendererJs).not.toContain('sittingReminderCard.title =')
-    expect(rendererJs).toContain("label.dataset.tooltip = title || (value === 'daylight' ? '使用摄像头视觉检测' : '使用系统输入活动检测')")
+    expect(rendererJs).toContain("label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不用摄像头，只看键鼠活动')")
     expect(legacyCss).toContain('.about-update-button[data-tooltip]::before')
     expect(legacyCss).toContain('.detection-switch-card[data-tooltip]::before')
   })
