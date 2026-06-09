@@ -21,6 +21,7 @@ function createElementStub(tagName = 'div') {
     addEventListener(event, handler) {
       this.listeners[event] = handler
     },
+    setAttribute: vi.fn(),
     getContext: vi.fn(() => ({}))
   }
 }
@@ -93,17 +94,31 @@ describe('stats page adapter', () => {
       inputRemindersCountEl: createElementStub(),
       totalWorkTimeEl: createElementStub(),
       totalOvertimeEl: createElementStub(),
+      statsInsightsSummaryEl: createElementStub(),
+      statsInsightsListEl: createElementStub(),
       detailsGrid: createElementStub()
     }
     const statsApi = {
-      getStatsForPeriod: vi.fn(async () => ({
-        blinkReminders: 3,
-        sitReminders: 2,
-        drinkReminders: 1,
-        inputReminders: 4,
-        workTime: 90,
-        overtime: 15
-      })),
+      getStatsForPeriod: vi.fn(async (_start, _end) => {
+        if (statsApi.getStatsForPeriod.mock.calls.length === 1) {
+          return {
+            blinkReminders: 3,
+            sitReminders: 2,
+            drinkReminders: 1,
+            inputReminders: 4,
+            workTime: 90,
+            overtime: 15
+          }
+        }
+        return {
+          blinkReminders: 1,
+          sitReminders: 4,
+          drinkReminders: 0,
+          inputReminders: 2,
+          workTime: 80,
+          overtime: 20
+        }
+      }),
       loadDailyStatsForDate: vi.fn(async () => ({
         blinkReminders: 3,
         sitReminders: 2,
@@ -122,15 +137,98 @@ describe('stats page adapter', () => {
 
     await page.refreshStats()
 
-    expect(statsApi.getStatsForPeriod).toHaveBeenCalledTimes(1)
+    expect(statsApi.getStatsForPeriod).toHaveBeenCalledTimes(2)
     const [startDate, endDate] = statsApi.getStatsForPeriod.mock.calls[0]
     expect(startDate.getHours()).toBe(0)
     expect(endDate.getHours()).toBe(23)
+    const [previousStartDate, previousEndDate] = statsApi.getStatsForPeriod.mock.calls[1]
+    expect(previousStartDate.getDate()).toBe(5)
+    expect(previousEndDate.getDate()).toBe(5)
     expect(elements.blinkRemindersCountEl.textContent).toBe(3)
     expect(elements.sitRemindersCountEl.textContent).toBe(2)
     expect(elements.drinkRemindersCountEl.textContent).toBe(1)
     expect(elements.inputRemindersCountEl.textContent).toBe(4)
     expect(elements.totalWorkTimeEl.textContent).toBe(formatDuration(90, 'm'))
     expect(elements.totalOvertimeEl.textContent).toBe(formatDuration(15, 'm'))
+    expect(elements.statsInsightsSummaryEl.textContent).toBe('发现 2 项需要留意的趋势。')
+    expect(elements.statsInsightsListEl.children.map(child => child.children[0].textContent)).toEqual([
+      '久坐趋势',
+      '护眼提醒',
+      '喝水习惯'
+    ])
+  })
+
+  it('keeps overtime insight supportive instead of suggesting muted monitoring', () => {
+    const elements = {
+      statsInsightsSummaryEl: createElementStub(),
+      statsInsightsListEl: createElementStub()
+    }
+    const page = createStatsPage({
+      elements,
+      statsApi: {
+        getStatsForPeriod: vi.fn(),
+        loadDailyStatsForDate: vi.fn(),
+        resetAllStats: vi.fn()
+      },
+      openConfirmDialog: vi.fn()
+    })
+
+    page.updateStatsInsights({
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      inputReminders: 0,
+      workTime: 0,
+      overtime: 180
+    }, {
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      inputReminders: 0,
+      workTime: 0,
+      overtime: 60
+    })
+
+    const overtimeInsight = elements.statsInsightsListEl.children.find(child => child.children[0].textContent === '加班负荷')
+    expect(overtimeInsight.children[1].textContent).toContain('辛苦')
+    expect(overtimeInsight.children[1].textContent).toContain('能少加就少加')
+    expect(overtimeInsight.children[1].textContent).not.toContain('勿扰')
+    expect(overtimeInsight.children[1].textContent).not.toContain('延后')
+  })
+
+  it('renders an empty insight when both current and previous periods have no records', () => {
+    const elements = {
+      statsInsightsSummaryEl: createElementStub(),
+      statsInsightsListEl: createElementStub()
+    }
+    const page = createStatsPage({
+      elements,
+      statsApi: {
+        getStatsForPeriod: vi.fn(),
+        loadDailyStatsForDate: vi.fn(),
+        resetAllStats: vi.fn()
+      },
+      openConfirmDialog: vi.fn()
+    })
+
+    page.updateStatsInsights({
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      inputReminders: 0,
+      workTime: 0,
+      overtime: 0
+    }, {
+      blinkReminders: 0,
+      sitReminders: 0,
+      drinkReminders: 0,
+      inputReminders: 0,
+      workTime: 0,
+      overtime: 0
+    })
+
+    expect(elements.statsInsightsSummaryEl.textContent).toBe('开始记录后，会在这里显示趋势洞察。')
+    expect(elements.statsInsightsListEl.children).toHaveLength(1)
+    expect(elements.statsInsightsListEl.children[0].children[0].textContent).toBe('暂无可分析数据')
   })
 })

@@ -281,6 +281,8 @@ const drinkRemindersCountEl = document.getElementById('drinkRemindersCount')
 const inputRemindersCountEl = document.getElementById('inputRemindersCount')
 const totalWorkTimeEl = document.getElementById('totalWorkTime')
 const totalOvertimeEl = document.getElementById('totalOvertime')
+const statsInsightsSummaryEl = document.getElementById('statsInsightsSummary')
+const statsInsightsListEl = document.getElementById('statsInsightsList')
 const detailsGrid = document.getElementById('detailsGrid')
 const statsChartCanvas = document.getElementById('statsLineChart')
 const aboutAuthorEl = document.getElementById('aboutAuthor')
@@ -2382,6 +2384,8 @@ const statsPageController = createStatsPage({
     inputRemindersCountEl,
     totalWorkTimeEl,
     totalOvertimeEl,
+    statsInsightsSummaryEl,
+    statsInsightsListEl,
     detailsGrid,
     statsChartCanvas
   },

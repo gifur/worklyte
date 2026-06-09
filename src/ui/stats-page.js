@@ -115,6 +115,127 @@ function getYearRange(date) {
   return { start, end }
 }
 
+function getPreviousRange(startDate, endDate) {
+  const durationMs = endDate.getTime() - startDate.getTime()
+  const end = new Date(startDate.getTime() - 1)
+  const start = new Date(end.getTime() - durationMs)
+  return { start, end }
+}
+
+function sumStats(stats) {
+  return (stats?.blinkReminders || 0) +
+    (stats?.sitReminders || 0) +
+    (stats?.drinkReminders || 0) +
+    (stats?.inputReminders || 0) +
+    (stats?.workTime || 0) +
+    (stats?.overtime || 0)
+}
+
+function createTrendText(current, previous, unit = '次') {
+  const currentValue = Number(current || 0)
+  const previousValue = Number(previous || 0)
+  const delta = currentValue - previousValue
+  if (previousValue === 0) {
+    if (currentValue === 0) return '与上周期一样暂无记录'
+    return `上周期暂无记录，本周期为 ${formatInsightNumber(currentValue)}${unit}`
+  }
+  if (delta === 0) return `与上周期持平，均为 ${formatInsightNumber(currentValue)}${unit}`
+  const direction = delta > 0 ? '增加' : '减少'
+  const percent = Math.round((Math.abs(delta) / previousValue) * 100)
+  return `比上周期${direction} ${formatInsightNumber(Math.abs(delta))}${unit}（${percent}%）`
+}
+
+function formatInsightNumber(value) {
+  if (!Number.isFinite(value)) return '0'
+  if (Math.abs(value) >= 10) return String(Math.round(value))
+  if (Number.isInteger(value)) return String(value)
+  return value.toFixed(1)
+}
+
+function createInsightCard({ title, message, tone = 'neutral' }) {
+  const card = document.createElement('article')
+  card.className = `stats-insight-card stats-insight-card-${tone}`
+  card.setAttribute?.('role', 'listitem')
+
+  const titleEl = document.createElement('h4')
+  titleEl.textContent = title
+
+  const messageEl = document.createElement('p')
+  messageEl.textContent = message
+
+  card.append(titleEl, messageEl)
+  return card
+}
+
+function buildStatsInsights(currentStats, previousStats) {
+  if (sumStats(currentStats) === 0 && sumStats(previousStats) === 0) {
+    return {
+      summary: '开始记录后，会在这里显示趋势洞察。',
+      items: [
+        {
+          title: '暂无可分析数据',
+          message: '继续使用 Worklyte 后，统计页会根据提醒、工作时长和加班变化生成建议。',
+          tone: 'neutral'
+        }
+      ]
+    }
+  }
+
+  const items = []
+  const sitDelta = (currentStats.sitReminders || 0) - (previousStats.sitReminders || 0)
+  const blinkDelta = (currentStats.blinkReminders || 0) - (previousStats.blinkReminders || 0)
+  const drinkDelta = (currentStats.drinkReminders || 0) - (previousStats.drinkReminders || 0)
+  const overtimeDelta = (currentStats.overtime || 0) - (previousStats.overtime || 0)
+
+  if ((currentStats.sitReminders || 0) > 0 || (previousStats.sitReminders || 0) > 0) {
+    items.push({
+      title: '久坐趋势',
+      message: `${createTrendText(currentStats.sitReminders, previousStats.sitReminders)}。${sitDelta <= 0 ? '起身节奏保持得不错。' : '可以把水杯或常用物品放远一点，给自己创造起身机会。'}`,
+      tone: sitDelta <= 0 ? 'positive' : 'warning'
+    })
+  }
+
+  if ((currentStats.blinkReminders || 0) > 0 || (previousStats.blinkReminders || 0) > 0) {
+    items.push({
+      title: '护眼提醒',
+      message: `${createTrendText(currentStats.blinkReminders, previousStats.blinkReminders)}。${blinkDelta <= 0 ? '眼部休息节奏比之前更平稳。' : '如果下午更容易触发提醒，可以适当缩短专注时段并主动远眺。'}`,
+      tone: blinkDelta <= 0 ? 'positive' : 'warning'
+    })
+  }
+
+  if ((currentStats.drinkReminders || 0) > 0 || (previousStats.drinkReminders || 0) > 0) {
+    items.push({
+      title: '喝水习惯',
+      message: `${createTrendText(currentStats.drinkReminders, previousStats.drinkReminders)}。${drinkDelta <= 0 ? '喝水节奏有改善。' : '提醒变多通常表示忘记喝水的次数增加，可以把水杯放在视线范围内。'}`,
+      tone: drinkDelta <= 0 ? 'positive' : 'warning'
+    })
+  }
+
+  if ((currentStats.overtime || 0) > 0 || (previousStats.overtime || 0) > 0) {
+    items.push({
+      title: '加班负荷',
+      message: `${createTrendText(currentStats.overtime, previousStats.overtime, '分钟')}。${overtimeDelta <= 0 ? '加班负荷没有继续上升，辛苦了，今晚尽量早点收尾。' : '这段时间辛苦了，加班有点多，能少加就少加，早点休息更重要。'}`,
+      tone: overtimeDelta <= 0 ? 'positive' : 'warning'
+    })
+  }
+
+  if (items.length === 0) {
+    items.push({
+      title: '本周期有记录',
+      message: '提醒次数不多，继续保持当前节奏即可。',
+      tone: 'positive'
+    })
+  }
+
+  const warningCount = items.filter(item => item.tone === 'warning').length
+  return {
+    summary: warningCount > 0
+      ? `发现 ${warningCount} 项需要留意的趋势。`
+      : '本周期整体趋势平稳。',
+    items: items.slice(0, 3)
+  }
+}
+
 function createDetailWeekday(day) {
   const cell = document.createElement('div')
   cell.className = 'detail-weekday'
@@ -176,6 +297,15 @@ export function createStatsPage({
     if (elements.inputRemindersCountEl) elements.inputRemindersCountEl.textContent = stats.inputReminders
     if (elements.totalWorkTimeEl) elements.totalWorkTimeEl.textContent = formatDuration(stats.workTime, 'm')
     if (elements.totalOvertimeEl) elements.totalOvertimeEl.textContent = formatDuration(stats.overtime, 'm')
+  }
+
+  function updateStatsInsights(currentStats, previousStats) {
+    if (!elements.statsInsightsSummaryEl && !elements.statsInsightsListEl) return
+    const insights = buildStatsInsights(currentStats, previousStats)
+    if (elements.statsInsightsSummaryEl) elements.statsInsightsSummaryEl.textContent = insights.summary
+    if (elements.statsInsightsListEl) {
+      elements.statsInsightsListEl.replaceChildren(...insights.items.map(createInsightCard))
+    }
   }
 
   function initStatsChart() {
@@ -343,7 +473,10 @@ export function createStatsPage({
     }
 
     const stats = await getStatsForPeriod(startDate, endDate)
+    const previousRange = getPreviousRange(startDate, endDate)
+    const previousStats = await getStatsForPeriod(previousRange.start, previousRange.end)
     updateStatsDisplay(stats)
+    updateStatsInsights(stats, previousStats)
     await renderStatsDetails(startDate, endDate, period)
     await updateStatsChart(startDate, endDate)
     logger.info(`Refreshed stats for period ${period}:`, stats)
@@ -468,6 +601,7 @@ export function createStatsPage({
     refreshStats,
     updateStatsChart,
     renderStatsDetails,
+    updateStatsInsights,
     resetAllStats
   }
 }

@@ -476,6 +476,8 @@ describe('UI DOM contract', () => {
       'periodSelect',
       'refreshStats',
       'resetAllStats',
+      'statsInsightsSummary',
+      'statsInsightsList',
       'blinkRemindersCount',
       'sitRemindersCount',
       'drinkRemindersCount',
@@ -498,8 +500,12 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     ;['day', 'week', 'month', 'quarter', 'year'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
+    expect(indexHtml).toContain('本周期洞察')
+    expect(indexHtml).toContain('stats-insights-list')
     expect(legacyCss).toContain('.stats-controls #refreshStats')
     expect(legacyCss).toContain('.stats-controls #resetAllStats')
+    expect(legacyCss).toContain('.stats-insights')
+    expect(legacyCss).toContain('.stats-insight-card-warning')
     expect(legacyCss).toContain('background: #0a89ff;')
     expect(legacyCss).toContain('box-shadow: 0 8px 20px rgb(10 137 255 / 0.22);')
     expect(legacyCss).toContain('background: hsl(var(--destructive));')

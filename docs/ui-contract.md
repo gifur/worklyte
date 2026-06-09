@@ -179,6 +179,8 @@ Used by `src/ui/stats-page.js`:
 - `periodSelect`
 - `refreshStats`
 - `resetAllStats`
+- `statsInsightsSummary`
+- `statsInsightsList`
 - `blinkRemindersCount`
 - `sitRemindersCount`
 - `drinkRemindersCount`
