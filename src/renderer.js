@@ -46,6 +46,7 @@ const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
 const STARTUP_OVERLAY_POLL_MS = 100
 const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
+const ONBOARDING_MODE_SELECTION_DELAY_MS = 150
 
 const startupOverlay = document.getElementById('startupOverlay')
 const video = document.getElementById('video')
@@ -321,6 +322,7 @@ const onboardingSteps = Array.from(document.querySelectorAll('[data-onboarding-s
 const onboardingCameraPreview = document.getElementById('onboardingCameraPreview')
 const onboardingCameraPlaceholder = document.getElementById('onboardingCameraPlaceholder')
 const onboardingCameraStatus = document.getElementById('onboardingCameraStatus')
+const onboardingEnvironmentChoiceCards = Array.from(document.querySelectorAll('[data-onboarding-environment-choice]'))
 
 const mainView = createMainView({
   elements: {
@@ -1235,6 +1237,7 @@ let onboardingCompleteReturnStep = null
 let onboardingSessionActive = false
 let onboardingSelectedDetectionEnvironment = null
 let onboardingNavigationBusy = false
+let onboardingModeSelectionInFlight = false
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: mainView.diagnosticEls,
@@ -2569,6 +2572,10 @@ function getCurrentOnboardingStepKind() {
   return onboardingSteps[onboardingGuide?.getCurrentStep?.()]?.dataset?.onboardingKind || ''
 }
 
+function getOnboardingStepIndexByKind(kind) {
+  return onboardingSteps.findIndex(step => step?.dataset?.onboardingKind === kind)
+}
+
 function setOnboardingStepStatus(element, message, tone = '') {
   if (!element) return
   element.textContent = message || ''
@@ -2605,6 +2612,7 @@ function applyOnboardingNavigationBusyState() {
   ;[onboardingPrevBtn, onboardingNextBtn, onboardingSkipBtn, onboardingCompleteBtn].forEach(button => {
     if (button) button.disabled = true
   })
+  setOnboardingModeChoicesDisabled(true)
 }
 
 function setOnboardingNavigationBusy(busy) {
@@ -2615,6 +2623,7 @@ function setOnboardingNavigationBusy(busy) {
   } else {
     if (onboardingPrevBtn) onboardingPrevBtn.disabled = onboardingGuide.getCurrentStep() === 0
     if (onboardingCompleteBtn) onboardingCompleteBtn.disabled = false
+    setOnboardingModeChoicesDisabled(false)
   }
 }
 
@@ -2632,6 +2641,79 @@ async function persistSettingsForRestart() {
 function selectOnboardingDetectionEnvironment(environment) {
   if (!['daylight', 'night'].includes(environment)) return
   onboardingSelectedDetectionEnvironment = environment
+}
+
+function setOnboardingModeChoicesDisabled(disabled) {
+  onboardingEnvironmentChoiceCards.forEach(card => {
+    card.setAttribute('aria-disabled', String(Boolean(disabled)))
+    if (disabled) card.setAttribute('tabindex', '-1')
+    else card.setAttribute('tabindex', '0')
+  })
+}
+
+function setOnboardingModeChoiceSelected(environment) {
+  onboardingEnvironmentChoiceCards.forEach(card => {
+    const selected = card.dataset.onboardingEnvironmentChoice === environment
+    card.classList.toggle('onboarding-mode-card-selected', selected)
+    card.setAttribute('aria-pressed', String(selected))
+  })
+}
+
+function clearOnboardingModeChoiceSelection() {
+  onboardingEnvironmentChoiceCards.forEach(card => {
+    card.classList.remove('onboarding-mode-card-selected')
+    card.setAttribute('aria-pressed', 'false')
+  })
+}
+
+function commitOnboardingDetectionEnvironmentChoice(environment) {
+  if (!['daylight', 'night'].includes(environment)) return
+
+  selectOnboardingDetectionEnvironment(environment)
+  onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
+
+  if (environment === 'night') {
+    onboardingGuide.goToLastStep()
+    return
+  }
+
+  const cameraCheckStep = getOnboardingStepIndexByKind('camera-check')
+  const nextStep = onboardingGuide.getCurrentStep() + 1
+  onboardingGuide.goToStep(cameraCheckStep > nextStep ? nextStep : Math.max(nextStep, 0))
+}
+
+function chooseOnboardingDetectionEnvironment(environment) {
+  if (onboardingNavigationBusy || onboardingModeSelectionInFlight) return
+  if (!['daylight', 'night'].includes(environment)) return
+
+  onboardingModeSelectionInFlight = true
+  setOnboardingModeChoiceSelected(environment)
+  setOnboardingModeChoicesDisabled(true)
+
+  window.setTimeout(() => {
+    try {
+      commitOnboardingDetectionEnvironmentChoice(environment)
+    } finally {
+      onboardingModeSelectionInFlight = false
+      setOnboardingModeChoicesDisabled(false)
+    }
+  }, ONBOARDING_MODE_SELECTION_DELAY_MS)
+}
+
+function attachOnboardingModeChoiceEvents() {
+  onboardingEnvironmentChoiceCards.forEach(card => {
+    card.setAttribute('aria-pressed', 'false')
+    card.addEventListener('click', () => {
+      if (card.getAttribute('aria-disabled') === 'true') return
+      chooseOnboardingDetectionEnvironment(card.dataset.onboardingEnvironmentChoice)
+    })
+    card.addEventListener('keydown', event => {
+      if (card.getAttribute('aria-disabled') === 'true') return
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      chooseOnboardingDetectionEnvironment(card.dataset.onboardingEnvironmentChoice)
+    })
+  })
 }
 
 async function applyOnboardingDetectionEnvironmentChoice() {
@@ -2733,7 +2815,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   syncOnboardingPreviews()
 
   if (onboardingSkipBtn) {
-    const skipVisible = ['environment-mode', 'camera-check'].includes(kind)
+    const skipVisible = kind === 'camera-check'
     onboardingSkipBtn.hidden = !skipVisible
     onboardingSkipBtn.disabled = false
     onboardingSkipBtn.textContent = '暂时跳过'
@@ -2743,9 +2825,13 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   setButtonVariant(onboardingSkipBtn, 'secondary')
   if (onboardingNextBtn) {
     onboardingNextBtn.disabled = false
-    if (kind === 'camera-check') {
+    if (kind === 'environment-mode') {
+      onboardingNextBtn.hidden = true
+    } else if (kind === 'camera-check') {
+      onboardingNextBtn.hidden = false
       onboardingNextBtn.textContent = state.cameraRunning ? '下一步' : '开启摄像头'
     } else {
+      onboardingNextBtn.hidden = kind === 'complete'
       onboardingNextBtn.textContent = '下一步'
     }
   }
@@ -2818,6 +2904,11 @@ function handleOnboardingPrev({ currentStepEl }) {
 }
 
 function handleOnboardingStepChange() {
+  if (getCurrentOnboardingStepKind() === 'environment-mode' && !onboardingModeSelectionInFlight) {
+    onboardingSelectedDetectionEnvironment = null
+    clearOnboardingModeChoiceSelection()
+    setOnboardingModeChoicesDisabled(false)
+  }
   updateOnboardingPersonalizationUI()
 }
 
@@ -4756,6 +4847,7 @@ async function setup () {
   startStartupStep('setup', '启动初始化总耗时')
   startStartupStep('firstPresence', '等待首次有人/无人显示')
   onboardingGuide.attach()
+  attachOnboardingModeChoiceEvents()
   onboardingSkipBtn?.addEventListener('click', skipOnboardingPersonalizationStep)
 
   settings = await observeStartupStep('settings', '读取设置', loadSettings)

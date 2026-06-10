@@ -7,7 +7,7 @@ This document lists DOM contracts that are used by the renderer, UI adapters, fl
 - Startup ordering must preserve onboarding camera ownership. It is safe to preload models and local state before the guide, but do not auto-start the main detection camera before the first-run onboarding guide has had a chance to run. The onboarding guide depends on camera access for camera validation and live preview.
 - The shared `video` stream is the single camera source for both onboarding previews and normal detection. Startup optimizations must keep `startOnboardingCamera()`, `syncOnboardingPreview()`, and the later `autoStartCamera()` flow compatible with an already-open stream.
 - During first-run onboarding, the main-page `videoPane` preview shell is hidden even when the selected detection environment is camera mode (`daylight`). Onboarding preview nodes remain active and continue to use the shared `video` stream.
-- The onboarding `environment-mode` step records the user's intended detection environment, but the setting is finalized only when the user clicks `onboardingCompleteBtn`. Completion must synchronize the main-page environment indicator, settings form radio state, stored settings, camera cleanup, and the active detection mechanism.
+- The onboarding `environment-mode` step records the user's intended detection environment through explicit `data-onboarding-environment-choice` cards, but the setting is finalized only when the user clicks `onboardingCompleteBtn`. Completion must synchronize the main-page environment indicator, settings form radio state, stored settings, camera cleanup, and the active detection mechanism.
 - The onboarding camera-check step opens the camera for preview only, includes the camera placement hover illustration, and must not start normal detection model loading or the main detection loop. The normal camera-mode (`daylight`) detection mechanism starts after onboarding completion or regular app startup.
 
 ## Main Window Runtime Surfaces
@@ -27,7 +27,7 @@ These nodes are part of runtime behavior, not only visual layout:
 
 ## Onboarding Guide
 
-The onboarding step order includes `欢迎使用 Worklyte`, then `选择检测模式` (`data-onboarding-kind="environment-mode"`), then `隐私安全说明`, then `摄像头检查与摆放` (`data-onboarding-kind="camera-check"`), then completion. On the environment step, `onboardingSkipBtn` chooses simplified mode (`night`) and goes to the completion step; `onboardingNextBtn` chooses camera mode (`daylight`) and continues into privacy and camera preview setup. On the camera-check step, `onboardingSkipBtn` chooses simplified mode (`night`) and goes to completion. The final completion button applies the chosen mode.
+The onboarding step order includes `欢迎使用 Worklyte`, then `选择你的提醒方式` (`data-onboarding-kind="environment-mode"`), then `隐私安全说明`, then `摄像头检查与摆放` (`data-onboarding-kind="camera-check"`), then completion. On the environment step, clicking or keyboard-activating `data-onboarding-environment-choice="daylight"` chooses camera mode and continues into privacy and camera preview setup, while `data-onboarding-environment-choice="night"` chooses simplified mode and goes to completion. On the camera-check step, `onboardingSkipBtn` chooses simplified mode (`night`) and goes to completion. The final completion button applies the chosen mode.
 
 ## Navigation And Pages
 

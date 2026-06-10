@@ -948,22 +948,23 @@
         <section class="onboarding-step active" data-onboarding-step>
           <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="onboarding-logo" />
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
-          <p class="onboarding-desc">Worklyte 会提醒你眨眨眼、喝点水、起来动动，也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
+          <p class="onboarding-desc">Worklyte 会时不时提醒你眨眨眼、喝点水、起来动动，平时也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="environment-mode" hidden>
-          <h2 class="onboarding-title">选择检测模式</h2>
-          <p class="onboarding-desc">Worklyte 根据是否使用摄像头，设计两种模式：</p>
+          <h2 class="onboarding-title">选择你的提醒方式</h2>
+          <p class="onboarding-desc">先选一种开始使用，之后也可以在设置里随时切换。</p>
           <div class="onboarding-mode-grid">
-            <article class="onboarding-mode-card onboarding-mode-card-daylight">
+            <article class="onboarding-mode-card onboarding-mode-card-daylight" role="button" tabindex="0" aria-label="使用摄像头模式" data-onboarding-environment-choice="daylight">
               <h3 class="onboarding-mode-title">
                 <span class="onboarding-mode-icon" aria-hidden="true">
                   <span data-icon="environmentDayMain"></span>
                 </span>
                 <span>摄像头模式</span>
               </h3>
-              <p>需要电脑<span class="onboarding-emphasis-blue">安装并允许使用摄像头</span>。它会通过画面判断你是否在座位上、有没有眨眼、有没有喝水。录入喝水动作后会更准。</p>
+              <p>需要电脑<span class="onboarding-emphasis-blue">安装并允许使用摄像头</span>。它会通过画面判断你是否在座位上、有没有眨眼、有没有喝水。学习喝水动作后会更准。</p>
+              <p class="onboarding-mode-fit">适合：有摄像头，希望提醒更准确。</p>
             </article>
-            <article class="onboarding-mode-card onboarding-mode-card-night">
+            <article class="onboarding-mode-card onboarding-mode-card-night" role="button" tabindex="0" aria-label="使用精简模式" data-onboarding-environment-choice="night">
               <h3 class="onboarding-mode-title">
                 <span class="onboarding-mode-icon" aria-hidden="true">
                   <span data-icon="environmentNight"></span>
@@ -971,9 +972,9 @@
                 <span>精简模式</span>
               </h3>
               <p>不需要摄像头。它会看鼠标、键盘有没有活动，判断你是否还在电脑前。功能会简单一些，主要做<span class="onboarding-emphasis-blue">定时提醒</span>。</p>
+              <p class="onboarding-mode-fit">适合：没有摄像头，或暂时不想授权摄像头。</p>
             </article>
           </div>
-          <p class="onboarding-desc onboarding-desc-compact">下一步会进入摄像头模式设置；暂时跳过则使用精简模式。之后也可以在设置里切换。</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <div class="onboarding-success onboarding-privacy" aria-hidden="true">

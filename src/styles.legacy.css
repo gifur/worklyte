@@ -2139,10 +2139,41 @@ select:focus-visible {
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
   background: hsl(var(--card));
+  cursor: pointer;
+  outline: none;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
 .onboarding-mode-card-night {
   background: hsl(var(--muted) / 0.72);
+}
+
+.onboarding-mode-card:hover,
+.onboarding-mode-card:focus-visible {
+  border-color: hsl(var(--primary) / 0.55);
+  background: hsl(var(--accent) / 0.72);
+  box-shadow: 0 10px 24px hsl(var(--primary) / 0.16);
+  transform: translateY(-2px);
+}
+
+.onboarding-mode-card:active {
+  transform: translateY(0);
+}
+
+.onboarding-mode-card[aria-disabled="true"] {
+  cursor: default;
+}
+
+.onboarding-mode-card[aria-disabled="true"]:not(.onboarding-mode-card-selected) {
+  opacity: 0.72;
+}
+
+.onboarding-mode-card-selected {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 14px 30px hsl(var(--primary) / 0.24);
+  transform: translateY(-2px);
 }
 
 .onboarding-mode-title {
@@ -2183,6 +2214,24 @@ select:focus-visible {
   line-height: 1.68;
 }
 
+.onboarding-mode-fit {
+  padding-top: 2px;
+  color: hsl(var(--foreground)) !important;
+  font-weight: 650;
+}
+
+.onboarding-mode-card-selected .onboarding-mode-title,
+.onboarding-mode-card-selected p,
+.onboarding-mode-card-selected .onboarding-mode-fit,
+.onboarding-mode-card-selected .onboarding-emphasis-blue {
+  color: hsl(var(--primary-foreground)) !important;
+}
+
+.onboarding-mode-card-selected .onboarding-mode-icon {
+  background: hsl(var(--primary-foreground) / 0.18);
+  color: hsl(var(--primary-foreground));
+}
+
 .onboarding-camera-image {
   display: block;
   width: 100%;
@@ -2210,8 +2259,8 @@ select:focus-visible {
 
 .onboarding-image-popover {
   position: absolute;
-  right: -12px;
-  bottom: calc(100% + 10px);
+  top: calc(100% + 8px);
+  left: calc(100% + 8px);
   z-index: 5;
   width: min(300px, 72vw);
   padding: 8px;
@@ -2379,6 +2428,18 @@ select:focus-visible {
 
   .onboarding-mode-grid {
     grid-template-columns: 1fr;
+  }
+
+  .onboarding-image-popover {
+    left: 50%;
+    width: min(280px, 82vw);
+    transform: translate(-50%, 6px);
+  }
+
+  .onboarding-image-tip:hover .onboarding-image-popover,
+  .onboarding-image-tip:focus-visible .onboarding-image-popover,
+  .onboarding-image-tip:focus-within .onboarding-image-popover {
+    transform: translate(-50%, 0);
   }
 
   .onboarding-actions {
