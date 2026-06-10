@@ -883,11 +883,20 @@
       </div>
       <section class="stats-chart">
         <div class="chart-header">
-          <h3>趋势折线图</h3>
-          <p>横轴显示日期，纵轴展示各项统计数据的变化趋势</p>
+          <h3>健康提醒趋势</h3>
+          <p>横轴显示日期，纵轴为提醒次数，便于观察不同提醒类型的变化</p>
         </div>
         <div class="chart-wrapper">
           <canvas id="statsLineChart"></canvas>
+        </div>
+      </section>
+      <section class="stats-chart">
+        <div class="chart-header">
+          <h3>工作时长趋势</h3>
+          <p>横轴显示日期，纵轴为分钟，便于单独查看工作与加班时长</p>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="worktimeLineChart"></canvas>
         </div>
       </section>
       <section class="stats-details">

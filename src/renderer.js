@@ -307,6 +307,7 @@ const statsInsightsSummaryEl = document.getElementById('statsInsightsSummary')
 const statsInsightsListEl = document.getElementById('statsInsightsList')
 const detailsGrid = document.getElementById('detailsGrid')
 const statsChartCanvas = document.getElementById('statsLineChart')
+const worktimeChartCanvas = document.getElementById('worktimeLineChart')
 const aboutAuthorEl = document.getElementById('aboutAuthor')
 const aboutVersionEl = document.getElementById('aboutVersion')
 const appVersionEl = document.getElementById('appVersion')
@@ -2520,7 +2521,8 @@ const statsPageController = createStatsPage({
     statsInsightsSummaryEl,
     statsInsightsListEl,
     detailsGrid,
-    statsChartCanvas
+    statsChartCanvas,
+    worktimeChartCanvas
   },
   statsApi: dailyStatsCache,
   openConfirmDialog,

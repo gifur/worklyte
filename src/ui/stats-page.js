@@ -278,7 +278,8 @@ export function createStatsPage({
   openConfirmDialog,
   resetDailyTotals = () => {}
 }) {
-  let statsChart = null
+  let reminderStatsChart = null
+  let worktimeStatsChart = null
   let initialized = false
   let initPromise = null
 
@@ -308,79 +309,13 @@ export function createStatsPage({
     }
   }
 
-  function initStatsChart() {
-    if (!elements.statsChartCanvas) return
-    if (!window.Chart) {
-      logger.warn('Chart.js is not loaded, chart will not be displayed')
-      return
-    }
-    const ctx = elements.statsChartCanvas.getContext('2d')
-    statsChart = new Chart(ctx, {
+  function createLineChart(canvas, datasets, yAxisTitle) {
+    const ctx = canvas.getContext('2d')
+    return new Chart(ctx, {
       type: 'line',
       data: {
         labels: [],
-        datasets: [
-          {
-            label: '眨眼提醒',
-            borderColor: '#0a89ff',
-            backgroundColor: 'rgba(10,137,255,0.12)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          },
-          {
-            label: '久坐提醒',
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.12)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          },
-          {
-            label: '喝水提醒',
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16,185,129,0.12)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          },
-          {
-            label: '输入活动提醒',
-            borderColor: '#14b8a6',
-            backgroundColor: 'rgba(20,184,166,0.12)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          },
-          {
-            label: '工作时长',
-            borderColor: '#2563eb',
-            backgroundColor: 'rgba(37,99,235,0.1)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          },
-          {
-            label: '加班时长',
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239,68,68,0.12)',
-            tension: 0.2,
-            borderWidth: 2,
-            pointRadius: 2,
-            pointHoverRadius: 4,
-            data: []
-          }
-        ]
+        datasets
       },
       options: {
         responsive: true,
@@ -410,7 +345,7 @@ export function createStatsPage({
             },
             title: {
               display: true,
-              text: '数值'
+              text: yAxisTitle
             },
             beginAtZero: true
           }
@@ -419,8 +354,45 @@ export function createStatsPage({
     })
   }
 
+  function createChartDataset(label, borderColor, backgroundColor) {
+    return {
+      label,
+      borderColor,
+      backgroundColor,
+      tension: 0.2,
+      borderWidth: 2,
+      pointRadius: 2,
+      pointHoverRadius: 4,
+      data: []
+    }
+  }
+
+  function initStatsChart() {
+    if (!elements.statsChartCanvas && !elements.worktimeChartCanvas) return
+    if (!window.Chart) {
+      logger.warn('Chart.js is not loaded, chart will not be displayed')
+      return
+    }
+
+    if (elements.statsChartCanvas) {
+      reminderStatsChart = createLineChart(elements.statsChartCanvas, [
+        createChartDataset('眨眼提醒', '#0a89ff', 'rgba(10,137,255,0.12)'),
+        createChartDataset('久坐提醒', '#f59e0b', 'rgba(245,158,11,0.12)'),
+        createChartDataset('喝水提醒', '#10b981', 'rgba(16,185,129,0.12)'),
+        createChartDataset('电脑前活动提醒', '#14b8a6', 'rgba(20,184,166,0.12)')
+      ], '提醒次数')
+    }
+
+    if (elements.worktimeChartCanvas) {
+      worktimeStatsChart = createLineChart(elements.worktimeChartCanvas, [
+        createChartDataset('工作时长', '#2563eb', 'rgba(37,99,235,0.1)'),
+        createChartDataset('加班时长', '#ef4444', 'rgba(239,68,68,0.12)')
+      ], '分钟')
+    }
+  }
+
   async function updateStatsChart(startDate, endDate) {
-    if (!statsChart) return
+    if (!reminderStatsChart && !worktimeStatsChart) return
     const labels = []
     const blinkRemindersData = []
     const sitRemindersData = []
@@ -445,14 +417,21 @@ export function createStatsPage({
       current.setDate(current.getDate() + 1)
     }
 
-    statsChart.data.labels = labels
-    statsChart.data.datasets[0].data = blinkRemindersData
-    statsChart.data.datasets[1].data = sitRemindersData
-    statsChart.data.datasets[2].data = drinkRemindersData
-    statsChart.data.datasets[3].data = inputRemindersData
-    statsChart.data.datasets[4].data = workTimeData
-    statsChart.data.datasets[5].data = overtimeData
-    statsChart.update()
+    if (reminderStatsChart) {
+      reminderStatsChart.data.labels = labels
+      reminderStatsChart.data.datasets[0].data = blinkRemindersData
+      reminderStatsChart.data.datasets[1].data = sitRemindersData
+      reminderStatsChart.data.datasets[2].data = drinkRemindersData
+      reminderStatsChart.data.datasets[3].data = inputRemindersData
+      reminderStatsChart.update()
+    }
+
+    if (worktimeStatsChart) {
+      worktimeStatsChart.data.labels = labels
+      worktimeStatsChart.data.datasets[0].data = workTimeData
+      worktimeStatsChart.data.datasets[1].data = overtimeData
+      worktimeStatsChart.update()
+    }
     logger.info(`Updated stats chart for ${formatLocalDate(startDate)} - ${formatLocalDate(endDate)}`)
   }
 

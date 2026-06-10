@@ -523,6 +523,7 @@ describe('UI DOM contract', () => {
       'detailsDescription',
       'detailsGrid',
       'statsLineChart',
+      'worktimeLineChart',
       'aboutVersion',
       'aboutAuthor',
       'checkUpdateBtn',
@@ -538,6 +539,10 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
     expect(indexHtml).toContain('这段时间看下来')
     expect(indexHtml).toContain('stats-insights-list')
+    expect(indexHtml).toContain('健康提醒趋势')
+    expect(indexHtml).toContain('纵轴为提醒次数')
+    expect(indexHtml).toContain('工作时长趋势')
+    expect(indexHtml).toContain('纵轴为分钟')
     expect(legacyCss).toContain('.stats-controls #refreshStats')
     expect(legacyCss).toContain('.stats-controls #resetAllStats')
     expect(legacyCss).toContain('.stats-insights')
@@ -545,12 +550,16 @@ describe('UI DOM contract', () => {
     expect(legacyCss).toContain('background: #0a89ff;')
     expect(legacyCss).toContain('box-shadow: 0 8px 20px rgb(10 137 255 / 0.22);')
     expect(legacyCss).toContain('drop-shadow(0 10px 24px hsl(var(--primary) / 0.2))')
-    expect(statsPageJs).toContain("borderColor: '#2563eb'")
+    expect(statsPageJs).toContain("'#2563eb'")
     expect(statsPageJs).not.toContain("borderColor: '#8b5cf6'")
     expect(statsPageJs).not.toContain('rgba(139,92,246')
+    expect(rendererJs).toContain("document.getElementById('worktimeLineChart')")
+    expect(statsPageJs).toContain("], '提醒次数')")
+    expect(statsPageJs).toContain("], '分钟')")
     expect(legacyCss).toContain('background: hsl(var(--destructive));')
     expect(legacyCss).toContain('transform: translateY(-1px);')
     expect(indexHtml.indexOf('class="stats-chart"')).toBeLessThan(indexHtml.indexOf('class="stats-details"'))
+    expect(indexHtml.indexOf('id="worktimeLineChart"')).toBeLessThan(indexHtml.indexOf('class="stats-details"'))
   })
 
   it('keeps floating window ids used by floating.js', () => {

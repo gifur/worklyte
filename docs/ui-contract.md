@@ -191,7 +191,8 @@ Used by `src/ui/stats-page.js`:
 - `totalOvertime`
 - `detailsDescription`
 - `detailsGrid`
-- `statsLineChart`
+- `statsLineChart` (health reminder counts)
+- `worktimeLineChart` (work and overtime minutes)
 
 `periodSelect` option values must keep these values:
 

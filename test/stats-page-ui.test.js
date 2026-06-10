@@ -14,6 +14,7 @@ function createElementStub(tagName = 'div') {
     },
     appendChild(child) {
       this.children.push(child)
+      child.onload?.()
     },
     replaceChildren(...children) {
       this.children = children
@@ -156,6 +157,82 @@ describe('stats page adapter', () => {
       '护眼提醒',
       '喝水习惯'
     ])
+  })
+
+  it('splits reminder counts and work minutes into separate line charts', async () => {
+    const chartInstances = []
+    class FakeChart {
+      constructor(ctx, config) {
+        this.ctx = ctx
+        this.data = config.data
+        this.options = config.options
+        this.update = vi.fn()
+        chartInstances.push(this)
+      }
+    }
+    global.Chart = FakeChart
+    global.window.Chart = FakeChart
+    global.window.flatpickr = vi.fn(input => {
+      input._flatpickr = { selectedDates: [new Date('2024-05-06T10:00:00')] }
+      return input._flatpickr
+    })
+
+    const dateRangeInput = createElementStub('input')
+    const periodSelect = createElementStub('select')
+    periodSelect.value = 'day'
+    const statsApi = {
+      getStatsForPeriod: vi.fn(async () => ({
+        blinkReminders: 2,
+        sitReminders: 1,
+        drinkReminders: 3,
+        inputReminders: 4,
+        workTime: 90,
+        overtime: 15
+      })),
+      loadDailyStatsForDate: vi.fn(async () => ({
+        blinkReminders: 2,
+        sitReminders: 1,
+        drinkReminders: 3,
+        inputReminders: 4,
+        workTime: 90,
+        overtime: 15
+      })),
+      resetAllStats: vi.fn()
+    }
+    const page = createStatsPage({
+      elements: {
+        dateRangeInput,
+        periodSelect,
+        statsChartCanvas: createElementStub('canvas'),
+        worktimeChartCanvas: createElementStub('canvas'),
+        statsInsightsSummaryEl: createElementStub(),
+        statsInsightsListEl: createElementStub(),
+        detailsGrid: createElementStub()
+      },
+      statsApi,
+      openConfirmDialog: vi.fn()
+    })
+
+    await page.initStatsPage()
+
+    expect(chartInstances).toHaveLength(2)
+    const [reminderChart, worktimeChart] = chartInstances
+    expect(reminderChart.options.scales.y.title.text).toBe('提醒次数')
+    expect(reminderChart.data.datasets.map(dataset => dataset.label)).toEqual([
+      '眨眼提醒',
+      '久坐提醒',
+      '喝水提醒',
+      '电脑前活动提醒'
+    ])
+    expect(reminderChart.data.datasets.map(dataset => dataset.data)).toEqual([[2], [1], [3], [4]])
+    expect(worktimeChart.options.scales.y.title.text).toBe('分钟')
+    expect(worktimeChart.data.datasets.map(dataset => dataset.label)).toEqual([
+      '工作时长',
+      '加班时长'
+    ])
+    expect(worktimeChart.data.datasets.map(dataset => dataset.data)).toEqual([[90], [15]])
+    expect(reminderChart.update).toHaveBeenCalledTimes(1)
+    expect(worktimeChart.update).toHaveBeenCalledTimes(1)
   })
 
   it('keeps overtime insight supportive instead of suggesting muted monitoring', () => {
