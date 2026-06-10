@@ -8,9 +8,19 @@ const MAX_NOTIFICATION_ACTION_LENGTH = 32
 const MAX_UPDATE_FILE_NAME_LENGTH = 180
 const MAX_MODE_LABEL_LENGTH = 80
 const MAX_FLOATING_MODE_LABEL_LENGTH = 80
+const MAX_FLOATING_RUN_STATE_TEXT_LENGTH = 120
 const MAX_FLOATING_TIMER_VALUE = 365 * 24 * 60 * 60
 const TRUSTED_UPDATE_HOSTS = new Set(['gitee.com'])
 const MODE_VALUES = new Set(['detect', 'dnd'])
+const FLOATING_RUN_STATE_VALUES = new Set([
+  'camera-active',
+  'simplified-active',
+  'paused',
+  'away',
+  'camera-needed',
+  'unknown'
+])
+const FLOATING_RUN_STATE_TONES = new Set(['positive', 'info', 'warning', 'neutral'])
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -155,6 +165,9 @@ export function normalizeModeStatePayload(payload, { defaultMode = 'detect' } = 
 export function normalizeFloatingDataPayload(payload) {
   if (!isPlainObject(payload)) return null
   const mode = MODE_VALUES.has(payload.mode) ? payload.mode : 'detect'
+  const runStateSource = isPlainObject(payload.runState) ? payload.runState : {}
+  const runStateKind = FLOATING_RUN_STATE_VALUES.has(runStateSource.kind) ? runStateSource.kind : 'unknown'
+  const runStateTone = FLOATING_RUN_STATE_TONES.has(runStateSource.tone) ? runStateSource.tone : 'neutral'
 
   return {
     blinkSeconds: finiteNumber(payload.blinkSeconds, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE }),
@@ -166,6 +179,12 @@ export function normalizeFloatingDataPayload(payload) {
     modeLabel: boundedString(payload.modeLabel, MAX_FLOATING_MODE_LABEL_LENGTH),
     present: !!payload.present,
     personalTimersPaused: !!payload.personalTimersPaused,
+    runState: {
+      kind: runStateKind,
+      label: boundedString(runStateSource.label, MAX_FLOATING_RUN_STATE_TEXT_LENGTH),
+      description: boundedString(runStateSource.description, MAX_FLOATING_RUN_STATE_TEXT_LENGTH),
+      tone: runStateTone
+    },
     thresholds: {
       blinkTimeoutSec: finiteNumber(payload.thresholds?.blinkTimeoutSec, 30, { min: 5, max: 120 }),
       sitTimeoutMin: finiteNumber(payload.thresholds?.sitTimeoutMin, 30, { min: 1, max: 120 }),

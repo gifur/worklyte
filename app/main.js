@@ -122,6 +122,7 @@ let quitFlowInProgress = false
 let rendererPerformanceFlushed = false
 let currentRendererMode = 'detect'
 let currentRendererModeState = { mode: 'detect' }
+let currentRendererRunState = null
 let launchWasRestartOnboardingRequested = false
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
@@ -509,9 +510,12 @@ function restoreDetection() {
 }
 
 function buildTrayMenu() {
+  const trayStatusLabel = currentRendererRunState?.label ||
+    currentRendererModeState.label ||
+    (currentRendererMode === 'dnd' ? '勿扰' : '检测')
   return Menu.buildFromTemplate([
     { label: '打开 Worklyte', click: showMainWindow },
-    { label: `状态：${currentRendererModeState.label || (currentRendererMode === 'dnd' ? '勿扰' : '检测')}`, enabled: false },
+    { label: `状态：${trayStatusLabel}`, enabled: false },
     { label: getFloatingMenuLabel(), click: toggleFloatingWindowVisibility },
     {
       label: '延后检测',
@@ -911,9 +915,15 @@ ipcMain.handle('close-floating-window', () => {
 })
 
 ipcMain.handle('update-floating-data', (_event, data) => {
+  const normalizedData = normalizeFloatingDataPayload(data)
+  if (!normalizedData) return
+
+  const previousRunStateLabel = currentRendererRunState?.label
+  currentRendererRunState = normalizedData.runState
+  if (previousRunStateLabel !== currentRendererRunState?.label) rebuildTrayMenu()
+
   if (floatWindow && floatWindow.webContents) {
-    const normalizedData = normalizeFloatingDataPayload(data)
-    if (normalizedData) floatWindow.webContents.send('update-float-data', normalizedData)
+    floatWindow.webContents.send('update-float-data', normalizedData)
   }
 })
 

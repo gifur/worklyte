@@ -112,6 +112,12 @@ describe('IPC validation', () => {
       modeLabel: 'x'.repeat(120),
       present: 1,
       personalTimersPaused: 0,
+      runState: {
+        kind: 'camera-needed',
+        label: 'y'.repeat(160),
+        description: 'z'.repeat(160),
+        tone: 'warning'
+      },
       thresholds: {
         blinkTimeoutSec: 999,
         sitTimeoutMin: '15',
@@ -133,6 +139,10 @@ describe('IPC validation', () => {
       mode: 'detect',
       present: true,
       personalTimersPaused: false,
+      runState: {
+        kind: 'camera-needed',
+        tone: 'warning'
+      },
       thresholds: {
         blinkTimeoutSec: 120,
         sitTimeoutMin: 15,
@@ -145,6 +155,8 @@ describe('IPC validation', () => {
       }
     })
     expect(payload.modeLabel).toHaveLength(80)
+    expect(payload.runState.label).toHaveLength(120)
+    expect(payload.runState.description).toHaveLength(120)
     expect(normalizeFloatingDataPayload(null)).toBeNull()
   })
 })

@@ -109,6 +109,7 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain("revealVideoPaneForCalibration('drink-template-training')")
     expect(rendererJs).toContain('function isOnboardingSessionActive()')
     expect(rendererJs).toContain('return onboardingSessionActive')
+    expect(rendererJs.indexOf("observeStartupStep('onboardingState'")).toBeLessThan(rendererJs.indexOf("observeStartupStep('detectionEnvironment'"))
     expect(rendererJs).toContain('!toggleVideo?.checked')
     expect(rendererJs).toContain('updateDetectionEnvironmentUI()')
   })
@@ -128,6 +129,10 @@ describe('UI DOM contract', () => {
       'statusInputActivity',
       'statusActivity',
       'statusWorkTime',
+      'guardianStatus',
+      'guardianStatusTitle',
+      'guardianStatusDescription',
+      'guardianStatusMeta',
       'startupObservationCard',
       'startupObservationBody',
       'startupObservationDetails',
@@ -155,7 +160,8 @@ describe('UI DOM contract', () => {
       'onboardingPrevBtn',
       'onboardingNextBtn',
       'onboardingSkipBtn',
-      'onboardingCompleteBtn'
+      'onboardingCompleteBtn',
+      'onboardingBackgroundGuardian'
     ]
 
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
@@ -185,11 +191,18 @@ describe('UI DOM contract', () => {
     expect(indexHtml).not.toContain('录制喝水动作模板')
     expect(indexHtml).toContain('data-onboarding-kind="environment-mode"')
     expect(indexHtml).toContain('data-onboarding-kind="camera-check"')
+    expect(indexHtml).toContain('开机后在后台运行')
+    expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']onboardingBackgroundGuardian["'])(?=[^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).not.toContain('data-onboarding-kind="primary-face"')
     expect(indexHtml).not.toContain('data-onboarding-kind="drink-template"')
     expect(indexHtml.indexOf('欢迎使用 Worklyte')).toBeLessThan(indexHtml.indexOf('选择你的提醒方式'))
     expect(indexHtml.indexOf('选择你的提醒方式')).toBeLessThan(indexHtml.indexOf('隐私安全说明'))
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
+    expect(indexHtml).toContain('切换精简模式')
+    expect(indexHtml).not.toContain('暂时跳过')
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']onboardingSkipBtn["'])(?=[^>]*\bclass=["']danger["'])(?=[^>]*\bhidden\b)[^>]*>/)
+    expect(rendererJs).toContain('onboardingCameraCheckFailed')
+    expect(rendererJs).toContain("setButtonVariant(onboardingSkipBtn, 'danger')")
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
     ;['environmentDayMain', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
@@ -200,6 +213,8 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleOverlay["'])(?![^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
     expect(indexHtml).toContain('status-card-grid')
+    expect(indexHtml).toContain('guardian-status')
+    expect(indexHtml).toContain('后台运行')
     expect(indexHtml).toContain('常规检测')
     expect(indexHtml).toContain('健康提醒')
     expect(indexHtml).toContain('status-row-list')
@@ -234,6 +249,8 @@ describe('UI DOM contract', () => {
     ;['--', 'data-icon="delayCycle"', 'data-icon="chevronDown"'].forEach(text => expect(indexHtml).toContain(text))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])[\s\S]*?data-icon=["']settings["']/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']updateAvailableBtn["'])[\s\S]*?data-icon=["']update["']/)
+    expect(rendererJs).toContain('applyOnboardingBackgroundGuardianChoice')
+    expect(rendererJs).toContain('applyOnboardingBackgroundGuardianSettings(settings, true)')
   })
 
   it('keeps settings form ids, names, and radio values', () => {

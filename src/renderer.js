@@ -41,6 +41,7 @@ import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.
 import { ICONS, hydrateIcons } from './ui/icons.js'
 import { createStartupObserver } from './lib/startup-observer.js'
 import { buildFloatingDataPayload as buildFloatingDataSnapshot } from './lib/floating-data.js'
+import { applyOnboardingBackgroundGuardianSettings } from './lib/onboarding-background-guardian.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -94,6 +95,10 @@ const diagInputActivity = document.getElementById('diagInputActivity')
 const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
+const guardianStatus = document.getElementById('guardianStatus')
+const guardianStatusTitle = document.getElementById('guardianStatusTitle')
+const guardianStatusDescription = document.getElementById('guardianStatusDescription')
+const guardianStatusMeta = document.getElementById('guardianStatusMeta')
 const startupObservationCard = document.getElementById('startupObservationCard')
 const startupObservationDetails = document.getElementById('startupObservationDetails')
 const startupObservationTimeline = document.getElementById('startupObservationTimeline')
@@ -322,6 +327,7 @@ const onboardingSteps = Array.from(document.querySelectorAll('[data-onboarding-s
 const onboardingCameraPreview = document.getElementById('onboardingCameraPreview')
 const onboardingCameraPlaceholder = document.getElementById('onboardingCameraPlaceholder')
 const onboardingCameraStatus = document.getElementById('onboardingCameraStatus')
+const onboardingBackgroundGuardian = document.getElementById('onboardingBackgroundGuardian')
 const onboardingEnvironmentChoiceCards = Array.from(document.querySelectorAll('[data-onboarding-environment-choice]'))
 
 const mainView = createMainView({
@@ -334,6 +340,10 @@ const mainView = createMainView({
     statusFocus,
     statusWorkTime,
     statusActivity,
+    guardianStatus,
+    guardianStatusTitle,
+    guardianStatusDescription,
+    guardianStatusMeta,
     drinkTemplateSummaryEl,
     diagPresence,
     diagBlink,
@@ -466,6 +476,7 @@ function buildFloatingDataPayload() {
     currentMode,
     modeLabel: getModeDisplayText(),
     isPresent,
+    visualDetectionRunning: Boolean(video?.srcObject),
     lastBlinkTime,
     sittingStart,
     lastDrinkTime,
@@ -483,7 +494,15 @@ function buildFloatingDataPayload() {
   })
 }
 
+function updateGuardianStatus(payload = buildFloatingDataPayload()) {
+  mainView.updateGuardianStatus(payload?.runState, {
+    meta: '悬浮球优先展示状态'
+  })
+}
+
 function sendFloatingData(force = false) {
+  const payload = buildFloatingDataPayload()
+  updateGuardianStatus(payload)
   if (!window.electronAPI?.updateFloatingData) return
   const intervalMs = Math.max(250, Number(settings.floatingUpdateIntervalMs || DEFAULTS.floatingUpdateIntervalMs))
   const now = Date.now()
@@ -503,7 +522,7 @@ function sendFloatingData(force = false) {
     floatingDataTimer = null
   }
   lastFloatingDataSentAt = now
-  window.electronAPI.updateFloatingData(buildFloatingDataPayload())
+  window.electronAPI.updateFloatingData(payload)
 } 
 
 function updateModeUI() {
@@ -513,6 +532,7 @@ function updateModeUI() {
     delayActive: isDelayActive()
   })
   updateSetupGuidanceUI()
+  updateGuardianStatus()
 }
 
 function updateSetupGuidanceUI() {
@@ -1238,6 +1258,7 @@ let onboardingSessionActive = false
 let onboardingSelectedDetectionEnvironment = null
 let onboardingNavigationBusy = false
 let onboardingModeSelectionInFlight = false
+let onboardingCameraCheckFailed = false
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: mainView.diagnosticEls,
@@ -2547,6 +2568,7 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
     btnStart.classList.add('camera-toggle-unavailable')
     syncOnboardingPreviews()
     updateSetupGuidanceUI()
+    updateGuardianStatus()
     refreshSettingsAvailability()
     return
   }
@@ -2565,6 +2587,7 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   btnStart.classList.toggle('camera-toggle-unavailable', !cameraAvailable || cameraUnavailable)
   syncOnboardingPreviews()
   updateSetupGuidanceUI()
+  updateGuardianStatus()
   refreshSettingsAvailability()
 }
 
@@ -2724,10 +2747,25 @@ async function applyOnboardingDetectionEnvironmentChoice() {
   await setDetectionEnvironmentAndSync(detectionEnvironment, { reason: 'onboarding-complete' })
 }
 
+async function applyOnboardingBackgroundGuardianChoice() {
+  const enabled = Boolean(onboardingBackgroundGuardian?.checked)
+  if (!enabled) return
+
+  settings = normalizeSettings(applyOnboardingBackgroundGuardianSettings(settings, true), DEFAULTS)
+  await saveSettings({
+    validateDetectionEnvironment: false,
+    syncEnvironment: false,
+    populateForm: true,
+    updateAutoStart: true
+  })
+  logger.info('[ONBOARDING] Background guardian recommendation enabled')
+}
+
 function setButtonVariant(button, variant) {
   if (!button) return
   button.classList.toggle('primary', variant === 'primary')
   button.classList.toggle('secondary', variant === 'secondary')
+  button.classList.toggle('danger', variant === 'danger')
 }
 
 function updateOnboardingPreviewAspect(preview) {
@@ -2805,7 +2843,8 @@ function syncOnboardingPreviews() {
 function getOnboardingPersonalizationState() {
   return {
     cameraRunning: Boolean(video?.srcObject),
-    hasCameras: Boolean(cameraSelect?.options?.length)
+    hasCameras: Boolean(cameraSelect?.options?.length),
+    cameraCheckFailed: onboardingCameraCheckFailed
   }
 }
 
@@ -2815,14 +2854,14 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   syncOnboardingPreviews()
 
   if (onboardingSkipBtn) {
-    const skipVisible = kind === 'camera-check'
+    const skipVisible = kind === 'camera-check' && state.cameraCheckFailed && !state.cameraRunning
     onboardingSkipBtn.hidden = !skipVisible
     onboardingSkipBtn.disabled = false
-    onboardingSkipBtn.textContent = '暂时跳过'
+    onboardingSkipBtn.textContent = '切换精简模式'
     onboardingSkipBtn.closest?.('.onboarding-actions')?.classList.toggle('onboarding-actions-skip-last', false)
   }
   setButtonVariant(onboardingNextBtn, 'primary')
-  setButtonVariant(onboardingSkipBtn, 'secondary')
+  setButtonVariant(onboardingSkipBtn, 'danger')
   if (onboardingNextBtn) {
     onboardingNextBtn.disabled = false
     if (kind === 'environment-mode') {
@@ -2854,23 +2893,27 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
 async function startOnboardingCamera() {
   if (!onboardingNextBtn) return false
   let started = false
+  onboardingCameraCheckFailed = false
   startStartupStep('onboardingCamera', '新手向导开启摄像头')
   onboardingNextBtn.disabled = true
   setOnboardingStepStatus(onboardingCameraStatus, '正在找摄像头并打开...')
   try {
     const cams = await cameraController.listCameras()
     if (!cams.length) {
-      setOnboardingStepStatus(onboardingCameraStatus, '没找到摄像头。可以先检查连接，也可以暂时跳过。', 'error')
+      onboardingCameraCheckFailed = true
+      setOnboardingStepStatus(onboardingCameraStatus, '没找到摄像头。可以检查连接，或切换到精简模式继续。', 'error')
       return false
     }
     await startCamera({ startDetection: false })
     await syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
     setOnboardingStepStatus(onboardingCameraStatus, '摄像头开启成功，画面已回显。', 'positive')
+    onboardingCameraCheckFailed = false
     started = true
     return true
   } catch (err) {
     logger.warn('Onboarding camera start failed', err)
-    setOnboardingStepStatus(onboardingCameraStatus, `摄像头打开失败：${getErrorMessage(err)}`, 'error')
+    onboardingCameraCheckFailed = true
+    setOnboardingStepStatus(onboardingCameraStatus, `摄像头打开失败：${getErrorMessage(err)}。可以切换到精简模式继续。`, 'error')
     return false
   } finally {
     endStartupStep('onboardingCamera', started ? 'ok' : 'failed')
@@ -2906,6 +2949,7 @@ function handleOnboardingPrev({ currentStepEl }) {
 function handleOnboardingStepChange() {
   if (getCurrentOnboardingStepKind() === 'environment-mode' && !onboardingModeSelectionInFlight) {
     onboardingSelectedDetectionEnvironment = null
+    onboardingCameraCheckFailed = false
     clearOnboardingModeChoiceSelection()
     setOnboardingModeChoicesDisabled(false)
   }
@@ -2916,6 +2960,7 @@ async function handleOnboardingComplete() {
   if (onboardingNavigationBusy) return false
   try {
     await applyOnboardingDetectionEnvironmentChoice()
+    await applyOnboardingBackgroundGuardianChoice()
     return true
   } catch (err) {
     logger.warn('Failed to apply onboarding detection environment', err)
@@ -4851,7 +4896,14 @@ async function setup () {
   onboardingSkipBtn?.addEventListener('click', skipOnboardingPersonalizationStep)
 
   settings = await observeStartupStep('settings', '读取设置', loadSettings)
-  await observeStartupStep('detectionEnvironment', '检测环境检查', ensureUsableDetectionEnvironment)
+  // First-run onboarding owns camera/mode selection. Do not show startup camera
+  // fallback dialogs before the guide has had a chance to explain the choices.
+  const onboardingCompleted = await observeStartupStep('onboardingState', '读取新手向导状态', () => onboardingGuide.hasCompleted())
+  if (onboardingCompleted) {
+    await observeStartupStep('detectionEnvironment', '检测环境检查', ensureUsableDetectionEnvironment)
+  } else {
+    recordStartupEvent('检测环境检查已延后', '等待新手向导完成')
+  }
   debugModeEnabledAtLaunch = !!settings.debugMode
   applyDebugModeAtLaunch({
     enabled: debugModeEnabledAtLaunch,
@@ -4965,7 +5017,6 @@ async function setup () {
 
   // Startup invariant: first-run onboarding owns camera startup. Model warmup may
   // happen earlier, but normal auto-start must wait until the guide is done.
-  const onboardingCompleted = await observeStartupStep('onboardingState', '读取新手向导状态', () => onboardingGuide.hasCompleted())
   if (!onboardingCompleted) {
     await observeStartupStep('onboardingGuide', '新手向导流程', async () => {
       onboardingSessionActive = true

@@ -26,6 +26,9 @@ floatCard.addEventListener('dblclick', async (event) => {
 
 function getTipIcon(kind) {
   return {
+    'camera-active': '守',
+    'simplified-active': '简',
+    'camera-needed': '摄',
     overtime: '休',
     sit: '起',
     blink: '眼',
@@ -47,7 +50,7 @@ function renderHealthTip(tip) {
 }
 
 window.electronAPI.onFloatingData((payload) => {
-  const { blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode, modeLabel, present, personalTimersPaused } = payload
+  const { blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode, modeLabel, present, personalTimersPaused, runState } = payload
   const personalValue = value => personalTimersPaused ? '暂停' : value
   renderHealthTip(buildFloatingHealthTip(payload))
   blinkTimeEl.textContent = personalValue(formatDuration(blinkSeconds, 's'))
@@ -57,5 +60,6 @@ window.electronAPI.onFloatingData((payload) => {
   overtimeEl.textContent = formatDuration(overtime, 'm')
   const modeText = modeLabel || (mode === 'dnd' ? '勿扰' : '检测')
   const presenceText = present ? '有人' : '无人'
-  floatModeEl.textContent = `${modeText} · ${presenceText}`
+  const stateText = runState?.label || modeText
+  floatModeEl.textContent = `${stateText} · ${presenceText}`
 })

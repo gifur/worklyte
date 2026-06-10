@@ -99,6 +99,33 @@ describe('main view adapter', () => {
     expect(drinkTemplateSummaryEl.textContent).toBe('喝水模板：未学习')
   })
 
+  it('renders the background guardian status summary', () => {
+    const guardianStatus = createElementStub()
+    const guardianStatusTitle = createElementStub()
+    const guardianStatusDescription = createElementStub()
+    const guardianStatusMeta = createElementStub()
+    const view = createMainView({
+      elements: {
+        guardianStatus,
+        guardianStatusTitle,
+        guardianStatusDescription,
+        guardianStatusMeta
+      }
+    })
+
+    view.updateGuardianStatus({
+      kind: 'camera-active',
+      label: '摄像头守护中',
+      description: '正在本地通过摄像头判断状态，并在需要时提醒你。',
+      tone: 'positive'
+    })
+
+    expect(guardianStatusTitle.textContent).toBe('摄像头守护中')
+    expect(guardianStatusDescription.textContent).toBe('正在本地通过摄像头判断状态，并在需要时提醒你。')
+    expect(guardianStatusMeta.textContent).toBe('悬浮球优先展示状态')
+    expect(guardianStatus.dataset.tone).toBe('positive')
+  })
+
   it('applies compact status formatting through the generic status adapter', () => {
     const statusBlink = createElementStub()
     const view = createMainView({ elements: { statusBlink } })

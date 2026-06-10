@@ -21,6 +21,37 @@ export function buildFloatingHealthTip(payload = {}) {
   const sittingMinutes = numberOrDefault(payload.sittingMinutes, 0)
   const drinkMinutes = numberOrDefault(payload.drinkMinutes, 0)
   const overtime = numberOrDefault(payload.overtime, 0)
+  const runState = payload.runState || {}
+
+  if (runState.kind === 'camera-needed') {
+    return {
+      kind: 'camera-needed',
+      tone: runState.tone || 'warning',
+      title: runState.label || '需要开启摄像头',
+      message: runState.description || '摄像头没有运行，打开摄像头后才能继续做精准提醒。',
+      meta: payload.modeLabel || '摄像头模式'
+    }
+  }
+
+  if (runState.kind === 'paused') {
+    return {
+      kind: 'paused',
+      tone: runState.tone || 'neutral',
+      title: runState.label || '已暂停提醒',
+      message: runState.description || '当前处于暂停状态，健康提醒和状态判断先不打扰你。',
+      meta: payload.modeLabel || '已暂停'
+    }
+  }
+
+  if (runState.kind === 'away') {
+    return {
+      kind: 'away',
+      tone: runState.tone || 'neutral',
+      title: runState.label || '休息中',
+      message: runState.description || '现在像是离开了，回来后会继续看办公节奏。',
+      meta: '未在电脑前'
+    }
+  }
 
   if (payload.personalTimersPaused) {
     return {
@@ -83,10 +114,10 @@ export function buildFloatingHealthTip(payload = {}) {
   }
 
   return {
-    kind: 'steady',
-    tone: 'positive',
-    title: '状态还不错',
-    message: '现在节奏挺稳的，继续这样慢慢来。',
+    kind: runState.kind || 'steady',
+    tone: runState.tone || 'positive',
+    title: runState.label || '状态还不错',
+    message: runState.description || '现在节奏挺稳的，继续这样慢慢来。',
     meta: payload.modeLabel || '检测中'
   }
 }

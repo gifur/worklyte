@@ -2,6 +2,48 @@ import { describe, expect, it } from 'vitest'
 import { buildFloatingHealthTip } from '../src/lib/floating-health-tip.js'
 
 describe('floating health tip', () => {
+  it('lets camera-needed status override health reminders', () => {
+    const tip = buildFloatingHealthTip({
+      overtime: 90,
+      sittingMinutes: 60,
+      blinkSeconds: 90,
+      drinkMinutes: 40,
+      present: false,
+      runState: {
+        kind: 'camera-needed',
+        label: '需要开启摄像头',
+        description: '摄像头没有运行，打开摄像头后才能继续做精准提醒。',
+        tone: 'warning'
+      },
+      reminders: { sit: true, blink: true, drink: true },
+      thresholds: { sitTimeoutMin: 30, blinkTimeoutSec: 30, drinkTimeoutMin: 10 }
+    })
+
+    expect(tip.kind).toBe('camera-needed')
+    expect(tip.title).toBe('需要开启摄像头')
+  })
+
+  it('lets paused status override health reminders', () => {
+    const tip = buildFloatingHealthTip({
+      overtime: 90,
+      sittingMinutes: 60,
+      blinkSeconds: 90,
+      drinkMinutes: 40,
+      present: true,
+      runState: {
+        kind: 'paused',
+        label: '已暂停提醒',
+        description: '当前处于暂停状态，健康提醒和状态判断先不打扰你。',
+        tone: 'neutral'
+      },
+      reminders: { sit: true, blink: true, drink: true },
+      thresholds: { sitTimeoutMin: 30, blinkTimeoutSec: 30, drinkTimeoutMin: 10 }
+    })
+
+    expect(tip.kind).toBe('paused')
+    expect(tip.title).toBe('已暂停提醒')
+  })
+
   it('prioritizes supportive overtime wording when overtime is high', () => {
     const tip = buildFloatingHealthTip({
       overtime: 90,
@@ -42,10 +84,16 @@ describe('floating health tip', () => {
       blinkSeconds: 10,
       drinkMinutes: 2,
       present: true,
-      modeLabel: '检测'
+      modeLabel: '检测',
+      runState: {
+        kind: 'camera-active',
+        label: '摄像头守护中',
+        description: '正在本地通过摄像头判断状态，并在需要时提醒你。',
+        tone: 'positive'
+      }
     })
 
-    expect(tip.kind).toBe('steady')
-    expect(tip.title).toBe('状态还不错')
+    expect(tip.kind).toBe('camera-active')
+    expect(tip.title).toBe('摄像头守护中')
   })
 })

@@ -78,6 +78,17 @@
           <span data-icon="mainControlsMenuCollapsed"></span>
         </button>
       </section>
+      <section id="guardianStatus" class="guardian-status" aria-live="polite" data-tone="neutral">
+        <span class="guardian-status-icon" aria-hidden="true">
+          <span data-icon="detect"></span>
+        </span>
+        <span class="guardian-status-copy">
+          <span class="guardian-status-kicker">后台运行</span>
+          <strong id="guardianStatusTitle">检测中</strong>
+          <span id="guardianStatusDescription">Worklyte 会在后台持续关注办公节奏，需要时再提醒你。</span>
+        </span>
+        <span id="guardianStatusMeta" class="guardian-status-meta">悬浮球优先展示状态</span>
+      </section>
       <section id="mainControlsPanel" class="main-controls-panel hidden" aria-hidden="true">
         <div class="preference-list">
           <label class="preference-row">
@@ -998,12 +1009,25 @@
           </div>
           <h2 class="onboarding-title">引导完成</h2>
           <p class="onboarding-desc onboarding-desc-center">引导完成了。接下来就让 Worklyte 陪你慢慢把办公节奏调舒服一点，有想法也欢迎随时反馈。</p>
+          <label class="onboarding-background-row">
+            <span class="preference-icon preference-icon-primary" aria-hidden="true">
+              <span data-icon="checkCircle"></span>
+            </span>
+            <span class="preference-copy">
+              <span class="preference-title">开机后在后台运行</span>
+              <span class="preference-description">推荐开启。下次开机后自动运行，并先待在托盘里，通过悬浮球展示状态。</span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" id="onboardingBackgroundGuardian" checked />
+              <span class="switch-track"></span>
+            </span>
+          </label>
         </section>
       </div>
       <div class="onboarding-actions">
         <button id="onboardingPrevBtn" class="secondary" type="button">上一步</button>
         <span class="onboarding-action-spacer" aria-hidden="true"></span>
-        <button id="onboardingSkipBtn" class="secondary" type="button" hidden>暂时跳过</button>
+        <button id="onboardingSkipBtn" class="danger" type="button" hidden>切换精简模式</button>
         <button id="onboardingNextBtn" class="primary" type="button">下一步</button>
         <button id="onboardingCompleteBtn" class="primary" type="button" hidden>开始使用</button>
       </div>

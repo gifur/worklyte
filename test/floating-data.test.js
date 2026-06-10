@@ -8,6 +8,7 @@ describe('floating data payload', () => {
       currentMode: 'detect',
       modeLabel: '检测',
       isPresent: true,
+      visualDetectionRunning: true,
       lastBlinkTime: 1000,
       sittingStart: 2000,
       lastDrinkTime: 3000,
@@ -26,6 +27,11 @@ describe('floating data payload', () => {
       modeLabel: '检测',
       present: true,
       personalTimersPaused: false,
+      runState: {
+        kind: 'camera-active',
+        label: '摄像头守护中',
+        tone: 'positive'
+      },
       thresholds: { blinkTimeoutSec: 40, sitTimeoutMin: 25, drinkTimeoutMin: 20 },
       reminders: { blink: true, sit: false, drink: true }
     })
@@ -36,6 +42,7 @@ describe('floating data payload', () => {
       worktime: { dailyWorkTime: 30, dailyOvertime: 0 },
       currentMode: 'detect',
       isPresent: false,
+      visualDetectionRunning: true,
       lastBlinkTime: 1000,
       sittingStart: 2000,
       lastDrinkTime: 3000,
@@ -47,7 +54,11 @@ describe('floating data payload', () => {
       sittingMinutes: 0,
       drinkMinutes: 0,
       present: false,
-      personalTimersPaused: true
+      personalTimersPaused: true,
+      runState: {
+        kind: 'away',
+        label: '休息中'
+      }
     })
   })
 
@@ -66,6 +77,8 @@ describe('floating data payload', () => {
     expect(payload.personalTimersPaused).toBe(false)
     expect(payload.blinkSeconds).toBe(60)
     expect(payload.drinkMinutes).toBe(1)
+    expect(payload.runState.kind).toBe('simplified-active')
+    expect(payload.runState.label).toBe('精简模式运行中')
   })
 
   it('keeps personal timers paused in DND mode', () => {
@@ -81,5 +94,21 @@ describe('floating data payload', () => {
     expect(payload.personalTimersPaused).toBe(true)
     expect(payload.blinkSeconds).toBe(0)
     expect(payload.drinkMinutes).toBe(0)
+    expect(payload.runState.kind).toBe('paused')
+  })
+
+  it('reports camera-needed when camera mode has no running visual detection', () => {
+    const payload = buildFloatingDataPayload({
+      nightEnvironment: false,
+      currentMode: 'detect',
+      isPresent: false,
+      visualDetectionRunning: false
+    })
+
+    expect(payload.runState).toMatchObject({
+      kind: 'camera-needed',
+      label: '需要开启摄像头',
+      tone: 'warning'
+    })
   })
 })

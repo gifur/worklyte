@@ -231,6 +231,17 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     elements.toggleModeBtn.setAttribute?.('aria-disabled', String(delayActive))
   }
 
+  function updateGuardianStatus(runState = {}, { meta = '悬浮球优先展示状态' } = {}) {
+    const title = runState.label || '检测中'
+    const description = runState.description || 'Worklyte 会在后台持续关注办公节奏，需要时再提醒你。'
+    const tone = runState.tone || 'neutral'
+
+    setText(elements.guardianStatusTitle, title)
+    setText(elements.guardianStatusDescription, description)
+    setText(elements.guardianStatusMeta, meta)
+    setDataAttribute(elements.guardianStatus, 'tone', tone)
+  }
+
   function attachRefreshDiagnostics(handler) {
     elements.refreshDiagnosticsBtn?.addEventListener('click', handler)
   }
@@ -283,6 +294,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     setText,
     setStatus,
     updateMode,
+    updateGuardianStatus,
     attachRefreshDiagnostics,
     attachModeToggle,
     renderDiagnosticsDetails,
