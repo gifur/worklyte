@@ -174,6 +174,9 @@
       font-size: 0.72rem;
       line-height: 1.3;
     }
+    .float-row-wide {
+      grid-column: 1 / -1;
+    }
     .float-row span:first-child {
       opacity: 0.8;
       white-space: nowrap;
@@ -185,6 +188,24 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .float-worktime-values {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+    }
+    .float-value-pair {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .float-value-label {
+      color: rgba(255,255,255,0.68);
+      font-weight: 500;
     }
     .float-status {
       grid-column: 1 / -1;
@@ -214,8 +235,13 @@
         <div class="float-row"><span>未眨眼</span><span id="blinkTime" class="float-value">0.0s</span></div>
         <div class="float-row"><span>久坐</span><span id="sitTime" class="float-value">0.0m</span></div>
         <div class="float-row"><span>喝水</span><span id="drinkTime" class="float-value">0.0m</span></div>
-        <div class="float-row"><span>工作</span><span id="workTime" class="float-value">0.0m</span></div>
-        <div class="float-row"><span>加班</span><span id="overtime" class="float-value">0.0m</span></div>
+        <div class="float-row float-row-wide">
+          <span>工作时长</span>
+          <span class="float-worktime-values">
+            <span class="float-value-pair"><span class="float-value-label">正常</span><span id="workTime" class="float-value">0.0m</span></span>
+            <span class="float-value-pair"><span class="float-value-label">加班</span><span id="overtime" class="float-value">0.0m</span></span>
+          </span>
+        </div>
         <div class="float-status" id="floatMode">检测 · 有人</div>
       </div>
     </div>

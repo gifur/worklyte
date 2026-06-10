@@ -64,6 +64,14 @@ describe('main window configuration', () => {
     expect(mainJs).toContain('scheduleSilentStartupNotice()')
   })
 
+  it('uses background-aware floating window visibility on startup and state changes', () => {
+    expect(mainJs).toContain('function shouldShowFloatingWindowForCurrentState()')
+    expect(mainJs).toContain("!!store.get('showFloatingBallOnMain') || !mainWindow?.isVisible()")
+    expect(mainJs).toContain('updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())')
+    expect(mainJs).not.toContain("updateFloatingWindowVisibility(store.get('showFloatingBall') && store.get('showFloatingBallOnMain'))")
+    expect(mainJs).toContain("Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBallOnMain')")
+  })
+
   it('keeps preload event subscriptions disposable', () => {
     expect(preloadJs).toContain('function subscribe(channel, callback')
     expect(preloadJs).toContain('ipcRenderer.removeListener(channel, listener)')

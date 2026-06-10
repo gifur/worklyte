@@ -236,4 +236,4 @@ Used by `src/floating.js`:
 - `overtime`
 - `floatMode`
 
-The floating card defaults to a single health tip and keeps detailed timers in the expandable `float-details` surface. The drag behavior depends on `-webkit-app-region` styles. Visual refactors may change styling, but keep one draggable surface and keep interactive content `no-drag` where needed.
+The floating card defaults to a single health tip and keeps detailed timers in the expandable `float-details` surface. `workTime` and `overtime` are both work-duration counters and should remain grouped in the same "工作时长" row. The drag behavior depends on `-webkit-app-region` styles. Visual refactors may change styling, but keep one draggable surface and keep interactive content `no-drag` where needed.

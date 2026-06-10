@@ -471,6 +471,11 @@ function updateFloatingWindowVisibility(show) {
   }
 }
 
+function shouldShowFloatingWindowForCurrentState() {
+  return !!store.get('showFloatingBall') &&
+    (!!store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
+}
+
 function getFloatingMenuLabel() {
   return store.get('showFloatingBall') ? '隐藏悬浮球' : '显示悬浮球'
 }
@@ -480,7 +485,7 @@ function toggleFloatingWindowVisibility() {
   const next = !current
   store.set('showFloatingBall', next)
   logger.info(`tray toggle floating ball: ${current} -> ${next}`)
-  updateFloatingWindowVisibility(next)
+  updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
   rebuildTrayMenu()
 }
 
@@ -545,8 +550,7 @@ function showMainWindow() {
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
-  const showFloat = store.get('showFloatingBall') && store.get('showFloatingBallOnMain')
-  updateFloatingWindowVisibility(showFloat)
+  updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
 }
 
 function createTray() {
@@ -586,7 +590,7 @@ app.whenReady().then(async () => {
     createWindow();
     createTray();
     createFloatingWindow();
-    updateFloatingWindowVisibility(store.get('showFloatingBall') && store.get('showFloatingBallOnMain'))
+    updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
     scheduleSilentStartupNotice()
 
     dndManager = new DndManager(store)
@@ -599,8 +603,7 @@ app.whenReady().then(async () => {
     })
     dndManager.on('dndFinished', () => {
       logger.info('[MAIN] DND finished - restoring floating window visibility and restoring detect mode')
-      const showFloat = store.get('showFloatingBall') && (store.get('showFloatingBallOnMain') || !mainWindow?.isVisible())
-      updateFloatingWindowVisibility(showFloat)
+      updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
       if (mainWindow && mainWindow.webContents) {
         mainWindow.webContents.send('restore-detection', { source: 'system' })
       }
@@ -656,8 +659,11 @@ ipcMain.handle('set-settings', async (_event, settings) => {
   const previousMonitorDnd = !!store.get('monitorDnd')
   const normalized = mergeAndNormalizeSettings({ ...store.store, ...(settings || {}) }, DEFAULT_SETTINGS)
   store.set(normalized)
-  if (Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBall')) {
+  const floatingVisibilityChanged = Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBall') ||
+    Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBallOnMain')
+  if (floatingVisibilityChanged) {
     rebuildTrayMenu()
+    updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
   }
   // Handle auto-launch setting change
   if (Object.prototype.hasOwnProperty.call(settings || {}, 'autoStartOnBoot')) {
