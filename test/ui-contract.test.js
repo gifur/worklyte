@@ -162,27 +162,26 @@ describe('UI DOM contract', () => {
     ;[
       'onboardingCameraPreview',
       'onboardingCameraPlaceholder',
-      'onboardingCameraStatus',
-      'onboardingPrimaryFacePreview',
-      'onboardingPrimaryFacePlaceholder',
-      'onboardingPrimaryFaceStatus',
-      'onboardingDrinkTemplatePreview',
-      'onboardingDrinkTemplatePlaceholder',
-      'onboardingDrinkTemplateStatus'
+      'onboardingCameraStatus'
     ].forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     expect(indexHtml).toContain('data-onboarding-step')
     expect(indexHtml).toContain('欢迎使用 Worklyte')
     expect(indexHtml).toMatch(/<img\b(?=[^>]*\bsrc=["']\.\.\/assets\/app-icons\/icon\.ico["'])(?=[^>]*\bclass=["']onboarding-logo["'])[^>]*>/)
     expect(indexHtml).toContain('选择检测模式')
     expect(indexHtml).toContain('隐私安全说明')
-    expect(indexHtml).toContain('摄像头检测与回显')
-    expect(indexHtml).toContain('登记当前使用用户')
-    expect(indexHtml).toContain('录制喝水动作模板')
+    expect(indexHtml).toContain('摄像头检查与摆放')
+    expect(indexHtml).toContain('建议把摄像头放在正前方')
+    expect(indexHtml).toContain('onboarding-image-tip')
+    expect(indexHtml).toContain('onboarding-image-popover')
+    expect(indexHtml).toContain('../assets/tuorial_camrea_pos.jpg')
+    expect(indexHtml).not.toContain('核心功能一览')
+    expect(indexHtml).not.toContain('登记当前使用用户')
+    expect(indexHtml).not.toContain('录制喝水动作模板')
     expect(indexHtml).toContain('data-onboarding-kind="environment-mode"')
     expect(indexHtml).toContain('data-onboarding-kind="camera-check"')
-    expect(indexHtml).toContain('data-onboarding-kind="primary-face"')
-    expect(indexHtml).toContain('data-onboarding-kind="drink-template"')
-    expect(indexHtml.indexOf('核心功能一览')).toBeLessThan(indexHtml.indexOf('选择检测模式'))
+    expect(indexHtml).not.toContain('data-onboarding-kind="primary-face"')
+    expect(indexHtml).not.toContain('data-onboarding-kind="drink-template"')
+    expect(indexHtml.indexOf('欢迎使用 Worklyte')).toBeLessThan(indexHtml.indexOf('选择检测模式'))
     expect(indexHtml.indexOf('选择检测模式')).toBeLessThan(indexHtml.indexOf('隐私安全说明'))
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
@@ -558,26 +557,21 @@ describe('UI DOM contract', () => {
     expect(legacyCss).toContain('aspect-ratio: var(--onboarding-preview-aspect);')
     expect(legacyCss).toContain('width: min(100%, var(--onboarding-preview-width));')
     expect(legacyCss).toContain('object-fit: contain;')
+    expect(legacyCss).toContain('.onboarding-image-tip')
+    expect(legacyCss).toContain('.onboarding-image-popover')
+    expect(legacyCss).toContain('.onboarding-image-tip:hover .onboarding-image-popover')
+    expect(legacyCss).toContain('.onboarding-image-tip:focus-visible .onboarding-image-popover')
     expect(legacyCss).toContain('@media (max-height: 820px)')
     expect(rendererJs).toContain('function updateOnboardingPreviewAspect(preview)')
     expect(rendererJs).toContain('preview.videoWidth || video?.videoWidth')
     expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-aspect'")
     expect(rendererJs).toContain("frame.style.setProperty('--onboarding-preview-width'")
     expect(rendererJs).toContain('onboardingNavigationBusy')
-    expect(rendererJs).toContain('enterPrimaryFaceOnboardingStep')
     expect(rendererJs).toContain('startCamera({ startDetection: false })')
-    expect(rendererJs).toContain('waitForDetectionLoopActive')
-    expect(rendererJs).toContain('正在准备喝水动作采集模块...')
-    expect(rendererJs).toContain('喝水动作采集模块暂未就绪，请稍后重试')
-    expect(rendererJs).toContain('正在进入登记当前使用用户，请稍候...')
-    expect(rendererJs).toContain('void syncOnboardingPreview(onboardingPrimaryFacePreview, onboardingPrimaryFacePlaceholder)')
-    expect(rendererJs).toContain('正在准备登记当前使用用户，请稍候...')
-    expect(rendererJs).toContain('系统会在拍照时识别人脸')
-    expect(rendererJs).toContain('正在拍照并生成当前用户特征，请保持头部稳定，不要离开画面...')
+    expect(rendererJs).not.toContain('return enterPrimaryFaceOnboardingStep({ goToStep })')
+    expect(rendererJs).toContain("selectOnboardingDetectionEnvironment('night')")
     expect(legacyCss).toContain('.onboarding-step-status.loading')
     expect(legacyCss).toContain('@keyframes onboarding-status-spin')
-    expect(faceLockJs).toContain('face-api descriptor detection')
-    expect(rendererJs).toContain('现在可以正常活动头部')
   })
 
   it('keeps main page guidance controls noticeable and reachable', () => {

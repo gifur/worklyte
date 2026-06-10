@@ -321,12 +321,6 @@ const onboardingSteps = Array.from(document.querySelectorAll('[data-onboarding-s
 const onboardingCameraPreview = document.getElementById('onboardingCameraPreview')
 const onboardingCameraPlaceholder = document.getElementById('onboardingCameraPlaceholder')
 const onboardingCameraStatus = document.getElementById('onboardingCameraStatus')
-const onboardingPrimaryFacePreview = document.getElementById('onboardingPrimaryFacePreview')
-const onboardingPrimaryFacePlaceholder = document.getElementById('onboardingPrimaryFacePlaceholder')
-const onboardingPrimaryFaceStatus = document.getElementById('onboardingPrimaryFaceStatus')
-const onboardingDrinkTemplatePreview = document.getElementById('onboardingDrinkTemplatePreview')
-const onboardingDrinkTemplatePlaceholder = document.getElementById('onboardingDrinkTemplatePlaceholder')
-const onboardingDrinkTemplateStatus = document.getElementById('onboardingDrinkTemplateStatus')
 
 const mainView = createMainView({
   elements: {
@@ -1237,13 +1231,10 @@ const appearanceSampleCtx = appearanceSampleCanvas.getContext('2d', { willReadFr
 
 const motionActivityTracker = createMotionActivityTracker()
 const detectionScheduler = createDetectionScheduler()
-let lastOnboardingPersonalizationRefreshAt = 0
 let onboardingCompleteReturnStep = null
 let onboardingSessionActive = false
 let onboardingSelectedDetectionEnvironment = null
 let onboardingNavigationBusy = false
-let onboardingPrimaryFaceLockInProgress = false
-let onboardingPrimaryFaceStatusHoldUntil = 0
 
 const diagnosticsUI = createDiagnosticsUI({
   diagnosticEls: mainView.diagnosticEls,
@@ -2574,10 +2565,6 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   refreshSettingsAvailability()
 }
 
-function getOnboardingStepIndex(kind) {
-  return onboardingSteps.findIndex(step => step?.dataset?.onboardingKind === kind)
-}
-
 function getCurrentOnboardingStepKind() {
   return onboardingSteps[onboardingGuide?.getCurrentStep?.()]?.dataset?.onboardingKind || ''
 }
@@ -2655,15 +2642,6 @@ async function applyOnboardingDetectionEnvironmentChoice() {
   await setDetectionEnvironmentAndSync(detectionEnvironment, { reason: 'onboarding-complete' })
 }
 
-function setOnboardingPrimaryFaceStatus(message, tone = '', { holdMs = 0 } = {}) {
-  setOnboardingStepStatus(onboardingPrimaryFaceStatus, message, tone)
-  onboardingPrimaryFaceStatusHoldUntil = holdMs > 0 ? Date.now() + holdMs : 0
-}
-
-function shouldPreserveOnboardingPrimaryFaceStatus(now = Date.now()) {
-  return onboardingPrimaryFaceLockInProgress || now < onboardingPrimaryFaceStatusHoldUntil
-}
-
 function setButtonVariant(button, variant) {
   if (!button) return
   button.classList.toggle('primary', variant === 'primary')
@@ -2727,16 +2705,6 @@ function getOnboardingPreviewTargets() {
       kind: 'camera-check',
       preview: onboardingCameraPreview,
       placeholder: onboardingCameraPlaceholder
-    },
-    {
-      kind: 'primary-face',
-      preview: onboardingPrimaryFacePreview,
-      placeholder: onboardingPrimaryFacePlaceholder
-    },
-    {
-      kind: 'drink-template',
-      preview: onboardingDrinkTemplatePreview,
-      placeholder: onboardingDrinkTemplatePlaceholder
     }
   ]
 }
@@ -2753,43 +2721,10 @@ function syncOnboardingPreviews() {
 }
 
 function getOnboardingPersonalizationState() {
-  const groups = getDrinkTemplateGroups()
   return {
     cameraRunning: Boolean(video?.srcObject),
-    cameraReady: Boolean(video?.srcObject && video.readyState >= 2),
-    hasCameras: Boolean(cameraSelect?.options?.length),
-    detectionRunning: currentMode === 'detect' && isDetectionLoopActive(),
-    faceDetected: Boolean(currentFaceLandmarks),
-    primaryFaceRegistered: faceLock.isFaceApiDescriptorPayload(primaryFace),
-    drinkPositiveCount: groups.positiveCount
+    hasCameras: Boolean(cameraSelect?.options?.length)
   }
-}
-
-function getOnboardingDrinkActionLabel() {
-  if (drinkTrainingActive) return '完成录制'
-  if (drinkTrainingTimers.length > 0) return '准备中...'
-  const count = getDrinkTemplateGroups().positiveCount
-  return count > 0 ? `开始录制（${count}）` : '开始录制'
-}
-
-function updateOnboardingDrinkTemplateActionLabel() {
-  if (getCurrentOnboardingStepKind() === 'drink-template' && onboardingNextBtn) {
-    onboardingNextBtn.textContent = getOnboardingDrinkActionLabel()
-    onboardingNextBtn.disabled = drinkTrainingTimers.length > 0 && !drinkTrainingActive
-  }
-}
-
-function isDrinkTemplateOnboardingStepActive() {
-  return getCurrentOnboardingStepKind() === 'drink-template'
-}
-
-function isDrinkTemplateOnboardingStatusBusy() {
-  return isDrinkTemplateOnboardingStepActive() && (drinkTrainingActive || drinkTrainingTimers.length > 0)
-}
-
-function setOnboardingDrinkTemplateStatus(message, tone = '') {
-  if (!isDrinkTemplateOnboardingStepActive()) return
-  setOnboardingStepStatus(onboardingDrinkTemplateStatus, message, tone)
 }
 
 function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
@@ -2798,28 +2733,18 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   syncOnboardingPreviews()
 
   if (onboardingSkipBtn) {
-    const skipVisible = ['environment-mode', 'camera-check', 'primary-face', 'drink-template'].includes(kind)
+    const skipVisible = ['environment-mode', 'camera-check'].includes(kind)
     onboardingSkipBtn.hidden = !skipVisible
-    onboardingSkipBtn.disabled = (kind === 'drink-template' && (drinkTrainingActive || drinkTrainingTimers.length > 0)) ||
-      (kind === 'primary-face' && onboardingPrimaryFaceLockInProgress)
-    const skipIsNextAction = (kind === 'primary-face' && state.primaryFaceRegistered) ||
-      (kind === 'drink-template' && state.drinkPositiveCount > 0)
-    onboardingSkipBtn.textContent = skipIsNextAction ? '下一步' : '暂时跳过'
-    onboardingSkipBtn.closest?.('.onboarding-actions')?.classList.toggle('onboarding-actions-skip-last', skipVisible && skipIsNextAction)
+    onboardingSkipBtn.disabled = false
+    onboardingSkipBtn.textContent = '暂时跳过'
+    onboardingSkipBtn.closest?.('.onboarding-actions')?.classList.toggle('onboarding-actions-skip-last', false)
   }
-  const shouldPromoteSkipAction = kind === 'primary-face' && state.primaryFaceRegistered
-  setButtonVariant(onboardingNextBtn, shouldPromoteSkipAction ? 'secondary' : 'primary')
-  setButtonVariant(onboardingSkipBtn, shouldPromoteSkipAction ? 'primary' : 'secondary')
+  setButtonVariant(onboardingNextBtn, 'primary')
+  setButtonVariant(onboardingSkipBtn, 'secondary')
   if (onboardingNextBtn) {
     onboardingNextBtn.disabled = false
     if (kind === 'camera-check') {
       onboardingNextBtn.textContent = state.cameraRunning ? '下一步' : '开启摄像头'
-    } else if (kind === 'primary-face') {
-      onboardingNextBtn.textContent = '拍照锁定'
-      onboardingNextBtn.disabled = onboardingPrimaryFaceLockInProgress
-    } else if (kind === 'drink-template') {
-      onboardingNextBtn.textContent = getOnboardingDrinkActionLabel()
-      onboardingNextBtn.disabled = drinkTrainingTimers.length > 0 && !drinkTrainingActive
     } else {
       onboardingNextBtn.textContent = '下一步'
     }
@@ -2836,24 +2761,6 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
     } else {
       setOnboardingStepStatus(onboardingCameraStatus, '找到摄像头了，点击“开启摄像头”看看画面')
     }
-  } else if (kind === 'primary-face') {
-    if (shouldPreserveOnboardingPrimaryFaceStatus()) return
-    if (!state.cameraRunning) {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '未打开摄像头，请回到上一步开启摄像头', 'error')
-    } else if (state.primaryFaceRegistered) {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '当前使用用户已锁定，可以重新拍照锁定，也可以直接进入下一步', 'positive')
-    } else if (!state.detectionRunning) {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头已开启，可以拍照锁定当前使用用户。系统会在拍照时识别人脸')
-    } else if (!state.faceDetected) {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '摄像头打开了，但还没看到人脸。正对摄像头后再拍照锁定。')
-    } else {
-      setOnboardingStepStatus(onboardingPrimaryFaceStatus, '看到人脸了，可以拍照锁定当前用户。')
-    }
-  } else if (kind === 'drink-template') {
-    if (isDrinkTemplateOnboardingStatusBusy()) return
-    const countText = state.drinkPositiveCount > 0 ? `已录制 ${state.drinkPositiveCount} 个正向样本。` : '尚未录制正向样本，'
-    const cameraText = state.cameraRunning ? '请保持脸部、手部和水杯在画面内' : '未打开摄像头，请回到摄像头步骤开启后再录制'
-    setOnboardingStepStatus(onboardingDrinkTemplateStatus, `${countText}${cameraText}`, state.drinkPositiveCount > 0 ? 'positive' : '')
   }
   applyOnboardingNavigationBusyState()
 }
@@ -2885,72 +2792,6 @@ async function startOnboardingCamera() {
   }
 }
 
-async function lockPrimaryFaceFromOnboarding() {
-  const hadRegisteredFace = faceLock.isFaceApiDescriptorPayload(primaryFace)
-  setOnboardingNavigationBusy(true)
-  onboardingPrimaryFaceLockInProgress = true
-  updateOnboardingPersonalizationUI({ preserveStatus: true })
-  setOnboardingPrimaryFaceStatus(
-    hadRegisteredFace
-      ? '正在重新拍照并更新当前用户特征，请保持头部稳定，不要离开画面...'
-      : '正在拍照并生成当前用户特征，请保持头部稳定，不要离开画面...',
-    'loading',
-    { holdMs: 10000 }
-  )
-  try {
-    await lockPrimaryFaceFromCurrentFrame()
-    const lockedAt = new Date().toLocaleTimeString()
-    const message = hadRegisteredFace
-      ? `当前使用用户已重新锁定（${lockedAt}），新的脸部特征已覆盖旧记录。现在可以正常活动头部。`
-      : `当前使用用户锁定成功（${lockedAt}）。现在可以正常活动头部。`
-    setOnboardingPrimaryFaceStatus(message, 'positive', { holdMs: 8000 })
-    showTimedStatusMessage(hadRegisteredFace ? '当前使用用户已重新锁定' : '当前使用用户锁定成功', 'positive', 2500)
-  } catch (err) {
-    logger.warn('Onboarding primary face lock failed', err)
-    setOnboardingPrimaryFaceStatus(getErrorMessage(err), 'error', { holdMs: 6000 })
-  } finally {
-    onboardingPrimaryFaceLockInProgress = false
-    setOnboardingNavigationBusy(false)
-    updateOnboardingPersonalizationUI({ preserveStatus: true })
-  }
-}
-
-async function recordDrinkTemplateFromOnboarding() {
-  if (drinkTrainingActive) {
-    await finishDrinkActionTraining('manual')
-    updateOnboardingPersonalizationUI({ preserveStatus: true })
-    return
-  }
-  setOnboardingDrinkTemplateStatus('正在准备喝水动作录制，请保持脸部、手部和水杯在画面内。')
-  const result = await beginDrinkActionTemplateTraining({ mode: 'append', kind: 'positive' })
-  if (result?.error) {
-    setOnboardingDrinkTemplateStatus(result.error, 'error')
-  } else if (result?.started) {
-    setOnboardingDrinkTemplateStatus('录制即将开始。请按平时习惯喝一口水，完成后可点击“完成录制”。')
-  }
-  updateOnboardingPersonalizationUI({ preserveStatus: true })
-}
-
-async function enterPrimaryFaceOnboardingStep({ goToStep }) {
-  const primaryStep = getOnboardingStepIndex('primary-face')
-  if (primaryStep < 0) return true
-
-  setOnboardingNavigationBusy(true)
-  if (onboardingNextBtn) onboardingNextBtn.textContent = '处理中...'
-  setOnboardingStepStatus(onboardingCameraStatus, '正在进入登记当前使用用户，请稍候...', 'loading')
-  try {
-    await waitForNextFrame()
-    goToStep(primaryStep)
-    setOnboardingStepStatus(onboardingPrimaryFaceStatus, '正在准备登记当前使用用户，请稍候...', 'loading')
-    void syncOnboardingPreview(onboardingPrimaryFacePreview, onboardingPrimaryFacePlaceholder)
-    await waitForNextFrame()
-  } finally {
-    setOnboardingNavigationBusy(false)
-    updateOnboardingPersonalizationUI()
-  }
-  return false
-}
-
 async function handleOnboardingNext({ currentStepEl, goToStep }) {
   if (onboardingNavigationBusy) return false
   const kind = currentStepEl?.dataset?.onboardingKind
@@ -2959,16 +2800,8 @@ async function handleOnboardingNext({ currentStepEl, goToStep }) {
     return true
   }
   if (kind === 'camera-check') {
-    if (video?.srcObject) return enterPrimaryFaceOnboardingStep({ goToStep })
+    if (video?.srcObject) return true
     await startOnboardingCamera()
-    return false
-  }
-  if (kind === 'primary-face') {
-    await lockPrimaryFaceFromOnboarding()
-    return false
-  }
-  if (kind === 'drink-template') {
-    await recordDrinkTemplateFromOnboarding()
     return false
   }
   return true
@@ -3000,14 +2833,6 @@ async function handleOnboardingComplete() {
   }
 }
 
-function refreshOnboardingPersonalizationUIThrottled(now = Date.now()) {
-  if (!onboardingGuideEl || onboardingGuideEl.hidden) return
-  if (!['primary-face', 'drink-template'].includes(getCurrentOnboardingStepKind())) return
-  if (now - lastOnboardingPersonalizationRefreshAt < 500) return
-  lastOnboardingPersonalizationRefreshAt = now
-  updateOnboardingPersonalizationUI()
-}
-
 function skipOnboardingPersonalizationStep() {
   if (onboardingNavigationBusy) return
   const kind = getCurrentOnboardingStepKind()
@@ -3016,13 +2841,7 @@ function skipOnboardingPersonalizationStep() {
     onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
     onboardingGuide.goToLastStep()
   } else if (kind === 'camera-check') {
-    onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
-    onboardingGuide.goToLastStep()
-  } else if (kind === 'primary-face') {
-    const drinkStep = getOnboardingStepIndex('drink-template')
-    if (drinkStep >= 0) onboardingGuide.goToStep(drinkStep)
-    else onboardingGuide.goToLastStep()
-  } else if (kind === 'drink-template') {
+    selectOnboardingDetectionEnvironment('night')
     onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
     onboardingGuide.goToLastStep()
   }
@@ -3145,7 +2964,6 @@ async function onFaceResults(results) {
 
   if (!shouldProcessFaceFrame) {
     currentFaceLandmarks = null
-    refreshOnboardingPersonalizationUIThrottled(now)
     updateFaceSittingSignal(null, now)
     if (!hasFace && !settings.presenceStateStabilization) {
       const now = Date.now()
@@ -3157,7 +2975,6 @@ async function onFaceResults(results) {
     return
   }
   currentFaceLandmarks = landmarks
-  refreshOnboardingPersonalizationUIThrottled(now)
   // 有人
   if (!presenceCommittedThisFrame) {
     updatePresence(true)
@@ -4125,7 +3942,6 @@ function updateDrinkTemplateStatusUI() {
     : '未学习喝水动作模板'
   mainView.setDrinkTemplateStatus(text)
   if (resetDrinkActionTemplatesBtn) resetDrinkActionTemplatesBtn.disabled = groups.totalCount === 0 || drinkTrainingActive
-  updateOnboardingDrinkTemplateActionLabel()
   updateSetupGuidanceUI()
 }
 
@@ -4276,10 +4092,8 @@ async function finishDrinkActionTraining(reason = 'manual') {
   if (sequence.length < minFrames) {
     const failureText = `学习失败：${getDrinkTrainingFailureAdvice(sequence.length, minFrames, drinkPendingTemplateKind)}`
     showTimedStatusMessage(failureText, 'error', 3000)
-    setOnboardingDrinkTemplateStatus(failureText, 'error')
     logger.warn('[DRINK-ML] Training failed: insufficient frames', { frames: sequence.length, reason })
     drinkTrainingSamples = []
-    updateOnboardingPersonalizationUI({ preserveStatus: true })
     return
   }
   const previousTemplates = drinkPendingTemplateMode === 'replace' ? [] : drinkActionTemplates.slice()
@@ -4288,10 +4102,8 @@ async function finishDrinkActionTraining(reason = 'manual') {
     if (!quality.ok) {
       const failureText = `学习失败：${quality.advice}`
       showTimedStatusMessage(failureText, 'error', 6000)
-      setOnboardingDrinkTemplateStatus(failureText, 'error')
       logger.warn('[DRINK-ML] Training failed: low-quality positive sample', { frames: sequence.length, reason, advice: quality.advice })
       drinkTrainingSamples = []
-      updateOnboardingPersonalizationUI({ preserveStatus: true })
       return
     }
   }
@@ -4324,8 +4136,6 @@ async function finishDrinkActionTraining(reason = 'manual') {
     ? `防误判样本录入完成：${sequence.length} 帧，当前 ${savedGroups.negativeCount} 个防误判样本。${successAdvice}`
     : `喝水动作学习完成：${sequence.length} 帧，当前 ${savedGroups.positiveCount} 个喝水模板。${successAdvice}`
   showTimedStatusMessage(successText, isNegativeTemplate ? 'negative' : 'positive', successAdvice ? 5000 : 2500)
-  setOnboardingDrinkTemplateStatus(successText, isNegativeTemplate ? '' : 'positive')
-  updateOnboardingPersonalizationUI({ preserveStatus: true })
   logger.info('[DRINK-ML] Saved drink action template', {
     frames: sequence.length,
     positiveCount: savedGroups.positiveCount,
@@ -4347,11 +4157,9 @@ function startDrinkActionRecording() {
   if (isNegativeTemplate) {
     const recordingText = '开始录制防误判样本：请把手靠近脸、托腮或摸嘴、挠颈，但不要拿杯子、不要喝水；完成后可点击“完成录制”'
     showStatusMessage(recordingText, 'negative')
-    setOnboardingDrinkTemplateStatus(recordingText)
   } else {
     const recordingText = '开始录制喝水动作，请正常喝一口水；完成后可点击“完成录制”'
     showStatusMessage(recordingText, 'positive')
-    setOnboardingDrinkTemplateStatus(recordingText)
   }
 
   const durationMs = settings.drinkTrainingDurationMs || DEFAULTS.drinkTrainingDurationMs
@@ -4363,11 +4171,9 @@ function startDrinkActionRecording() {
       if (isNegativeTemplate) {
         const recordingText = `正在录制防误判样本，还剩约 ${remaining} 秒；保持手靠脸但不要喝水，可点击“完成录制”提前结束`
         showStatusMessage(recordingText, 'negative')
-        setOnboardingDrinkTemplateStatus(recordingText)
       } else {
         const recordingText = `正在录制喝水动作，还剩约 ${remaining} 秒；可点击“完成录制”提前结束`
         showStatusMessage(recordingText, 'positive')
-        setOnboardingDrinkTemplateStatus(recordingText)
       }
     }, elapsed))
   }
@@ -4385,28 +4191,23 @@ async function beginDrinkActionTemplateTraining({ mode = 'append', kind = 'posit
   if (!video?.srcObject || video.readyState < 2) {
     const errorText = '请先开启摄像头，再学习喝水动作'
     showTimedStatusMessage(errorText, 'positive', 2000)
-    setOnboardingDrinkTemplateStatus(errorText, 'error')
     return { started: false, error: errorText }
   }
   showStatusMessage('正在加载喝水动作学习模型...')
-  setOnboardingDrinkTemplateStatus('正在加载喝水动作学习模型...')
   const holisticModel = await ensureHolisticModelLoaded()
   if (!holisticModel) {
     const errorText = '喝水动作学习模型不可用：请确认本地 Holistic 模型文件已下载完整'
     showTimedStatusMessage(errorText, 'error', 3000)
-    setOnboardingDrinkTemplateStatus(errorText, 'error')
     return { started: false, error: errorText }
   }
   if (!isDetectionLoopActive()) {
     showStatusMessage('正在准备喝水动作采集模块...')
-    setOnboardingDrinkTemplateStatus('正在准备喝水动作采集模块...', 'loading')
     const { faceMesh: loadedFaceMesh } = await ensureCoreDetectionModelsLoaded()
     if (loadedFaceMesh) startDetectionLoop()
     const detectionReady = await waitForDetectionLoopActive()
     if (!detectionReady) {
       const errorText = '喝水动作采集模块暂未就绪，请稍后重试'
       showTimedStatusMessage(errorText, 'error', 3000)
-      setOnboardingDrinkTemplateStatus(errorText, 'error')
       return { started: false, error: errorText }
     }
   }
@@ -4425,11 +4226,9 @@ async function beginDrinkActionTemplateTraining({ mode = 'append', kind = 'posit
       if (drinkPendingTemplateKind === 'negative') {
         const prepareText = `准备录制防误判样本，${remaining} 秒后开始；请做手靠脸/托腮/摸嘴/挠颈等动作，但不要拿杯子喝水`
         showStatusMessage(prepareText, 'negative')
-        setOnboardingDrinkTemplateStatus(prepareText)
       } else {
         const prepareText = `准备喝水动作，${remaining} 秒后开始录制`
         showStatusMessage(prepareText, 'positive')
-        setOnboardingDrinkTemplateStatus(prepareText)
       }
     }, delay))
   }

@@ -2186,9 +2186,56 @@ select:focus-visible {
 .onboarding-camera-image {
   display: block;
   width: 100%;
-  max-height: min(320px, 38vh);
+  max-height: min(260px, 34vh);
   object-fit: contain;
   border-radius: var(--radius);
+}
+
+.onboarding-image-tip {
+  position: relative;
+  display: inline-block;
+  color: hsl(var(--primary));
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+  outline: none;
+}
+
+.onboarding-image-tip:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.18);
+}
+
+.onboarding-image-popover {
+  position: absolute;
+  right: -12px;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  width: min(300px, 72vw);
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-popover);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.onboarding-image-tip:hover .onboarding-image-popover,
+.onboarding-image-tip:focus-visible .onboarding-image-popover,
+.onboarding-image-tip:focus-within .onboarding-image-popover {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.onboarding-image-popover .onboarding-camera-image {
+  max-height: none;
 }
 
 .onboarding-preview-frame {
@@ -2365,7 +2412,7 @@ select:focus-visible {
   }
 
   .onboarding-camera-image {
-    max-height: min(280px, 34vh);
+    max-height: min(240px, 30vh);
   }
 
   .onboarding-step-status {

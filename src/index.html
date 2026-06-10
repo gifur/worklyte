@@ -950,37 +950,6 @@
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
           <p class="onboarding-desc">Worklyte 会提醒你眨眨眼、喝点水、起来动动，也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
         </section>
-        <section class="onboarding-step" data-onboarding-step hidden>
-          <h2 class="onboarding-title">核心功能一览</h2>
-          <p class="onboarding-desc">Worklyte 有几类常用提醒，也能适配不同办公场景：</p>
-          <div class="onboarding-feature-grid">
-            <div class="onboarding-feature">
-              <span class="onboarding-feature-icon" aria-hidden="true">
-                <span data-icon="detect"></span>
-              </span>
-              <span><strong>眨眼提醒</strong><small>缓解眼部疲劳</small></span>
-            </div>
-            <div class="onboarding-feature">
-              <span class="onboarding-feature-icon" aria-hidden="true">
-                <span data-icon="drink"></span>
-              </span>
-              <span><strong>喝水提醒</strong><small>及时补充水分</small></span>
-            </div>
-            <div class="onboarding-feature">
-              <span class="onboarding-feature-icon" aria-hidden="true">
-                <span data-icon="rest"></span>
-              </span>
-              <span><strong>憩息提醒</strong><small>定时起身活动</small></span>
-            </div>
-            <div class="onboarding-feature">
-              <span class="onboarding-feature-icon" aria-hidden="true">
-                <span data-icon="chart"></span>
-              </span>
-              <span><strong>时长统计</strong><small>记录工作与加班</small></span>
-            </div>
-          </div>
-          <p class="onboarding-desc onboarding-desc-compact">支持勿扰、延后监测、后台静默运行等模式，使用更为随心</p>
-        </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="environment-mode" hidden>
           <h2 class="onboarding-title">选择检测模式</h2>
           <p class="onboarding-desc">Worklyte 根据是否使用摄像头，设计两种模式：</p>
@@ -1013,37 +982,14 @@
           <h2 class="onboarding-title">隐私安全说明</h2>
           <p class="onboarding-desc">摄像头模式将会依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用</p>
         </section>
-        <section class="onboarding-step" data-onboarding-step hidden>
-          <h2 class="onboarding-title">摄像头建议安装位置</h2>
-          <p class="onboarding-desc">为了识别得更准，建议把摄像头放在正前方。下面这些摆放方式，选一种就行：</p>
-          <img class="onboarding-camera-image" src="../assets/tuorial_camrea_pos.jpg" alt="摄像头建议安装在用户正前方的示意图" />
-        </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="camera-check" hidden>
-          <h2 class="onboarding-title">摄像头检测与回显</h2>
-          <p class="onboarding-desc">如果摄像头已经接好，也按示意放好了，接下来先试一下能不能正常打开。不想现在处理的话，也可以先跳过。</p>
+          <h2 class="onboarding-title">摄像头检查与摆放</h2>
+          <p class="onboarding-desc">建议把摄像头放在正前方（<span class="onboarding-image-tip" tabindex="0" aria-label="查看摄像头摆放示意图">如图<span class="onboarding-image-popover" aria-hidden="true"><img class="onboarding-camera-image" src="../assets/tuorial_camrea_pos.jpg" alt="摄像头建议安装在用户正前方的示意图" /></span></span>），能看到脸部和上半身时识别更稳定。</p>
           <div class="onboarding-preview-frame">
             <video id="onboardingCameraPreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
             <div id="onboardingCameraPlaceholder" class="onboarding-preview-placeholder">等待摄像头开启</div>
           </div>
           <div id="onboardingCameraStatus" class="onboarding-step-status" role="status"></div>
-        </section>
-        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="primary-face" hidden>
-          <h2 class="onboarding-title">登记当前使用用户</h2>
-          <p class="onboarding-desc">可以登记当前使用者，后续统计会优先识别你本人</br>多人办公时会更稳，避免把同事或路人计入你的健康统计。不想现在锁定的话，之后也能在设置里处理</p>
-          <div class="onboarding-preview-frame">
-            <video id="onboardingPrimaryFacePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
-            <div id="onboardingPrimaryFacePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
-          </div>
-          <div id="onboardingPrimaryFaceStatus" class="onboarding-step-status" role="status"></div>
-        </section>
-        <section class="onboarding-step" data-onboarding-step data-onboarding-kind="drink-template" hidden>
-          <h2 class="onboarding-title">录制喝水动作模板</h2>
-          <p class="onboarding-desc">录一下喝水动作后，Worklyte 会更容易认出你真的在喝水</br>建议录 1-3 个常见动作，比如不同速度、方向或水杯，作为<span class="onboarding-emphasis-blue">正向样本</span>。不想现在录的话，之后也能再设置</p>
-          <div class="onboarding-preview-frame">
-            <video id="onboardingDrinkTemplatePreview" class="onboarding-camera-preview" autoplay playsinline muted></video>
-            <div id="onboardingDrinkTemplatePlaceholder" class="onboarding-preview-placeholder">等待摄像头回显</div>
-          </div>
-          <div id="onboardingDrinkTemplateStatus" class="onboarding-step-status" role="status"></div>
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="complete" hidden>
           <div class="onboarding-success" aria-hidden="true">
