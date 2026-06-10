@@ -49,6 +49,11 @@ const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
 const STARTUP_OVERLAY_POLL_MS = 100
 const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
 const ONBOARDING_MODE_SELECTION_DELAY_MS = 150
+const NIGHT_REMINDER_SNOOZE_MINUTES = Object.freeze({
+  eyeRestReminder: 5,
+  drinkReminder: 10,
+  inputReminder: 15
+})
 
 const startupOverlay = document.getElementById('startupOverlay')
 const video = document.getElementById('video')
@@ -136,6 +141,7 @@ let currentStartupOverlay = startupOverlay
 const STARTUP_ENVIRONMENT_FALLBACK_COUNTDOWN_SEC = 10
 let startupDetectionEnvironmentFallbackDeclined = false
 let suppressStartupNoCameraDialog = false
+let visualDetectionUnavailableNoticeShown = false
 const CAMERA_TOGGLE_CAMERA_ICON = ICONS.camera
 const CAMERA_TOGGLE_REFRESH_ICON = ICONS.cameraRefresh
 
@@ -591,10 +597,11 @@ async function revealVideoPaneForCalibration(reason = 'calibration') {
       detectionScheduler.markUserOperation(Date.now())
       motionActivityTracker.markActive(Date.now())
       await startCamera()
+      visualDetectionUnavailableNoticeShown = false
       return true
     } catch (err) {
       logger.warn(`Failed to open camera for ${reason}`, err)
-      applyUnavailableVisualDetectionState()
+      applyUnavailableVisualDetectionState({ notify: true })
       restoreVideoVisibility()
       return false
     }
@@ -626,7 +633,28 @@ function consumePausedActivityAccounting(now = Date.now()) {
   lastPresenceChangeTime = now
 }
 
-function applyUnavailableVisualDetectionState() {
+function showVisualDetectionUnavailableNotice() {
+  if (visualDetectionUnavailableNoticeShown || isNightEnvironment() || isOnboardingSessionActive()) return
+  visualDetectionUnavailableNoticeShown = true
+  void notifyReminder('Worklyte', '摄像头没有运行，精准提醒暂不可用。', null, [
+    {
+      label: '打开主页面',
+      class: 'primary',
+      callback: () => {
+        void window.electronAPI?.showMainWindow?.()
+      }
+    },
+    {
+      label: '直接切换到精简模式',
+      class: 'secondary',
+      callback: () => {
+        void setDetectionEnvironmentAndSync('night', { reason: 'camera-unavailable-notification' })
+      }
+    }
+  ])
+}
+
+function applyUnavailableVisualDetectionState({ notify = false } = {}) {
   if (!isDaylightVisualDetectionUnavailable()) return
   stopDetectionLoop()
   clearOverlay()
@@ -636,6 +664,7 @@ function applyUnavailableVisualDetectionState() {
   lastRawHasFace = false
   setVisualDetectionStatuses('-')
   sendFloatingData(true)
+  if (notify) showVisualDetectionUnavailableNotice()
 }
 
 function applyDelayPausedRuntimeState(now = Date.now()) {
@@ -810,6 +839,35 @@ function resetNightActivityDetector(now = Date.now()) {
   lastNightActivitySnapshot = nightActivityDetector.getSnapshot(now)
 }
 
+function snoozeNightReminder(type, minutes = NIGHT_REMINDER_SNOOZE_MINUTES[type], now = Date.now()) {
+  if (!Number.isFinite(Number(minutes)) || Number(minutes) <= 0) return false
+  const snoozed = nightActivityDetector?.snoozeReminder?.(type, Number(minutes), now)
+  if (!snoozed) return false
+  lastNightActivitySnapshot = nightActivityDetector.getSnapshot(now)
+  sendFloatingData(true)
+  showTimedStatusMessage(`已稍后 ${Number(minutes)} 分钟提醒`, 'positive', 1600)
+  logger.info(`[NIGHT] Snoozed ${type} reminder for ${minutes} minutes`)
+  return true
+}
+
+function getNightReminderActions(type) {
+  const minutes = NIGHT_REMINDER_SNOOZE_MINUTES[type]
+  if (!minutes) return []
+  return [
+    {
+      label: '稍后提醒',
+      class: 'primary',
+      callback: () => {
+        snoozeNightReminder(type, minutes)
+      }
+    }
+  ]
+}
+
+async function notifyNightReminder(type, message, statType) {
+  await notifyReminder('Worklyte', message, statType, getNightReminderActions(type))
+}
+
 function getNightActivityLabel(state) {
   if (state === 'active') return '活跃'
   if (state === 'inactive') return '空闲'
@@ -829,7 +887,7 @@ function isNightWorkActivityState(state) {
 }
 
 async function recordNightInputReminder() {
-  await notifyReminder('Worklyte', '已连续在电脑前活动较久，请起身活动一下', 'input')
+  await notifyNightReminder('inputReminder', '已连续在电脑前活动较久，请起身活动一下', 'input')
 }
 
 async function runNightActivityTick() {
@@ -878,10 +936,10 @@ async function runNightActivityTick() {
     } else if (event.type === 'inputReminder' && isSettingEnabled('enableInputReminder')) {
       await recordNightInputReminder()
     } else if (event.type === 'eyeRestReminder' && isSettingEnabled('enableBlinkReminder')) {
-      await notifyReminder('Worklyte', '请休息眼睛，远眺放松一下')
+      await notifyNightReminder('eyeRestReminder', '到时间休息眼睛了，远眺放松一下', 'blink')
     } else if (event.type === 'drinkReminder' && isSettingEnabled('enableDrinkReminder')) {
-      await notifyReminder('Worklyte', '请记得喝水')
-      lastDrinkTime = now
+      await notifyNightReminder('drinkReminder', '到时间喝点水了', 'drink')
+      lastDrinkTime = Date.now()
     }
   }
   sendFloatingData()
@@ -913,6 +971,7 @@ function stopNightActivityLoop() {
 function syncDetectionEnvironment(reason = '') {
   updateDetectionEnvironmentUI()
   if (isNightEnvironment()) {
+    visualDetectionUnavailableNoticeShown = false
     consumePausedActivityAccounting()
     stopDetectionLoop()
     if (video?.srcObject) stopCamera()
@@ -927,6 +986,7 @@ function syncDetectionEnvironment(reason = '') {
     setVisualDetectionStatuses('-')
   } else {
     stopNightActivityLoop()
+    if (video?.srcObject) visualDetectionUnavailableNoticeShown = false
     if (currentMode === 'detect' && !isDetectionLoopActive() && video?.srcObject) {
       startDetectionLoop()
     }
@@ -2151,9 +2211,10 @@ function attachEvents () {
       detectionScheduler.markUserOperation(Date.now())
       motionActivityTracker.markActive(Date.now())
       await startCamera()
+      visualDetectionUnavailableNoticeShown = false
     } catch (err) {
       logger.warn('Manual camera start failed', err)
-      applyUnavailableVisualDetectionState()
+      applyUnavailableVisualDetectionState({ notify: true })
     }
   })
 
@@ -2477,6 +2538,34 @@ const reminderService = createReminderService({
 })
 const notifyReminder = reminderService.notifyReminder
 
+async function recordManualDrinkConfirmation() {
+  const today = dailyStatsCache.formatLocalDate(new Date())
+  try {
+    await dailyStatsCache.updateDailyStats(today, current => ({
+      ...current,
+      manualDrinkConfirmations: (current.manualDrinkConfirmations || 0) + 1
+    }))
+    logger.info(`[DRINK] Recorded manual drink confirmation for ${today}`)
+  } catch (err) {
+    logger.warn('Failed to record manual drink confirmation', err)
+  }
+}
+
+function getCameraDrinkReminderActions() {
+  return [
+    {
+      label: '我已喝过水啦',
+      class: 'primary',
+      callback: () => {
+        lastDrinkTime = Date.now()
+        updateDrinkStatus()
+        sendFloatingData(true)
+        void recordManualDrinkConfirmation()
+      }
+    }
+  ]
+}
+
 const navigationController = createNavigation({
   pages: {
     settingsPage,
@@ -2611,7 +2700,7 @@ async function refreshCameraAvailability() {
     showTimedStatusMessage('正在找摄像头...', 'positive', 1200)
     const cameras = await cameraController.listCameras()
     if (!cameras.length) {
-      applyUnavailableVisualDetectionState()
+      applyUnavailableVisualDetectionState({ notify: true })
       showTimedStatusMessage('还是没找到摄像头，检查一下连接或权限', 'error', 2500)
       return false
     }
@@ -2620,10 +2709,11 @@ async function refreshCameraAvailability() {
     detectionScheduler.markUserOperation(Date.now())
     motionActivityTracker.markActive(Date.now())
     await startCamera()
+    visualDetectionUnavailableNoticeShown = false
     return true
   } catch (err) {
     logger.warn('Refresh camera availability failed', err)
-    applyUnavailableVisualDetectionState()
+    applyUnavailableVisualDetectionState({ notify: true })
     showTimedStatusMessage(`摄像头没打开成功：${getErrorMessage(err)}`, 'error', 3000)
     return false
   }
@@ -4674,7 +4764,7 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   const sinceDrinkMin = (Date.now() - lastDrinkTime) / 1000 / 60
   if (isSettingEnabled('enableDrinkReminder') && isPresent && sinceDrinkMin > (settings.drinkTimeoutMin || DEFAULTS.drinkTimeoutMin)) {
     logger.info('[DRINK] No drink detected for', sinceDrinkMin.toFixed(2), 'minutes, sending reminder')
-    notifyReminder('Worklyte', '请记得喝水', 'drink')
+    notifyReminder('Worklyte', '请记得喝水', 'drink', getCameraDrinkReminderActions())
     lastDrinkTime = Date.now()
   }
 }

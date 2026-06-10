@@ -13,6 +13,12 @@ function normalizeIntervalMs(value, fallback) {
   return Number.isFinite(next) && next > 0 ? next : fallback
 }
 
+const REMINDER_TIMER_FIELDS = Object.freeze({
+  inputReminder: 'inputReminderStartedAt',
+  eyeRestReminder: 'eyeRestReminderStartedAt',
+  drinkReminder: 'drinkReminderStartedAt'
+})
+
 export function getNightActivityState(idleSeconds, {
   inactiveSec = 20,
   awaySec = 300
@@ -38,6 +44,19 @@ export function createNightActivityDetector({
   let eyeRestReminderStartedAt = null
   let drinkReminderStartedAt = null
   let awayResetEmitted = false
+
+  function readReminderStartedAt(type) {
+    if (type === 'inputReminder') return inputReminderStartedAt
+    if (type === 'eyeRestReminder') return eyeRestReminderStartedAt
+    if (type === 'drinkReminder') return drinkReminderStartedAt
+    return null
+  }
+
+  function writeReminderStartedAt(type, value) {
+    if (type === 'inputReminder') inputReminderStartedAt = value
+    else if (type === 'eyeRestReminder') eyeRestReminderStartedAt = value
+    else if (type === 'drinkReminder') drinkReminderStartedAt = value
+  }
 
   function resetSession(startedAt) {
     activeSessionStartedAt = startedAt
@@ -95,9 +114,7 @@ export function createNightActivityDetector({
       for (const [type, startedAt, intervalMs] of due) {
         if (startedAt !== null && intervalMs > 0 && at - startedAt >= intervalMs) {
           events.push({ type, elapsedMs: at - startedAt })
-          if (type === 'inputReminder') inputReminderStartedAt = at
-          else if (type === 'eyeRestReminder') eyeRestReminderStartedAt = at
-          else if (type === 'drinkReminder') drinkReminderStartedAt = at
+          writeReminderStartedAt(type, at)
         }
       }
     }
@@ -127,6 +144,15 @@ export function createNightActivityDetector({
     else resetSession(at)
   }
 
+  function snoozeReminder(type, minutes, at = now()) {
+    if (!Object.prototype.hasOwnProperty.call(REMINDER_TIMER_FIELDS, type)) return false
+    const currentStartedAt = readReminderStartedAt(type)
+    if (currentStartedAt === null) return false
+    const delayMs = minutesToMs(minutes)
+    writeReminderStartedAt(type, at + delayMs)
+    return true
+  }
+
   function getPollIntervalMs(value, fallback = 1000) {
     return normalizeIntervalMs(value, fallback)
   }
@@ -134,6 +160,7 @@ export function createNightActivityDetector({
   return {
     update,
     reset,
+    snoozeReminder,
     getSnapshot,
     getPollIntervalMs
   }

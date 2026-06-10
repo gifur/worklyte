@@ -70,4 +70,29 @@ describe('night activity detector', () => {
       'drinkReminder'
     ])
   })
+
+  it('snoozes only the selected reminder and restarts its interval after the snooze ends', () => {
+    const detector = createNightActivityDetector({
+      inactiveSec: 20,
+      awaySec: 300,
+      inputReminderMin: 30,
+      eyeRestReminderMin: 5,
+      drinkReminderMin: 10
+    })
+
+    detector.update(0, 0)
+    const drinkDue = detector.update(0, 10 * 60_000)
+    expect(drinkDue.events.map(event => event.type)).toEqual(['eyeRestReminder', 'drinkReminder'])
+
+    expect(detector.snoozeReminder('drinkReminder', 10, 10 * 60_000)).toBe(true)
+
+    const eyeDueAgain = detector.update(0, 15 * 60_000)
+    expect(eyeDueAgain.events.map(event => event.type)).toEqual(['eyeRestReminder'])
+
+    const drinkSnoozeEnded = detector.update(0, 20 * 60_000)
+    expect(drinkSnoozeEnded.events.map(event => event.type)).toEqual(['eyeRestReminder'])
+
+    const drinkDueAfterFullInterval = detector.update(0, 30 * 60_000)
+    expect(drinkDueAfterFullInterval.events.map(event => event.type)).toEqual(['inputReminder', 'eyeRestReminder', 'drinkReminder'])
+  })
 })

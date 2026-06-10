@@ -36,9 +36,9 @@ describe('daily stats cache', () => {
       }
     })
 
-    await cache.saveDailyStats('2026-05-26', { blinkReminders: 2, sitReminders: 1, drinkReminders: 0, inputReminders: 3, workTime: 30, overtime: 5 })
+    await cache.saveDailyStats('2026-05-26', { blinkReminders: 2, sitReminders: 1, drinkReminders: 0, inputReminders: 3, manualDrinkConfirmations: 2, workTime: 30, overtime: 5 })
     const totals = await cache.getStatsForPeriod(new Date('2026-05-26T12:00:00Z'), new Date('2026-05-26T12:00:00Z'))
 
-    expect(totals).toMatchObject({ blinkReminders: 2, sitReminders: 1, inputReminders: 3, workTime: 30, overtime: 5 })
+    expect(totals).toMatchObject({ blinkReminders: 2, sitReminders: 1, inputReminders: 3, manualDrinkConfirmations: 2, workTime: 30, overtime: 5 })
   })
 })

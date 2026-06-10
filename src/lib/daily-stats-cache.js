@@ -5,6 +5,7 @@ const EMPTY_DAILY_STATS = Object.freeze({
   sitReminders: 0,
   drinkReminders: 0,
   inputReminders: 0,
+  manualDrinkConfirmations: 0,
   workTime: 0,
   overtime: 0
 })
@@ -60,6 +61,7 @@ export function createDailyStatsCache({
       sitReminders: 0,
       drinkReminders: 0,
       inputReminders: 0,
+      manualDrinkConfirmations: 0,
       workTime: 0,
       overtime: 0
     }
@@ -73,6 +75,7 @@ export function createDailyStatsCache({
       totals.sitReminders += dailyStats.sitReminders || 0
       totals.drinkReminders += dailyStats.drinkReminders || 0
       totals.inputReminders += dailyStats.inputReminders || 0
+      totals.manualDrinkConfirmations += dailyStats.manualDrinkConfirmations || 0
       totals.workTime += dailyStats.workTime || 0
       totals.overtime += dailyStats.overtime || 0
       current.setDate(current.getDate() + 1)
