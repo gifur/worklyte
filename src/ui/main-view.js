@@ -128,6 +128,49 @@ function renderActivityStatus(element, text) {
   `
 }
 
+function getGuardianStatusDisplay(runState = {}) {
+  if (runState.kind === 'camera-active') {
+    return {
+      title: '正在后台运行',
+      description: 'Worklyte 会安静地关注你的办公节奏，需要时再提醒你。',
+      meta: '摄像头模式'
+    }
+  }
+  if (runState.kind === 'simplified-active') {
+    return {
+      title: '正在后台运行',
+      description: 'Worklyte 会根据键盘和鼠标活动判断节奏，需要时再提醒你。',
+      meta: '精简模式'
+    }
+  }
+  if (runState.kind === 'camera-needed') {
+    return {
+      title: '需要开启摄像头',
+      description: '开启摄像头后，Worklyte 才能继续提供更准确的提醒。',
+      meta: '摄像头模式'
+    }
+  }
+  if (runState.kind === 'paused') {
+    return {
+      title: '已暂停提醒',
+      description: '当前不会打扰你，恢复后会继续关注办公节奏。',
+      meta: '暂停中'
+    }
+  }
+  if (runState.kind === 'away') {
+    return {
+      title: '休息中',
+      description: '现在像是离开了，回来后会继续帮你看节奏。',
+      meta: '未在电脑前'
+    }
+  }
+  return {
+    title: runState.label || '正在后台运行',
+    description: runState.description || 'Worklyte 会安静地关注你的办公节奏，需要时再提醒你。',
+    meta: '状态会显示在悬浮球'
+  }
+}
+
 function renderDrinkStatus(element, templateElement, text) {
   if (!element) return
   const lines = String(text || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
@@ -231,14 +274,15 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     elements.toggleModeBtn.setAttribute?.('aria-disabled', String(delayActive))
   }
 
-  function updateGuardianStatus(runState = {}, { meta = '悬浮球优先展示状态' } = {}) {
-    const title = runState.label || '检测中'
-    const description = runState.description || 'Worklyte 会在后台持续关注办公节奏，需要时再提醒你。'
+  function updateGuardianStatus(runState = {}, { meta = '' } = {}) {
+    const display = getGuardianStatusDisplay(runState)
+    const title = display.title
+    const description = display.description
     const tone = runState.tone || 'neutral'
 
     setText(elements.guardianStatusTitle, title)
     setText(elements.guardianStatusDescription, description)
-    setText(elements.guardianStatusMeta, meta)
+    setText(elements.guardianStatusMeta, meta || display.meta)
     setDataAttribute(elements.guardianStatus, 'tone', tone)
   }
 

@@ -42,6 +42,7 @@ import { ICONS, hydrateIcons } from './ui/icons.js'
 import { createStartupObserver } from './lib/startup-observer.js'
 import { buildFloatingDataPayload as buildFloatingDataSnapshot } from './lib/floating-data.js'
 import { applyOnboardingBackgroundGuardianSettings } from './lib/onboarding-background-guardian.js'
+import { getOnboardingCameraActionState } from './lib/onboarding-camera-actions.js'
 
 const MODEL_LOAD_TIMEOUT_MS = 15000
 const STARTUP_OVERLAY_MAX_WAIT_MS = MODEL_LOAD_TIMEOUT_MS + 5000
@@ -495,9 +496,7 @@ function buildFloatingDataPayload() {
 }
 
 function updateGuardianStatus(payload = buildFloatingDataPayload()) {
-  mainView.updateGuardianStatus(payload?.runState, {
-    meta: '悬浮球优先展示状态'
-  })
+  mainView.updateGuardianStatus(payload?.runState)
 }
 
 function sendFloatingData(force = false) {
@@ -2843,6 +2842,7 @@ function syncOnboardingPreviews() {
 function getOnboardingPersonalizationState() {
   return {
     cameraRunning: Boolean(video?.srcObject),
+    cameraCount: Number(cameraSelect?.options?.length || 0),
     hasCameras: Boolean(cameraSelect?.options?.length),
     cameraCheckFailed: onboardingCameraCheckFailed
   }
@@ -2851,24 +2851,30 @@ function getOnboardingPersonalizationState() {
 function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
   const kind = getCurrentOnboardingStepKind()
   const state = getOnboardingPersonalizationState()
+  const actionState = getOnboardingCameraActionState({
+    stepKind: kind,
+    cameraRunning: state.cameraRunning,
+    cameraCount: state.cameraCount,
+    cameraCheckFailed: state.cameraCheckFailed
+  })
   syncOnboardingPreviews()
 
   if (onboardingSkipBtn) {
-    const skipVisible = kind === 'camera-check' && state.cameraCheckFailed && !state.cameraRunning
-    onboardingSkipBtn.hidden = !skipVisible
+    onboardingSkipBtn.hidden = !actionState.secondaryVisible
     onboardingSkipBtn.disabled = false
-    onboardingSkipBtn.textContent = '切换精简模式'
+    onboardingSkipBtn.textContent = actionState.secondaryLabel
+    onboardingSkipBtn.dataset.onboardingSecondaryAction = actionState.secondaryAction
     onboardingSkipBtn.closest?.('.onboarding-actions')?.classList.toggle('onboarding-actions-skip-last', false)
   }
   setButtonVariant(onboardingNextBtn, 'primary')
-  setButtonVariant(onboardingSkipBtn, 'danger')
+  setButtonVariant(onboardingSkipBtn, actionState.secondaryVariant)
   if (onboardingNextBtn) {
     onboardingNextBtn.disabled = false
     if (kind === 'environment-mode') {
       onboardingNextBtn.hidden = true
     } else if (kind === 'camera-check') {
-      onboardingNextBtn.hidden = false
-      onboardingNextBtn.textContent = state.cameraRunning ? '下一步' : '开启摄像头'
+      onboardingNextBtn.hidden = !actionState.nextVisible
+      onboardingNextBtn.textContent = actionState.nextLabel
     } else {
       onboardingNextBtn.hidden = kind === 'complete'
       onboardingNextBtn.textContent = '下一步'
@@ -2880,7 +2886,7 @@ function updateOnboardingPersonalizationUI({ preserveStatus = false } = {}) {
 
   if (kind === 'camera-check') {
     if (state.cameraRunning) {
-      setOnboardingStepStatus(onboardingCameraStatus, '摄像头打开了，画面也出来了。可以继续下一步。', 'positive')
+      setOnboardingStepStatus(onboardingCameraStatus, '摄像头打开了。确认脸部和上半身在画面里，就可以继续。', 'positive')
     } else if (!state.hasCameras) {
       setOnboardingStepStatus(onboardingCameraStatus, '还没试摄像头。点击“开启摄像头”后会帮你检查。')
     } else {
@@ -2906,7 +2912,7 @@ async function startOnboardingCamera() {
     }
     await startCamera({ startDetection: false })
     await syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
-    setOnboardingStepStatus(onboardingCameraStatus, '摄像头开启成功，画面已回显。', 'positive')
+    setOnboardingStepStatus(onboardingCameraStatus, '摄像头打开了。确认脸部和上半身在画面里，就可以继续。', 'positive')
     onboardingCameraCheckFailed = false
     started = true
     return true
@@ -2918,6 +2924,38 @@ async function startOnboardingCamera() {
   } finally {
     endStartupStep('onboardingCamera', started ? 'ok' : 'failed')
     updateOnboardingPersonalizationUI({ preserveStatus: true })
+  }
+}
+
+async function switchOnboardingCamera() {
+  if (onboardingNavigationBusy) return false
+  const cameraCount = Number(cameraSelect?.options?.length || 0)
+  if (cameraCount < 2) return false
+
+  let switched = false
+  onboardingCameraCheckFailed = false
+  startStartupStep('onboardingCameraSwitch', '新手向导切换摄像头')
+  setOnboardingNavigationBusy(true)
+  setOnboardingStepStatus(onboardingCameraStatus, '正在切换摄像头...', 'loading')
+  try {
+    const currentIndex = Math.max(0, Number(cameraSelect.selectedIndex || 0))
+    const nextIndex = (currentIndex + 1) % cameraCount
+    cameraSelect.selectedIndex = nextIndex
+    cameraSelect.value = cameraSelect.options[nextIndex]?.value || cameraSelect.value
+    await startCamera({ startDetection: false })
+    await syncOnboardingPreview(onboardingCameraPreview, onboardingCameraPlaceholder)
+    setOnboardingStepStatus(onboardingCameraStatus, '摄像头已切换。确认脸部和上半身在画面里，就可以继续。', 'positive')
+    switched = true
+    return true
+  } catch (err) {
+    logger.warn('Onboarding camera switch failed', err)
+    onboardingCameraCheckFailed = true
+    setOnboardingStepStatus(onboardingCameraStatus, `摄像头切换失败：${getErrorMessage(err)}。可以切换到精简模式继续。`, 'error')
+    return false
+  } finally {
+    setOnboardingNavigationBusy(false)
+    updateOnboardingPersonalizationUI({ preserveStatus: true })
+    endStartupStep('onboardingCameraSwitch', switched ? 'ok' : 'failed')
   }
 }
 
@@ -2981,6 +3019,15 @@ function skipOnboardingPersonalizationStep() {
     onboardingCompleteReturnStep = onboardingGuide.getCurrentStep()
     onboardingGuide.goToLastStep()
   }
+}
+
+function handleOnboardingSecondaryAction() {
+  const action = onboardingSkipBtn?.dataset?.onboardingSecondaryAction
+  if (action === 'switch-camera') {
+    void switchOnboardingCamera()
+    return
+  }
+  skipOnboardingPersonalizationStep()
 }
 
 detectionLoop = createDetectionLoopController({
@@ -4893,7 +4940,7 @@ async function setup () {
   startStartupStep('firstPresence', '等待首次有人/无人显示')
   onboardingGuide.attach()
   attachOnboardingModeChoiceEvents()
-  onboardingSkipBtn?.addEventListener('click', skipOnboardingPersonalizationStep)
+  onboardingSkipBtn?.addEventListener('click', handleOnboardingSecondaryAction)
 
   settings = await observeStartupStep('settings', '读取设置', loadSettings)
   // First-run onboarding owns camera/mode selection. Do not show startup camera

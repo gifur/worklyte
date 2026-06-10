@@ -120,9 +120,9 @@ describe('main view adapter', () => {
       tone: 'positive'
     })
 
-    expect(guardianStatusTitle.textContent).toBe('摄像头守护中')
-    expect(guardianStatusDescription.textContent).toBe('正在本地通过摄像头判断状态，并在需要时提醒你。')
-    expect(guardianStatusMeta.textContent).toBe('悬浮球优先展示状态')
+    expect(guardianStatusTitle.textContent).toBe('正在后台运行')
+    expect(guardianStatusDescription.textContent).toBe('Worklyte 会安静地关注你的办公节奏，需要时再提醒你。')
+    expect(guardianStatusMeta.textContent).toBe('摄像头模式')
     expect(guardianStatus.dataset.tone).toBe('positive')
   })
 

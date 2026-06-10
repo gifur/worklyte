@@ -10,6 +10,7 @@ const rendererJs = fs.readFileSync(path.join(rootDir, 'src/renderer.js'), 'utf8'
 const statsPageJs = fs.readFileSync(path.join(rootDir, 'src/ui/stats-page.js'), 'utf8')
 const collapsibleSectionJs = fs.readFileSync(path.join(rootDir, 'src/ui/collapsible-section.js'), 'utf8')
 const faceLockJs = fs.readFileSync(path.join(rootDir, 'src/lib/face-lock.js'), 'utf8')
+const onboardingCameraActionsJs = fs.readFileSync(path.join(rootDir, 'src/lib/onboarding-camera-actions.js'), 'utf8')
 
 function hasId(html, id) {
   return new RegExp(`\\bid=["']${id}["']`).test(html)
@@ -202,7 +203,11 @@ describe('UI DOM contract', () => {
     expect(indexHtml).not.toContain('暂时跳过')
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']onboardingSkipBtn["'])(?=[^>]*\bclass=["']danger["'])(?=[^>]*\bhidden\b)[^>]*>/)
     expect(rendererJs).toContain('onboardingCameraCheckFailed')
-    expect(rendererJs).toContain("setButtonVariant(onboardingSkipBtn, 'danger')")
+    expect(rendererJs).toContain('getOnboardingCameraActionState')
+    expect(onboardingCameraActionsJs).toContain('切换摄像头')
+    expect(rendererJs).toContain('handleOnboardingSecondaryAction')
+    expect(rendererJs).toContain('switchOnboardingCamera')
+    expect(rendererJs).toContain("setButtonVariant(onboardingSkipBtn, actionState.secondaryVariant)")
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
     ;['environmentDayMain', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
@@ -214,7 +219,8 @@ describe('UI DOM contract', () => {
     expect(indexHtml).not.toMatch(/<button\b[^>]*\bid=["']toggleMode["'][^>]*>\s*切换到勿扰\s*<\/button>/)
     expect(indexHtml).toContain('status-card-grid')
     expect(indexHtml).toContain('guardian-status')
-    expect(indexHtml).toContain('后台运行')
+    expect(indexHtml).toContain('当前状态')
+    expect(indexHtml).toContain('正在后台运行')
     expect(indexHtml).toContain('常规检测')
     expect(indexHtml).toContain('健康提醒')
     expect(indexHtml).toContain('status-row-list')
