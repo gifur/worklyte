@@ -1,6 +1,7 @@
 import path from 'path'
 import fs from 'fs'
 import fsp from 'fs/promises'
+import os from 'os'
 import Store from 'electron-store'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
@@ -55,6 +56,8 @@ let nextNotificationId = 0
 const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
 const ONBOARDING_GUIDE_COMPLETED_KEY = 'worklyte.onboardingGuideCompleted'
 const RESTART_ONBOARDING_REQUESTED_KEY = 'worklyte.restartOnboardingRequested'
+const SILENT_STARTUP_NOTICE_BOOT_MARKER_KEY = 'worklyte.lastSilentStartupNoticeBootMarker'
+const SILENT_STARTUP_NOTICE_DELAY_MS = 4000
 const UPDATE_SOURCE = Object.freeze({
   owner: process.env.WORKLYTE_GITEE_OWNER || appVariant.updateSource.owner,
   repo: process.env.WORKLYTE_GITEE_REPO || appVariant.updateSource.repo,
@@ -119,6 +122,7 @@ let quitFlowInProgress = false
 let rendererPerformanceFlushed = false
 let currentRendererMode = 'detect'
 let currentRendererModeState = { mode: 'detect' }
+let launchWasRestartOnboardingRequested = false
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
@@ -235,6 +239,46 @@ async function quitApplication() {
   }
 }
 
+function getCurrentBootMarker() {
+  return Math.floor((Date.now() - os.uptime() * 1000) / 60000)
+}
+
+function shouldShowSilentStartupNotice() {
+  return !!store.get('autoStartOnBoot') &&
+    !!store.get('startMinimized') &&
+    !launchWasRestartOnboardingRequested &&
+    !!mainWindow &&
+    !mainWindow.isVisible()
+}
+
+function showSilentStartupNoticeOnce() {
+  if (!shouldShowSilentStartupNotice()) return
+  if (typeof Notification.isSupported === 'function' && !Notification.isSupported()) {
+    logger.info('Silent startup notice skipped: notifications unsupported')
+    return
+  }
+
+  const bootMarker = getCurrentBootMarker()
+  if (store.get(SILENT_STARTUP_NOTICE_BOOT_MARKER_KEY) === bootMarker) {
+    logger.info('Silent startup notice skipped: already shown for this boot')
+    return
+  }
+
+  store.set(SILENT_STARTUP_NOTICE_BOOT_MARKER_KEY, bootMarker)
+  const notification = new Notification({
+    title: 'Worklyte 已在后台运行',
+    body: '可从托盘查看状态或暂停提醒。'
+  })
+  notification.on('click', showMainWindow)
+  notification.show()
+  logger.info('Silent startup notice shown')
+}
+
+function scheduleSilentStartupNotice() {
+  if (!shouldShowSilentStartupNotice()) return
+  setTimeout(showSilentStartupNoticeOnce, SILENT_STARTUP_NOTICE_DELAY_MS)
+}
+
 // Auto-launch setup
 const autoLauncher = new AutoLaunch({
   name: 'Worklyte',
@@ -244,6 +288,7 @@ const autoLauncher = new AutoLaunch({
 function createWindow() {
     const mainWindowBounds = getDefaultMainWindowBounds(screen.getPrimaryDisplay())
     const restartOnboardingRequested = store.get(RESTART_ONBOARDING_REQUESTED_KEY) === true
+    launchWasRestartOnboardingRequested = restartOnboardingRequested
     if (restartOnboardingRequested) {
       store.delete(RESTART_ONBOARDING_REQUESTED_KEY)
     }
@@ -538,6 +583,7 @@ app.whenReady().then(async () => {
     createTray();
     createFloatingWindow();
     updateFloatingWindowVisibility(store.get('showFloatingBall') && store.get('showFloatingBallOnMain'))
+    scheduleSilentStartupNotice()
 
     dndManager = new DndManager(store)
     dndManager.on('dndStarted', () => {

@@ -75,7 +75,7 @@ describe('reminder service', () => {
     )
   })
 
-  it('records night input reminder stats separately from visual reminders', async () => {
+  it('records simplified-mode input reminder stats separately from visual reminders', async () => {
     const statsApi = createStatsApi({ inputReminders: 4, sitReminders: 2 })
     const service = createReminderService({
       win: { electronAPI: { showNotification: vi.fn() } },

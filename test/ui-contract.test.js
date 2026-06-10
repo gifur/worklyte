@@ -99,10 +99,14 @@ describe('UI DOM contract', () => {
       'id="trainDrinkActionMainBtn"',
       'id="resetDrinkActionTemplatesBtn"'
     ].forEach(idSnippet => expect(indexHtml.indexOf(idSnippet)).toBeGreaterThan(panelPosition))
+    expect(indexHtml).toMatch(/<input\b(?=[^>]*\bid=["']toggleVideo["'])(?![^>]*\bchecked\b)[^>]*>/)
     expect(indexHtml).toMatch(/<video\b[^>]*\bid=["']video["'][^>]*\bautoplay\b[^>]*\bplaysinline\b[^>]*\bmuted\b/)
-    expect(hasId(indexHtml, 'videoPane')).toBe(true)
+    expect(indexHtml).toMatch(/<div\b(?=[^>]*\bid=["']videoPane["'])(?=[^>]*\bclass=["']video-pane["'])(?=[^>]*\bhidden\b)(?=[^>]*\baria-hidden=["']true["'])[^>]*>/)
     expect(indexHtml).toMatch(/<canvas\b[^>]*\bid=["']overlay["']/)
     expect(rendererJs).toContain('function shouldHideVideoPane')
+    expect(rendererJs).toContain('async function revealVideoPaneForCalibration')
+    expect(rendererJs).toContain("revealVideoPaneForCalibration('primary-face-registration')")
+    expect(rendererJs).toContain("revealVideoPaneForCalibration('drink-template-training')")
     expect(rendererJs).toContain('function isOnboardingSessionActive()')
     expect(rendererJs).toContain('return onboardingSessionActive')
     expect(rendererJs).toContain('!toggleVideo?.checked')
@@ -169,7 +173,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-onboarding-step')
     expect(indexHtml).toContain('欢迎使用 Worklyte')
     expect(indexHtml).toMatch(/<img\b(?=[^>]*\bsrc=["']\.\.\/assets\/app-icons\/icon\.ico["'])(?=[^>]*\bclass=["']onboarding-logo["'])[^>]*>/)
-    expect(indexHtml).toContain('检测环境模式')
+    expect(indexHtml).toContain('选择检测模式')
     expect(indexHtml).toContain('隐私安全说明')
     expect(indexHtml).toContain('摄像头检测与回显')
     expect(indexHtml).toContain('登记当前使用用户')
@@ -178,8 +182,8 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-onboarding-kind="camera-check"')
     expect(indexHtml).toContain('data-onboarding-kind="primary-face"')
     expect(indexHtml).toContain('data-onboarding-kind="drink-template"')
-    expect(indexHtml.indexOf('核心功能一览')).toBeLessThan(indexHtml.indexOf('检测环境模式'))
-    expect(indexHtml.indexOf('检测环境模式')).toBeLessThan(indexHtml.indexOf('隐私安全说明'))
+    expect(indexHtml.indexOf('核心功能一览')).toBeLessThan(indexHtml.indexOf('选择检测模式'))
+    expect(indexHtml.indexOf('选择检测模式')).toBeLessThan(indexHtml.indexOf('隐私安全说明'))
     expect(indexHtml.indexOf('id="onboardingSkipBtn"')).toBeLessThan(indexHtml.indexOf('id="onboardingNextBtn"'))
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
@@ -276,7 +280,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-daylight-only-switch="sittingReminder"')
     expect(indexHtml).not.toMatch(/<select\b[^>]*\bname=["']detectionEnvironment["']/)
     expect(rendererJs).toContain('handleDetectionEnvironmentChangeRequest')
-    expect(rendererJs).toContain('没找到摄像头，暂时不能切到天亮模式')
+    expect(rendererJs).toContain('没找到摄像头，暂时不能切到摄像头模式')
     expect(rendererJs).toContain('Failed to inspect cameras before daylight environment switch')
     expect(rendererJs).toContain("if (settings.detectionEnvironment === 'night') return")
     expect(rendererJs).toContain("setSettingsPanelDisabled(panelByName('blink'), night || !blinkEnabled)")
@@ -285,17 +289,20 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain("settingsForm.querySelector('[data-daylight-only-switch=\"sittingReminder\"]')")
     expect(rendererJs).toContain('切换检测模式需要重启应用才会生效。现在重启吗？')
     expect(rendererJs).toContain('window.electronAPI?.restartApp')
-    expect(indexHtml).not.toContain('天亮模式：使用摄像头视觉检测；夜黑模式：使用系统输入活动检测')
+    const legacyModeLabels = ['\u5929\u4eae\u6a21\u5f0f', '\u591c\u9ed1\u6a21\u5f0f']
+    legacyModeLabels.forEach(label => expect(indexHtml).not.toContain(label))
+    expect(indexHtml).toContain('摄像头模式')
+    expect(indexHtml).toContain('精简模式')
     expect(indexHtml).toContain('data-tooltip="用摄像头识别你的状态"')
-    expect(indexHtml).toContain('data-tooltip="不用摄像头，只看键鼠活动"')
-    expect(indexHtml).toContain('没有摄像头就用夜黑模式；有摄像头时，两种模式都可以选。')
+    expect(indexHtml).toContain('data-tooltip="不使用摄像头，只看键鼠活动"')
+    expect(indexHtml).toContain('没有摄像头就用精简模式；有摄像头时，两种模式都可以选。')
     expect(indexHtml).toContain('基本设置')
     expect(indexHtml).toContain('data-settings-section="提醒开关"')
     expect(indexHtml).toContain('data-settings-section="提醒频率"')
     expect(indexHtml).toContain('settings-advanced-entry')
     expect(indexHtml).toContain('检测不准时再看这里，平时不用动。')
-    expect(indexHtml).toContain('data-settings-section="夜黑模式设置"')
-    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']夜黑模式设置["'])[^>]*>/)
+    expect(indexHtml).toContain('data-settings-section="精简模式设置"')
+    expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']精简模式设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']眨眼检测设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']喝水检测设置["'])[^>]*>/)
     expect(indexHtml).toMatch(/<details\b(?=[^>]*\bclass=["'][^"']*\bsettings-collapsible-section\b)(?=[^>]*\bdata-settings-section=["']久坐检测设置["'])[^>]*>/)
@@ -328,7 +335,7 @@ describe('UI DOM contract', () => {
       '工作时间设置',
       '窗口行为',
       '高级设置',
-      '夜黑模式设置',
+      '精简模式设置',
       '眨眼检测设置',
       '喝水检测设置',
       '久坐检测设置',
@@ -442,7 +449,7 @@ describe('UI DOM contract', () => {
       '检测间隔'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '在天亮模式下，太久没眨眼就提醒你一下，单位秒',
+      '在摄像头模式下，太久没眨眼就提醒你一下，单位秒',
       '距离上次喝水太久时提醒你，单位分钟',
       '坐得太久时提醒你起来动动，单位分钟',
       '数值越高，越容易判定为闭眼。范围 0.12-0.35',
@@ -603,12 +610,12 @@ describe('UI DOM contract', () => {
     expect(rendererJs).not.toContain('label.title =')
     expect(rendererJs).not.toContain('inputReminderCard.title =')
     expect(rendererJs).not.toContain('sittingReminderCard.title =')
-    expect(rendererJs).toContain("label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不用摄像头，只看键鼠活动')")
+    expect(rendererJs).toContain("label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不使用摄像头，只看键鼠活动')")
     expect(legacyCss).toContain('.about-update-button[data-tooltip]::before')
     expect(legacyCss).toContain('.detection-switch-card[data-tooltip]::before')
   })
 
-  it('keeps night mode settings as a collapsible settings panel', () => {
+  it('keeps simplified mode settings as a collapsible settings panel', () => {
     expect(legacyCss).toContain('.settings-collapsible-section')
     expect(legacyCss).toContain('.settings-collapsible-summary')
     expect(legacyCss).toContain('.settings-collapsible-icon-warning')

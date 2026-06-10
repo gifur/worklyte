@@ -51,7 +51,7 @@ describe('floating data payload', () => {
     })
   })
 
-  it('treats active night mode input as present for floating timers', () => {
+  it('treats active simplified mode input as present for floating timers', () => {
     const payload = buildFloatingDataPayload({
       nightEnvironment: true,
       nightActivityState: 'active',

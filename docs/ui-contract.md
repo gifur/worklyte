@@ -6,9 +6,9 @@ This document lists DOM contracts that are used by the renderer, UI adapters, fl
 
 - Startup ordering must preserve onboarding camera ownership. It is safe to preload models and local state before the guide, but do not auto-start the main detection camera before the first-run onboarding guide has had a chance to run. The onboarding guide depends on camera access for camera validation, live preview, primary-face registration, and drink-template recording.
 - The shared `video` stream is the single camera source for both onboarding previews and normal detection. Startup optimizations must keep `startOnboardingCamera()`, `syncOnboardingPreview()`, and the later `autoStartCamera()` flow compatible with an already-open stream.
-- During first-run onboarding, the main-page `videoPane` preview shell is hidden even when the selected detection environment is daylight. Onboarding preview nodes remain active and continue to use the shared `video` stream.
+- During first-run onboarding, the main-page `videoPane` preview shell is hidden even when the selected detection environment is camera mode (`daylight`). Onboarding preview nodes remain active and continue to use the shared `video` stream.
 - The onboarding `environment-mode` step records the user's intended detection environment, but the setting is finalized only when the user clicks `onboardingCompleteBtn`. Completion must synchronize the main-page environment indicator, settings form radio state, stored settings, camera cleanup, and the active detection mechanism.
-- The onboarding camera-check step opens the camera for preview only and must not start normal detection model loading or the main detection loop. The normal daylight detection mechanism starts after onboarding completion or regular app startup.
+- The onboarding camera-check step opens the camera for preview only and must not start normal detection model loading or the main detection loop. The normal camera-mode (`daylight`) detection mechanism starts after onboarding completion or regular app startup.
 
 ## Main Window Runtime Surfaces
 
@@ -23,11 +23,11 @@ These nodes are part of runtime behavior, not only visual layout:
 - `mainControlsPanel`: contains secondary main page camera/display controls.
 - `toggleVideo`: toggles video visibility.
 - `toggleOverlay`: toggles overlay drawing.
-- `videoPane`: main-page camera preview shell; night mode may hide this shell while keeping the `video` and `overlay` nodes available.
+- `videoPane`: main-page camera preview shell; simplified mode (`night`) may hide this shell while keeping the `video` and `overlay` nodes available.
 
 ## Onboarding Guide
 
-The onboarding step order includes `核心功能一览`, then `检测环境模式` (`data-onboarding-kind="environment-mode"`), then `隐私安全说明`. On the environment step, `onboardingSkipBtn` chooses night mode and goes to the completion step; `onboardingNextBtn` chooses daylight mode and continues into camera-related setup. The final completion button applies the chosen mode.
+The onboarding step order includes `核心功能一览`, then `选择检测模式` (`data-onboarding-kind="environment-mode"`), then `隐私安全说明`. On the environment step, `onboardingSkipBtn` chooses simplified mode (`night`) and goes to the completion step; `onboardingNextBtn` chooses camera mode (`daylight`) and continues into camera-related setup. The final completion button applies the chosen mode.
 
 ## Navigation And Pages
 
@@ -102,7 +102,7 @@ The settings page currently presents sections in this order:
 - `工作时间设置`
 - `窗口行为`
 - `高级设置`
-- `夜黑模式设置`
+- `精简模式设置`
 - `眨眼检测设置`
 - `喝水检测设置`
 - `久坐检测设置`
@@ -110,7 +110,7 @@ The settings page currently presents sections in this order:
 - `高级辅助：检测稳定性`
 - `高级选项`
 
-`工作时间设置`, `高级设置`, `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `高级辅助：检测稳定性` are collapsible settings panels implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern. `高级设置` is the weak secondary entry for calibration/debug controls and should stay collapsed by default. Configuration fields inside `提醒频率`, `夜黑模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `工作时间设置` use `settings-config-grid settings-config-grid-two` for a two-column layout on desktop. `blinkTimeoutSec`, `drinkTimeoutMin`, `sitTimeoutMin`, `nightInputReminderMin`, `nightEyeRestReminderMin`, and `nightDrinkReminderMin` live in `提醒频率` so ordinary reminder timing stays in the basic settings tier.
+`工作时间设置`, `高级设置`, `精简模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `高级辅助：检测稳定性` are collapsible settings panels implemented with `details.settings-collapsible-section`; keep the `summary`, `settings-collapsible-body`, `settings-collapsible-content`, filled hover/open states, animated open/close behavior, and underlying field names stable. Reuse `src/ui/collapsible-section.js` for future settings sections that adopt the same pattern. `高级设置` is the weak secondary entry for calibration/debug controls and should stay collapsed by default. Configuration fields inside `提醒频率`, `精简模式设置`, `眨眼检测设置`, `喝水检测设置`, `久坐检测设置`, and `工作时间设置` use `settings-config-grid settings-config-grid-two` for a two-column layout on desktop. `blinkTimeoutSec`, `drinkTimeoutMin`, `sitTimeoutMin`, `nightInputReminderMin`, `nightEyeRestReminderMin`, and `nightDrinkReminderMin` live in `提醒频率` so ordinary reminder timing stays in the basic settings tier.
 
 The `检测环境` and `窗口行为` sections use segmented radio controls for `detectionEnvironment` and `closeAction`. The `高级辅助：检测稳定性` and `窗口行为` sections use preference rows for boolean settings. Preference rows are also used by the main-page extension menu toggles. Keep their light gray hover/focus-within feedback and keep the underlying checkbox `name` values and radio `value` values stable even if the visual shell changes.
 

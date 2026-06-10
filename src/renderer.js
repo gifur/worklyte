@@ -557,6 +557,39 @@ function shouldHideVideoPane(night = isNightEnvironment()) {
   return night || isOnboardingSessionActive() || !toggleVideo?.checked
 }
 
+async function revealVideoPaneForCalibration(reason = 'calibration') {
+  if (isNightEnvironment()) return false
+  const wasVideoVisible = !!toggleVideo?.checked
+  const restoreVideoVisibility = () => {
+    if (toggleVideo) toggleVideo.checked = wasVideoVisible
+    if (video) video.style.display = wasVideoVisible ? 'block' : 'none'
+    updateDetectionEnvironmentUI()
+  }
+
+  if (toggleVideo) toggleVideo.checked = true
+  if (video) video.style.display = 'block'
+  updateDetectionEnvironmentUI()
+
+  if (video?.srcObject) return true
+  if (cameraSelect?.options?.length) {
+    try {
+      detectionScheduler.markUserOperation(Date.now())
+      motionActivityTracker.markActive(Date.now())
+      await startCamera()
+      return true
+    } catch (err) {
+      logger.warn(`Failed to open camera for ${reason}`, err)
+      applyUnavailableVisualDetectionState()
+      restoreVideoVisibility()
+      return false
+    }
+  }
+
+  const refreshed = await refreshCameraAvailability()
+  if (!refreshed) restoreVideoVisibility()
+  return refreshed
+}
+
 function isDaylightVisualDetectionUnavailable() {
   return !isNightEnvironment() && currentMode === 'detect' && !video?.srcObject
 }
@@ -609,8 +642,8 @@ function updateDetectionEnvironmentUI() {
     detectionEnvironmentIndicator.innerHTML = night ? DETECTION_ENVIRONMENT_ICONS.night : DETECTION_ENVIRONMENT_ICONS.daylight
     detectionEnvironmentIndicator.classList.toggle('environment-indicator-night', night)
     detectionEnvironmentIndicator.classList.toggle('environment-indicator-daylight', !night)
-    detectionEnvironmentIndicator.setAttribute('aria-label', night ? '夜黑模式' : '天亮模式')
-    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '夜黑模式：使用输入活动统计工作')
+    detectionEnvironmentIndicator.setAttribute('aria-label', night ? '精简模式' : '摄像头模式')
+    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '精简模式：不使用摄像头，仅根据键鼠活动统计工作')
     else detectionEnvironmentIndicator.removeAttribute('data-tooltip')
   }
   if (inputActivityCard) {
@@ -628,7 +661,7 @@ function updateDetectionEnvironmentUI() {
   if (mainControlsMenuBtn) {
     mainControlsMenuBtn.setAttribute('aria-disabled', String(night))
     if (night) {
-      mainControlsMenuBtn.setAttribute('data-tooltip', '夜黑模式下摄像头功能不可用')
+      mainControlsMenuBtn.setAttribute('data-tooltip', '精简模式下摄像头功能不可用')
       mainControlsMenuBtn.setAttribute('aria-expanded', 'false')
       updateMainControlsMenuIcon(false)
       mainControlsPanel?.classList.add('hidden')
@@ -677,7 +710,7 @@ function setDetectionEnvironmentOptionDisabled(value, disabled, title = '') {
   if (!label) return
   label.dataset.disabled = String(disabled)
   label.setAttribute('aria-disabled', String(disabled))
-  label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不用摄像头，只看键鼠活动')
+  label.dataset.tooltip = title || (value === 'daylight' ? '用摄像头识别你的状态' : '不使用摄像头，只看键鼠活动')
   label.removeAttribute('title')
 }
 
@@ -688,7 +721,7 @@ function refreshDetectionEnvironmentAvailability() {
   if (!hasCameras && detectionEnvironmentControl?.value === 'daylight' && settings.detectionEnvironment !== 'daylight') {
     detectionEnvironmentControl.value = settings.detectionEnvironment || 'night'
   }
-  setDetectionEnvironmentOptionDisabled('daylight', !hasCameras, hasCameras ? '' : '没找到摄像头，暂时不能用天亮模式')
+  setDetectionEnvironmentOptionDisabled('daylight', !hasCameras, hasCameras ? '' : '没找到摄像头，暂时不能用摄像头模式')
   setDetectionEnvironmentOptionDisabled('night', false)
 }
 
@@ -726,7 +759,7 @@ function refreshSettingsAvailability() {
     inputReminderCard.dataset.disabled = String(!night)
     inputReminderCard.setAttribute('aria-disabled', String(!night))
     if (night) delete inputReminderCard.dataset.tooltip
-    else inputReminderCard.dataset.tooltip = '仅夜黑模式可用'
+    else inputReminderCard.dataset.tooltip = '仅精简模式可用'
     inputReminderCard.removeAttribute('title')
   }
 
@@ -736,7 +769,7 @@ function refreshSettingsAvailability() {
   if (sittingReminderCard) {
     sittingReminderCard.dataset.disabled = String(night)
     sittingReminderCard.setAttribute('aria-disabled', String(night))
-    if (night) sittingReminderCard.dataset.tooltip = '仅天亮模式可用'
+    if (night) sittingReminderCard.dataset.tooltip = '仅摄像头模式可用'
     else delete sittingReminderCard.dataset.tooltip
     sittingReminderCard.removeAttribute('title')
   }
@@ -2034,7 +2067,7 @@ async function handleDetectionEnvironmentChangeRequest() {
       settingsForm.elements['detectionEnvironment'].value = settings.detectionEnvironment
     }
     refreshSettingsAvailability()
-    showTimedStatusMessage('没找到摄像头，暂时不能切到天亮模式', 'error', 2500)
+    showTimedStatusMessage('没找到摄像头，暂时不能切到摄像头模式', 'error', 2500)
     return
   }
 
@@ -2222,6 +2255,7 @@ function attachEvents () {
   delayCycleButton?.addEventListener('blur', clearDelayHoverInfo)
 
   async function registerPrimaryFaceAction() {
+    if (!(await revealVideoPaneForCalibration('primary-face-registration'))) return
     const confirmed = await showModalDialog({
       title: '登记当前用户',
       message: '登记后，只有匹配当前用户的人脸才会计入健康统计和提醒；数据仅保存在本地，适用于人多环境。请坐正对摄像头并点击“拍照”。',
@@ -2512,8 +2546,8 @@ function updateCameraToggleButton({ hasCameras, isRunning, isUnavailable } = {})
   if (!btnStart) return
   if (isNightEnvironment()) {
     btnStart.disabled = true
-    btnStart.setAttribute('aria-label', '夜黑模式下摄像头功能不可用')
-    btnStart.dataset.tooltip = '夜黑模式下摄像头功能不可用'
+    btnStart.setAttribute('aria-label', '精简模式下摄像头功能不可用')
+    btnStart.dataset.tooltip = '精简模式下摄像头功能不可用'
     setCameraToggleIcon('camera')
     btnStart.classList.remove('camera-toggle-running')
     btnStart.classList.add('camera-toggle-unavailable')
@@ -3395,17 +3429,17 @@ function renderStartupFallbackMessage(message, remainingSec) {
 
   const countdownEl = document.createElement('strong')
   countdownEl.className = 'startup-fallback-message-countdown'
-  countdownEl.textContent = `${remainingSec} 秒后自动切换到夜黑模式`
+  countdownEl.textContent = `${remainingSec} 秒后自动切换到精简模式`
 
   const hintEl = document.createElement('span')
   hintEl.className = 'startup-fallback-message-hint'
-  hintEl.textContent = '点击“取消”将继续使用天亮模式'
+  hintEl.textContent = '点击“取消”将继续使用摄像头模式'
 
   confirmMessageEl.append(reasonEl, countdownEl, hintEl)
 }
 
 function getStartupFallbackMessage(message, remainingSec) {
-  return `${message}\n${remainingSec} 秒后自动切换到夜黑模式。\n点击“取消”将继续使用天亮模式`
+  return `${message}\n${remainingSec} 秒后自动切换到精简模式。\n点击“取消”将继续使用摄像头模式`
 }
 
 async function confirmStartupDetectionEnvironmentFallback(message) {
@@ -3459,7 +3493,7 @@ async function applyStartupDetectionEnvironmentFallback(message, reason) {
   }
 
   settings = normalizeSettings({ ...settings, detectionEnvironment: 'night' }, DEFAULTS)
-  logger.info(`[ENV] ${reason}; switching to night detection environment`)
+  logger.info(`[ENV] ${reason}; switching to simplified detection environment`)
   if (window.electronAPI?.setSettings) {
     const savedSettings = await window.electronAPI.setSettings(settings)
     settings = mergeAndNormalizeSettings(savedSettings || settings, DEFAULTS)
@@ -4441,6 +4475,7 @@ async function trainDrinkActionTemplate() {
     drinkPendingTemplateKind = 'positive'
   }
 
+  if (!(await revealVideoPaneForCalibration('drink-template-training'))) return
   await beginDrinkActionTemplateTraining({
     mode: drinkPendingTemplateMode,
     kind: drinkPendingTemplateKind
@@ -5083,7 +5118,7 @@ async function setup () {
   }
   if (isNightEnvironment() && currentMode === 'detect') {
     startNightActivityLoop()
-    recordStartupEvent('夜黑模式已启动', '输入活动检测')
+    recordStartupEvent('精简模式已启动', '输入活动检测')
   } else if (cameraStarted && currentMode === 'detect') {
     const startupState = await observeStartupStep('detectionReady', '等待检测循环就绪', () => waitForStartupDetectionReady())
     if (startupState !== 'ready') {

@@ -51,7 +51,7 @@
         </button>
         <span class="controls-spacer"></span>
         <div class="mode-actions">
-          <button id="detectionEnvironmentIndicator" class="environment-indicator environment-indicator-daylight" type="button" aria-label="天亮模式">
+          <button id="detectionEnvironmentIndicator" class="environment-indicator environment-indicator-daylight" type="button" aria-label="摄像头模式">
             <span data-icon="environmentDayMain"></span>
           </button>
           <button id="toggleMode" class="mode-toggle-button" type="button" aria-label="开启勿扰模式" data-tooltip="开启勿扰模式" data-mode-action="dnd">
@@ -89,7 +89,7 @@
               <span class="preference-description">在主页面显示摄像头实时画面</span>
             </span>
             <span class="switch-control">
-              <input type="checkbox" id="toggleVideo" checked />
+              <input type="checkbox" id="toggleVideo" />
               <span class="switch-track"></span>
             </span>
           </label>
@@ -234,7 +234,7 @@
         </article>
       </section>
 
-      <div id="videoPane" class="video-pane">
+      <div id="videoPane" class="video-pane" hidden aria-hidden="true">
         <video id="video" autoplay playsinline muted></video>
         <canvas id="overlay" class="overlay"></canvas>
       </div>
@@ -271,14 +271,14 @@
             <span class="preference-segmented environment-segmented">
               <label data-environment-option="daylight" data-tooltip="用摄像头识别你的状态">
                 <input type="radio" name="detectionEnvironment" value="daylight" />
-                <span>天亮模式</span>
+                <span>摄像头模式</span>
               </label>
-              <label data-environment-option="night" data-tooltip="不用摄像头，只看键鼠活动">
+              <label data-environment-option="night" data-tooltip="不使用摄像头，只看键鼠活动">
                 <input type="radio" name="detectionEnvironment" value="night" />
-                <span>夜黑模式</span>
+                <span>精简模式</span>
               </label>
             </span>
-            <p class="settings-section-description">没有摄像头就用夜黑模式；有摄像头时，两种模式都可以选。</p>
+            <p class="settings-section-description">没有摄像头就用精简模式；有摄像头时，两种模式都可以选。</p>
           </div>
         </div>
 
@@ -331,7 +331,7 @@
             <label class="settings-config-item" data-settings-option="blinkReminder">
               <span class="settings-config-title">护眼提醒</span>
               <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
-              <span class="settings-config-description">在天亮模式下，太久没眨眼就提醒你一下，单位秒</span>
+              <span class="settings-config-description">在摄像头模式下，太久没眨眼就提醒你一下，单位秒</span>
             </label>
             <label class="settings-config-item" data-settings-option="drinkReminder">
               <span class="settings-config-title">喝水提醒</span>
@@ -346,17 +346,17 @@
             <label class="settings-config-item" data-settings-option="inputReminder">
               <span class="settings-config-title">电脑前活动提醒</span>
               <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下，在电脑前连续忙太久就提醒你</span>
+              <span class="settings-config-description">精简模式下，在电脑前连续忙太久就提醒你</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightEyeRest">
-              <span class="settings-config-title">夜黑护眼提醒</span>
+              <span class="settings-config-title">精简护眼提醒</span>
               <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下，隔一段时间提醒你休息眼睛，单位分钟</span>
+              <span class="settings-config-description">精简模式下，隔一段时间提醒你休息眼睛，单位分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightDrink">
-              <span class="settings-config-title">夜黑喝水提醒</span>
+              <span class="settings-config-title">精简喝水提醒</span>
               <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">夜黑模式下，隔一段时间提醒你喝水，单位分钟</span>
+              <span class="settings-config-description">精简模式下，隔一段时间提醒你喝水，单位分钟</span>
             </label>
           </div>
         </div>
@@ -506,13 +506,13 @@
             <div class="settings-collapsible-content settings-advanced-content">
               <div class="settings-advanced-note">这些选项会影响识别准确性和性能。看不懂也没关系，保持默认就好。</div>
 
-        <details class="settings-section settings-collapsible-section" data-settings-section="夜黑模式设置" data-settings-panel="night">
+        <details class="settings-section settings-collapsible-section" data-settings-section="精简模式设置" data-settings-panel="night">
           <summary class="settings-collapsible-summary">
             <span class="settings-collapsible-icon" aria-hidden="true">
               <span data-icon="beaker"></span>
             </span>
             <span class="settings-collapsible-copy">
-              <h3>夜黑模式设置</h3>
+              <h3>精简模式设置</h3>
               <span>不用摄像头时，怎么判断你还在电脑前</span>
             </span>
             <span class="settings-collapsible-chevron" aria-hidden="true">
@@ -851,7 +851,7 @@
         <div class="stat-card">
           <div class="stat-card-header">
             <h3>电脑前活动提醒次数</h3>
-            <p class="stat-desc">夜黑模式下，连续忙太久触发提醒的次数</p>
+            <p class="stat-desc">精简模式下，连续忙太久触发提醒的次数</p>
             <div class="stat-value" id="inputRemindersCount">0</div>
           </div>
         </div>
@@ -982,7 +982,7 @@
           <p class="onboarding-desc onboarding-desc-compact">支持勿扰、延后监测、后台静默运行等模式，使用更为随心</p>
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="environment-mode" hidden>
-          <h2 class="onboarding-title">检测环境模式</h2>
+          <h2 class="onboarding-title">选择检测模式</h2>
           <p class="onboarding-desc">Worklyte 根据是否使用摄像头，设计两种模式：</p>
           <div class="onboarding-mode-grid">
             <article class="onboarding-mode-card onboarding-mode-card-daylight">
@@ -990,7 +990,7 @@
                 <span class="onboarding-mode-icon" aria-hidden="true">
                   <span data-icon="environmentDayMain"></span>
                 </span>
-                <span>天亮模式</span>
+                <span>摄像头模式</span>
               </h3>
               <p>需要电脑<span class="onboarding-emphasis-blue">安装并允许使用摄像头</span>。它会通过画面判断你是否在座位上、有没有眨眼、有没有喝水。录入喝水动作后会更准。</p>
             </article>
@@ -999,19 +999,19 @@
                 <span class="onboarding-mode-icon" aria-hidden="true">
                   <span data-icon="environmentNight"></span>
                 </span>
-                <span>夜黑模式</span>
+                <span>精简模式</span>
               </h3>
               <p>不需要摄像头。它会看鼠标、键盘有没有活动，判断你是否还在电脑前。功能会简单一些，主要做<span class="onboarding-emphasis-blue">定时提醒</span>。</p>
             </article>
           </div>
-          <p class="onboarding-desc onboarding-desc-compact">下一步会进入天亮模式设置；暂时跳过则使用夜黑模式。之后也可以在设置里切换。</p>
+          <p class="onboarding-desc onboarding-desc-compact">下一步会进入摄像头模式设置；暂时跳过则使用精简模式。之后也可以在设置里切换。</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <div class="onboarding-success onboarding-privacy" aria-hidden="true">
             <span data-icon="onboardingPrivate"></span>
           </div>
           <h2 class="onboarding-title">隐私安全说明</h2>
-          <p class="onboarding-desc">天亮模式将会依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用</p>
+          <p class="onboarding-desc">摄像头模式将会依靠摄像头实时识别您的活动，以此实现精准提醒。全程仅在本地离线处理数据，摄像头画面不会在本地留存，也不会联网上传，严格保护您的隐私，请放心使用</p>
         </section>
         <section class="onboarding-step" data-onboarding-step hidden>
           <h2 class="onboarding-title">摄像头建议安装位置</h2>
