@@ -469,7 +469,7 @@ describe('UI DOM contract', () => {
 
   it('keeps reminder, blink, face lock, and advanced settings in the config item contract', () => {
     ;[
-      '眨眼提醒',
+      '护眼提醒',
       '喝水提醒',
       '久坐提醒',
       '闭眼判断值',
@@ -537,7 +537,10 @@ describe('UI DOM contract', () => {
     ids.forEach(id => expect(hasId(indexHtml, id), id).toBe(true))
     ;['day', 'week', 'month', 'quarter', 'year'].forEach(value => expect(hasValue(indexHtml, value), value).toBe(true))
     expect(indexHtml).toMatch(/<option\b(?=[^>]*\bvalue=["']week["'])(?=[^>]*\bselected\b)[^>]*>/)
-    expect(indexHtml).toContain('这段时间看下来')
+    expect(indexHtml).toContain('习惯反馈')
+    expect(indexHtml).toContain('反馈周期')
+    expect(indexHtml).toContain('刷新反馈')
+    expect(indexHtml).toContain('根据久坐、加班和喝水提醒变化给出反馈')
     expect(indexHtml).toContain('stats-insights-list')
     expect(indexHtml).toContain('健康提醒趋势')
     expect(indexHtml).toContain('纵轴为提醒次数')
@@ -569,6 +572,7 @@ describe('UI DOM contract', () => {
       'floatTipTitle',
       'floatTipMessage',
       'floatTipMeta',
+      'blinkTimeLabel',
       'blinkTime',
       'sitTime',
       'workTime',

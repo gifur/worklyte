@@ -481,6 +481,11 @@ function buildFloatingDataPayload() {
     worktime,
     nightEnvironment: isNightEnvironment(),
     nightActivityState: lastNightActivitySnapshot?.state,
+    nightNextReminders: {
+      inputReminderMs: lastNightActivitySnapshot?.nextInputReminderMs,
+      eyeRestReminderMs: lastNightActivitySnapshot?.nextEyeRestReminderMs,
+      drinkReminderMs: lastNightActivitySnapshot?.nextDrinkReminderMs
+    },
     currentMode,
     modeLabel: getModeDisplayText(),
     isPresent,

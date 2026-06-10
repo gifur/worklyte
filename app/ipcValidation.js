@@ -175,6 +175,7 @@ export function normalizeFloatingDataPayload(payload) {
     drinkMinutes: finiteNumber(payload.drinkMinutes, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
     workTime: finiteNumber(payload.workTime, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
     overtime: finiteNumber(payload.overtime, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE / 60 }),
+    nightEnvironment: !!payload.nightEnvironment,
     mode,
     modeLabel: boundedString(payload.modeLabel, MAX_FLOATING_MODE_LABEL_LENGTH),
     present: !!payload.present,
@@ -184,6 +185,11 @@ export function normalizeFloatingDataPayload(payload) {
       label: boundedString(runStateSource.label, MAX_FLOATING_RUN_STATE_TEXT_LENGTH),
       description: boundedString(runStateSource.description, MAX_FLOATING_RUN_STATE_TEXT_LENGTH),
       tone: runStateTone
+    },
+    nightNextReminders: {
+      inputReminderMs: finiteNumber(payload.nightNextReminders?.inputReminderMs, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE * 1000 }),
+      eyeRestReminderMs: finiteNumber(payload.nightNextReminders?.eyeRestReminderMs, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE * 1000 }),
+      drinkReminderMs: finiteNumber(payload.nightNextReminders?.drinkReminderMs, 0, { min: 0, max: MAX_FLOATING_TIMER_VALUE * 1000 })
     },
     thresholds: {
       blinkTimeoutSec: finiteNumber(payload.thresholds?.blinkTimeoutSec, 30, { min: 5, max: 120 }),

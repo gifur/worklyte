@@ -108,6 +108,7 @@ describe('IPC validation', () => {
       drinkMinutes: Number.POSITIVE_INFINITY,
       workTime: 30,
       overtime: 5,
+      nightEnvironment: true,
       mode: 'invalid',
       modeLabel: 'x'.repeat(120),
       present: 1,
@@ -117,6 +118,11 @@ describe('IPC validation', () => {
         label: 'y'.repeat(160),
         description: 'z'.repeat(160),
         tone: 'warning'
+      },
+      nightNextReminders: {
+        inputReminderMs: '60000',
+        eyeRestReminderMs: -10,
+        drinkReminderMs: Number.POSITIVE_INFINITY
       },
       thresholds: {
         blinkTimeoutSec: 999,
@@ -137,11 +143,17 @@ describe('IPC validation', () => {
       workTime: 30,
       overtime: 5,
       mode: 'detect',
+      nightEnvironment: true,
       present: true,
       personalTimersPaused: false,
       runState: {
         kind: 'camera-needed',
         tone: 'warning'
+      },
+      nightNextReminders: {
+        inputReminderMs: 60000,
+        eyeRestReminderMs: 0,
+        drinkReminderMs: 0
       },
       thresholds: {
         blinkTimeoutSec: 120,

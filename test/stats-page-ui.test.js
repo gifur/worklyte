@@ -72,7 +72,7 @@ describe('stats page adapter', () => {
     expect(dayCard.className).toBe('detail-card')
     expect(dayCard.children[0].textContent).toBe('2024-05-06')
     expect(dayCard.children[1].children.map(child => child.textContent)).toEqual([
-      '眨眼 2',
+      '护眼 2',
       '久坐 1',
       '输入 3',
       '工作 30m',
@@ -219,7 +219,7 @@ describe('stats page adapter', () => {
     const [reminderChart, worktimeChart] = chartInstances
     expect(reminderChart.options.scales.y.title.text).toBe('提醒次数')
     expect(reminderChart.data.datasets.map(dataset => dataset.label)).toEqual([
-      '眨眼提醒',
+      '护眼提醒',
       '久坐提醒',
       '喝水提醒',
       '电脑前活动提醒'

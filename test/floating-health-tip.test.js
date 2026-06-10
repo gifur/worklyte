@@ -77,6 +77,27 @@ describe('floating health tip', () => {
     expect(tip.title).toBe('眨眨眼')
   })
 
+  it('uses fixed-interval eye-rest wording in simplified mode', () => {
+    const tip = buildFloatingHealthTip({
+      nightEnvironment: true,
+      overtime: 0,
+      sittingMinutes: 0,
+      blinkSeconds: 80,
+      drinkMinutes: 0,
+      present: true,
+      runState: { kind: 'simplified-active' },
+      nightNextReminders: { eyeRestReminderMs: 30000 },
+      reminders: { sit: true, blink: true, drink: true },
+      thresholds: { sitTimeoutMin: 30, blinkTimeoutSec: 60, drinkTimeoutMin: 10 }
+    })
+
+    expect(tip.kind).toBe('blink')
+    expect(tip.title).toBe('休息眼睛')
+    expect(tip.message).toContain('不检测眨眼')
+    expect(tip.meta).toContain('护眼提醒')
+    expect(tip.meta).not.toContain('没眨眼')
+  })
+
   it('falls back to a steady tip when nothing needs attention', () => {
     const tip = buildFloatingHealthTip({
       overtime: 0,

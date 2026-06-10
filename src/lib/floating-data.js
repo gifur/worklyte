@@ -54,6 +54,7 @@ export function buildFloatingDataPayload({
   worktime = {},
   nightEnvironment = false,
   nightActivityState = undefined,
+  nightNextReminders = {},
   currentMode = 'detect',
   modeLabel = '',
   isPresent = false,
@@ -77,6 +78,7 @@ export function buildFloatingDataPayload({
     visualDetectionRunning
   })
   return {
+    nightEnvironment,
     blinkSeconds: shouldShowPersonalTimers ? (now - lastBlinkTime) / 1000 : 0,
     sittingMinutes: shouldShowPersonalTimers && sittingStart ? (now - sittingStart) / 60000 : 0,
     drinkMinutes: shouldShowPersonalTimers ? (now - lastDrinkTime) / 60000 : 0,
@@ -87,6 +89,11 @@ export function buildFloatingDataPayload({
     present,
     personalTimersPaused: !shouldShowPersonalTimers,
     runState,
+    nightNextReminders: {
+      inputReminderMs: nightNextReminders.inputReminderMs,
+      eyeRestReminderMs: nightNextReminders.eyeRestReminderMs,
+      drinkReminderMs: nightNextReminders.drinkReminderMs
+    },
     thresholds: {
       blinkTimeoutSec: thresholds.blinkTimeoutSec,
       sitTimeoutMin: thresholds.sitTimeoutMin,

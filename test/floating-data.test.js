@@ -66,6 +66,11 @@ describe('floating data payload', () => {
     const payload = buildFloatingDataPayload({
       nightEnvironment: true,
       nightActivityState: 'active',
+      nightNextReminders: {
+        inputReminderMs: 120000,
+        eyeRestReminderMs: 60000,
+        drinkReminderMs: 180000
+      },
       currentMode: 'detect',
       isPresent: false,
       lastBlinkTime: 0,
@@ -79,6 +84,12 @@ describe('floating data payload', () => {
     expect(payload.drinkMinutes).toBe(1)
     expect(payload.runState.kind).toBe('simplified-active')
     expect(payload.runState.label).toBe('精简模式运行中')
+    expect(payload.nightEnvironment).toBe(true)
+    expect(payload.nightNextReminders).toEqual({
+      inputReminderMs: 120000,
+      eyeRestReminderMs: 60000,
+      drinkReminderMs: 180000
+    })
   })
 
   it('keeps personal timers paused in DND mode', () => {

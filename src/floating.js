@@ -6,6 +6,7 @@ const floatTipIconEl = document.getElementById('floatTipIcon')
 const floatTipTitleEl = document.getElementById('floatTipTitle')
 const floatTipMessageEl = document.getElementById('floatTipMessage')
 const floatTipMetaEl = document.getElementById('floatTipMeta')
+const blinkTimeLabelEl = document.getElementById('blinkTimeLabel')
 const blinkTimeEl = document.getElementById('blinkTime')
 const sitTimeEl = document.getElementById('sitTime')
 const workTimeEl = document.getElementById('workTime')
@@ -49,11 +50,21 @@ function renderHealthTip(tip) {
   floatCard.dataset.kind = tip.kind || 'steady'
 }
 
+function formatReminderCountdown(ms) {
+  const value = Number(ms)
+  if (!Number.isFinite(value) || value <= 0) return '现在'
+  return `${Math.ceil(value / 60000)}分钟后`
+}
+
 window.electronAPI.onFloatingData((payload) => {
   const { blinkSeconds, sittingMinutes, drinkMinutes, workTime, overtime, mode, modeLabel, present, personalTimersPaused, runState } = payload
   const personalValue = value => personalTimersPaused ? '暂停' : value
+  const simplifiedMode = runState?.kind === 'simplified-active' || payload.nightEnvironment
   renderHealthTip(buildFloatingHealthTip(payload))
-  blinkTimeEl.textContent = personalValue(formatDuration(blinkSeconds, 's'))
+  if (blinkTimeLabelEl) blinkTimeLabelEl.textContent = simplifiedMode ? '护眼' : '未眨眼'
+  blinkTimeEl.textContent = simplifiedMode
+    ? personalValue(formatReminderCountdown(payload.nightNextReminders?.eyeRestReminderMs))
+    : personalValue(formatDuration(blinkSeconds, 's'))
   sitTimeEl.textContent = personalValue(formatDuration(sittingMinutes, 'm'))
   workTimeEl.textContent = formatDuration(workTime, 'm')
   drinkTimeEl.textContent = personalValue(formatDuration(drinkMinutes, 'm'))

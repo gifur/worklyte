@@ -198,7 +198,7 @@ function buildStatsInsights(currentStats, previousStats) {
   if ((currentStats.blinkReminders || 0) > 0 || (previousStats.blinkReminders || 0) > 0) {
     items.push({
       title: '护眼提醒',
-      message: `${createTrendText(currentStats.blinkReminders, previousStats.blinkReminders)}。${blinkDelta <= 0 ? '眼睛休息得比之前稳一点了。' : '眼睛可能有点累，记得眨眨眼，偶尔看看远处。'}`,
+      message: `${createTrendText(currentStats.blinkReminders, previousStats.blinkReminders)}。${blinkDelta <= 0 ? '眼睛休息得比之前稳一点了。' : '眼睛可能有点累，记得停一下，看看远处。'}`,
       tone: blinkDelta <= 0 ? 'positive' : 'warning'
     })
   }
@@ -376,7 +376,7 @@ export function createStatsPage({
 
     if (elements.statsChartCanvas) {
       reminderStatsChart = createLineChart(elements.statsChartCanvas, [
-        createChartDataset('眨眼提醒', '#0a89ff', 'rgba(10,137,255,0.12)'),
+        createChartDataset('护眼提醒', '#0a89ff', 'rgba(10,137,255,0.12)'),
         createChartDataset('久坐提醒', '#f59e0b', 'rgba(245,158,11,0.12)'),
         createChartDataset('喝水提醒', '#10b981', 'rgba(16,185,129,0.12)'),
         createChartDataset('电脑前活动提醒', '#14b8a6', 'rgba(20,184,166,0.12)')
@@ -503,7 +503,7 @@ export function createStatsPage({
       const stats = await loadDailyStatsForDate(dateStr)
       const details = []
 
-      if (stats.blinkReminders) details.push(`眨眼 ${stats.blinkReminders}`)
+      if (stats.blinkReminders) details.push(`护眼 ${stats.blinkReminders}`)
       if (stats.sitReminders) details.push(`久坐 ${stats.sitReminders}`)
       if (stats.drinkReminders) details.push(`喝水 ${stats.drinkReminders}`)
       if (stats.inputReminders) details.push(`输入 ${stats.inputReminders}`)

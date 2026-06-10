@@ -15,6 +15,13 @@ function isReminderOn(payload, key) {
   return payload.reminders?.[key] !== false
 }
 
+function formatReminderCountdown(ms) {
+  const value = Number(ms)
+  if (!Number.isFinite(value) || value <= 0) return '现在'
+  const minutes = Math.ceil(value / 60000)
+  return `${minutes} 分钟后`
+}
+
 export function buildFloatingHealthTip(payload = {}) {
   const thresholds = getThresholds(payload)
   const blinkSeconds = numberOrDefault(payload.blinkSeconds, 0)
@@ -22,6 +29,7 @@ export function buildFloatingHealthTip(payload = {}) {
   const drinkMinutes = numberOrDefault(payload.drinkMinutes, 0)
   const overtime = numberOrDefault(payload.overtime, 0)
   const runState = payload.runState || {}
+  const simplifiedMode = runState.kind === 'simplified-active' || payload.nightEnvironment
 
   if (runState.kind === 'camera-needed') {
     return {
@@ -83,7 +91,20 @@ export function buildFloatingHealthTip(payload = {}) {
     }
   }
 
-  if (isReminderOn(payload, 'blink') && blinkSeconds >= thresholds.blinkTimeoutSec) {
+  if (simplifiedMode && isReminderOn(payload, 'blink')) {
+    const nextEyeRestMs = numberOrDefault(payload.nightNextReminders?.eyeRestReminderMs, Number.NaN)
+    if (Number.isFinite(nextEyeRestMs) && nextEyeRestMs <= 60000) {
+      return {
+        kind: 'blink',
+        tone: 'info',
+        title: '休息眼睛',
+        message: '精简模式不检测眨眼，只按固定间隔提醒你放松眼睛。',
+        meta: `护眼提醒 ${formatReminderCountdown(nextEyeRestMs)}`
+      }
+    }
+  }
+
+  if (!simplifiedMode && isReminderOn(payload, 'blink') && blinkSeconds >= thresholds.blinkTimeoutSec) {
     return {
       kind: 'blink',
       tone: 'warning',

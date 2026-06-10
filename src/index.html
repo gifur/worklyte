@@ -149,7 +149,7 @@
           <h2>健康提醒</h2>
           <div class="status-row-list">
             <div class="status-row">
-              <span class="status-row-label">眨眼提醒</span>
+              <span class="status-row-label">护眼提醒</span>
               <span id="statusBlink" class="status-card-value status-row-value">-</span>
             </div>
             <div class="status-row">
@@ -262,7 +262,7 @@
         <nav class="secondary-nav" role="navigation" aria-label="设置导航">
           <button id="navSettings" class="nav-item active" type="button">设置</button>
           <button id="navDiagnostics" class="nav-item" type="button">诊断</button>
-          <button id="navStats" class="nav-item" type="button">统计</button>
+          <button id="navStats" class="nav-item" type="button">习惯反馈</button>
           <button id="navAbout" class="nav-item" type="button">关于</button>
         </nav>
       </div>
@@ -816,7 +816,7 @@
           <input type="text" id="dateRange" placeholder="选择日期范围" />
         </div>
         <div class="period-filter">
-          <label for="periodSelect">统计周期：</label>
+          <label for="periodSelect">反馈周期：</label>
           <select id="periodSelect">
             <option value="day">按日</option>
             <option value="week" selected>按周</option>
@@ -825,14 +825,14 @@
             <option value="year">按年</option>
           </select>
         </div>
-        <button id="refreshStats" class="secondary">刷新统计</button>
+        <button id="refreshStats" class="secondary">刷新反馈</button>
         <button id="resetAllStats" class="danger">重置所有数据</button>
       </div>
       <section class="stats-insights" aria-labelledby="statsInsightsTitle">
         <div class="stats-insights-header">
           <div>
-            <h3 id="statsInsightsTitle">这段时间看下来</h3>
-            <p id="statsInsightsSummary">先用一会儿，之后这里会慢慢给出提醒。</p>
+            <h3 id="statsInsightsTitle">习惯反馈</h3>
+            <p id="statsInsightsSummary">先用一会儿，之后这里会根据久坐、加班和喝水提醒变化给出反馈。</p>
           </div>
         </div>
         <div id="statsInsightsList" class="stats-insights-list" role="list"></div>
@@ -840,8 +840,8 @@
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-card-header">
-            <h3>眨眼提醒次数</h3>
-            <p class="stat-desc">未眨眼提醒触发次数</p>
+            <h3>护眼提醒次数</h3>
+            <p class="stat-desc">护眼提醒触发次数</p>
             <div class="stat-value" id="blinkRemindersCount">0</div>
           </div>
         </div>
@@ -968,7 +968,7 @@
         <section class="onboarding-step active" data-onboarding-step>
           <img src="../assets/app-icons/icon.ico" alt="Worklyte" class="onboarding-logo" />
           <h2 id="onboardingTitle" class="onboarding-title">欢迎使用 Worklyte</h2>
-          <p class="onboarding-desc">Worklyte 会时不时提醒你眨眨眼、喝点水、起来动动，平时也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
+          <p class="onboarding-desc">Worklyte 会时不时提醒你休息眼睛、喝点水、起来动动，平时也会记录工作和加班时长，帮你慢慢养成更舒服的办公节奏</p>
         </section>
         <section class="onboarding-step" data-onboarding-step data-onboarding-kind="environment-mode" hidden>
           <h2 class="onboarding-title">选择你的提醒方式</h2>
