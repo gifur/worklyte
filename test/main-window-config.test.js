@@ -89,4 +89,15 @@ describe('main window configuration', () => {
       expect(preloadJs).toMatch(new RegExp(`${name}: \\(callback\\) => \\{\\s+return subscribe\\(`))
     })
   })
+
+  it('sends floating data as fire-and-forget IPC and skips hidden-window forwards', () => {
+    expect(preloadJs).toContain("ipcRenderer.send('update-floating-data', data)")
+    expect(preloadJs).not.toContain("ipcRenderer.invoke('update-floating-data', data)")
+    expect(mainJs).toContain("ipcMain.on('update-floating-data'")
+    expect(mainJs).not.toContain("ipcMain.handle('update-floating-data'")
+    expect(mainJs).toContain('function sendFloatingDataToWindow(data, { requireVisible = true } = {})')
+    expect(mainJs).toContain('if (requireVisible && !floatWindow.isVisible()) return')
+    expect(mainJs).toContain("floatWindow.webContents.once('did-finish-load'")
+    expect(mainJs).toContain('sendFloatingDataToWindow(currentRendererFloatingData, { requireVisible: false })')
+  })
 })

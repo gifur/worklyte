@@ -328,7 +328,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-tooltip="不使用摄像头，只看键鼠活动"')
     expect(indexHtml).toContain('没有摄像头就用精简模式；有摄像头时，两种模式都可以选。')
     expect(indexHtml).toContain('基本设置')
-    expect(indexHtml).toContain('data-settings-section="提醒开关"')
+    expect(indexHtml).toContain('data-settings-section="检测与提醒"')
     expect(indexHtml).toContain('data-settings-section="提醒频率"')
     expect(indexHtml).toContain('settings-advanced-entry')
     expect(indexHtml).toContain('检测不准时再看这里，平时不用动。')
@@ -362,7 +362,7 @@ describe('UI DOM contract', () => {
   it('keeps settings page section order', () => {
     const sectionNames = [
       '检测环境',
-      '提醒开关',
+      '检测与提醒',
       '提醒频率',
       '工作时间设置',
       '窗口行为',

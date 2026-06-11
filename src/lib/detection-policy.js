@@ -1,12 +1,14 @@
 export function shouldUseObjectDetectorForDrink({
   currentMode,
   isPresent,
+  enableDrinkReminder = true,
   drinkTimeoutMin,
   defaultDrinkTimeoutMin,
   hasPositiveDrinkTemplates,
   enableObjectDrinkAssist
 }) {
   if (currentMode !== 'detect') return false
+  if (enableDrinkReminder === false) return false
   if (!isPresent) return false
 
   const effectiveDrinkTimeoutMin = Number(drinkTimeoutMin ?? defaultDrinkTimeoutMin)

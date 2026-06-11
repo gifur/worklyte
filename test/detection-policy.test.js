@@ -23,6 +23,7 @@ describe('detection policy', () => {
   it('does not use object detection when not detecting, absent, or drink reminder is disabled', () => {
     expect(shouldUseObjectDetectorForDrink({ ...base, currentMode: 'dnd' })).toBe(false)
     expect(shouldUseObjectDetectorForDrink({ ...base, isPresent: false })).toBe(false)
+    expect(shouldUseObjectDetectorForDrink({ ...base, enableDrinkReminder: false })).toBe(false)
     expect(shouldUseObjectDetectorForDrink({ ...base, drinkTimeoutMin: 0 })).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDetectionLoopController } from '../src/lib/detection-loop.js'
+import { createDetectionLoopController, getFaceMeshTickIntervalMs } from '../src/lib/detection-loop.js'
 
 const defaults = {
   detectionIntervalMs: 100,
@@ -211,5 +211,112 @@ describe('detection loop controller', () => {
     expect(deps.faceMesh.send).not.toHaveBeenCalled()
 
     controller.stop()
+  })
+
+  it('does not start when no camera detection dimension is enabled', async () => {
+    const { deps, controller } = createDeps({
+      getModelsLoaded: () => false,
+      getDetectionCapabilities: () => ({
+        faceMeshNeeded: false,
+        blinkEnabled: false,
+        drinkEnabled: false,
+        sittingEnabled: false,
+        poseNeeded: false,
+        objectDetectorNeeded: false,
+        holisticNeeded: false,
+        focusEnabled: false
+      })
+    })
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(controller.isActive()).toBe(false)
+    expect(deps.ensureCoreDetectionModelsLoaded).not.toHaveBeenCalled()
+    expect(deps.faceMesh.send).not.toHaveBeenCalled()
+  })
+
+  it('skips drink models and drink detection when drink dimension is disabled', async () => {
+    const { deps, controller } = createDeps({
+      getDetectionCapabilities: () => ({
+        faceMeshNeeded: true,
+        blinkEnabled: true,
+        drinkEnabled: false,
+        sittingEnabled: true,
+        poseNeeded: true,
+        objectDetectorNeeded: false,
+        holisticNeeded: false,
+        focusEnabled: true
+      })
+    })
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.objectDetector.detect).not.toHaveBeenCalled()
+    expect(deps.holistic.send).not.toHaveBeenCalled()
+    expect(deps.ensureObjectDetectorLoaded).not.toHaveBeenCalled()
+    expect(deps.ensureHolisticModelLoaded).not.toHaveBeenCalled()
+    expect(deps.detectDrinking).not.toHaveBeenCalled()
+
+    controller.stop()
+  })
+
+  it('does not load or run pose when only FaceMesh-level dimensions are enabled', async () => {
+    const { deps, controller } = createDeps({
+      poseDetector: null,
+      getPoseDetector: () => null,
+      getDetectionCapabilities: () => ({
+        faceMeshNeeded: true,
+        blinkEnabled: true,
+        drinkEnabled: false,
+        sittingEnabled: false,
+        poseNeeded: false,
+        objectDetectorNeeded: false,
+        holisticNeeded: false,
+        focusEnabled: false
+      })
+    })
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.ensurePoseModelLoaded).not.toHaveBeenCalled()
+    expect(deps.detectSittingByPose).not.toHaveBeenCalled()
+    expect(deps.detectFocusByPose).not.toHaveBeenCalled()
+
+    controller.stop()
+  })
+})
+
+describe('FaceMesh tick scheduling', () => {
+  it('keeps the base interval when blink detection needs a present face', () => {
+    expect(getFaceMeshTickIntervalMs({
+      schedule: { mode: 'awayLow' },
+      capabilities: { blinkEnabled: true },
+      baseIntervalMs: 100,
+      isPresent: true,
+      rawHasFace: false
+    })).toBe(100)
+  })
+
+  it('uses the away low-frequency interval when the user has been absent', () => {
+    expect(getFaceMeshTickIntervalMs({
+      schedule: { mode: 'awayLow' },
+      capabilities: { blinkEnabled: true },
+      baseIntervalMs: 100,
+      isPresent: false,
+      rawHasFace: false
+    })).toBe(2000)
+  })
+
+  it('uses stable low-frequency interval when blink detection is disabled', () => {
+    expect(getFaceMeshTickIntervalMs({
+      schedule: { mode: 'stableLow' },
+      capabilities: { blinkEnabled: false },
+      baseIntervalMs: 100,
+      isPresent: true,
+      rawHasFace: true
+    })).toBe(1000)
   })
 })

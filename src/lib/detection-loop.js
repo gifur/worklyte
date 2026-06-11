@@ -1,3 +1,25 @@
+export const FACE_MESH_TICK_INTERVALS_MS = Object.freeze({
+  stableLow: 1000,
+  awayLow: 2000,
+  nonPrimaryLow: 1500,
+  postponeLow: 1500
+})
+
+export function getFaceMeshTickIntervalMs({
+  schedule,
+  capabilities,
+  baseIntervalMs,
+  isPresent = false,
+  rawHasFace = false
+} = {}) {
+  const base = Math.max(1, Number(baseIntervalMs || 1))
+  if (!schedule) return base
+  if (capabilities?.blinkEnabled && (isPresent || rawHasFace)) return base
+
+  const lowIntervalMs = FACE_MESH_TICK_INTERVALS_MS[schedule.mode]
+  return lowIntervalMs ? Math.max(base, lowIntervalMs) : base
+}
+
 export function createDetectionLoopController({
   video,
   defaults,
@@ -23,6 +45,16 @@ export function createDetectionLoopController({
   getManualDndActive,
   getCurrentFaceLandmarks,
   setCurrentFaceLandmarks,
+  getDetectionCapabilities = () => ({
+    faceMeshNeeded: true,
+    blinkEnabled: true,
+    drinkEnabled: true,
+    sittingEnabled: true,
+    poseNeeded: true,
+    objectDetectorNeeded: true,
+    holisticNeeded: true,
+    focusEnabled: true
+  }),
   isDelayActive,
   ensureCoreDetectionModelsLoaded,
   ensureVideoPlaying,
@@ -75,8 +107,18 @@ export function createDetectionLoopController({
     return settings.detectionIntervalMs || defaults.detectionIntervalMs
   }
 
-  function scheduleNextTick(detectionCallback) {
-    timerId = setTimeoutFn(detectionCallback, getDetectionIntervalMs())
+  function scheduleNextTick(detectionCallback, intervalMs = getDetectionIntervalMs()) {
+    timerId = setTimeoutFn(detectionCallback, intervalMs)
+  }
+
+  function getNextTickIntervalMs(schedule, capabilities, baseIntervalMs) {
+    return getFaceMeshTickIntervalMs({
+      schedule,
+      capabilities,
+      baseIntervalMs,
+      isPresent: getIsPresent(),
+      rawHasFace: getLastRawHasFace()
+    })
   }
 
   function resetRuntimeState() {
@@ -102,6 +144,12 @@ export function createDetectionLoopController({
   }
 
   function start() {
+    const startupCapabilities = getDetectionCapabilities()
+    if (!startupCapabilities.faceMeshNeeded) {
+      setDiagnosticStatus('faceMesh', 'unknown', 'No camera detection dimension is enabled')
+      limitedLogger.info('detection-loop-not-needed', 30 * 1000, 'No enabled camera detection dimension requires FaceMesh')
+      return
+    }
     const faceMesh = getFaceMesh()
     if (!getModelsLoaded() || !faceMesh) {
       setDiagnosticStatus('faceMesh', 'loading', getDiagnosticStatus('faceMesh')?.message || '人脸模型加载中')
@@ -154,6 +202,15 @@ export function createDetectionLoopController({
         frameIndex += 1
         const tickStartedAt = now()
         const settings = getSettings()
+        const capabilities = getDetectionCapabilities()
+        if (!capabilities.faceMeshNeeded) {
+          clearOverlay()
+          setCurrentFaceLandmarks(null)
+          active = false
+          sendFloatingData(true)
+          limitedLogger.info('detection-loop-disabled-by-capabilities', 30 * 1000, 'Stopping detection loop because no visual dimension is enabled')
+          return
+        }
         const detectionIntervalMs = Math.max(1, Number(settings.detectionIntervalMs || defaults.detectionIntervalMs))
         const poseStride = Math.max(1, Number(settings.poseDetectionFrameStride || defaults.poseDetectionFrameStride))
         const objectStride = Math.max(1, Number(settings.objectDetectionFrameStride || defaults.objectDetectionFrameStride))
@@ -216,11 +273,12 @@ export function createDetectionLoopController({
         const poseIntervalMs = currentSchedule.poseIntervalMs
         const objectIntervalMs = currentSchedule.objectIntervalMs
         const holisticIntervalMs = drinkTrainingActive ? detectionIntervalMs : currentSchedule.holisticIntervalMs
-        const needsHolistic = (drinkTrainingActive || getDrinkActionTemplatesCount() > 0) && (drinkTrainingActive || currentSchedule.allowHolistic)
-        const needsObjectDetector = shouldUseObjectDetector() && currentSchedule.allowObject
+        const needsPose = capabilities.poseNeeded && currentSchedule.allowPose
+        const needsHolistic = capabilities.holisticNeeded && (drinkTrainingActive || currentSchedule.allowHolistic)
+        const needsObjectDetector = capabilities.objectDetectorNeeded && shouldUseObjectDetector() && currentSchedule.allowObject
         const modelState = getModelState()
 
-        if (currentSchedule.allowPose && !getPoseDetector() && !modelState.poseLoadPromise && !getPoseDetectorUnavailable()) void ensurePoseModelLoaded()
+        if (needsPose && !getPoseDetector() && !modelState.poseLoadPromise && !getPoseDetectorUnavailable()) void ensurePoseModelLoaded()
         if (needsHolistic && !getHolistic() && !modelState.holisticLoadPromise && !getHolisticUnavailable()) void ensureHolisticModelLoaded()
         if (needsObjectDetector && !getObjectDetector() && !modelState.objectLoadPromise && !getObjectDetectorUnavailable()) void ensureObjectDetectorLoaded()
 
@@ -250,7 +308,7 @@ export function createDetectionLoopController({
 
         let poses = []
         const poseDetector = getPoseDetector()
-        const shouldRunPoseDetection = currentSchedule.allowPose && poseDetector && (
+        const shouldRunPoseDetection = needsPose && poseDetector && (
           tickStartedAt - lastPoseDetectionAt >= poseIntervalMs ||
           !lastPoseResults
         )
@@ -263,8 +321,10 @@ export function createDetectionLoopController({
             lastPoseDetectionAt = tickStartedAt
             limitedLogger.warn('pose-detect-error', 10 * 1000, 'pose detect error', err)
           }
-        } else if (currentSchedule.allowPose && lastPoseResults) {
+        } else if (needsPose && lastPoseResults) {
           poses = [lastPoseResults]
+        } else if (!needsPose) {
+          lastPoseResults = null
         }
 
         let holisticResultsForFrame = null
@@ -295,11 +355,13 @@ export function createDetectionLoopController({
           if (pose && isOverlayEnabled()) {
             renderPose(pose)
           }
-          detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
+          if (capabilities.drinkEnabled) detectDrinking(pose, currentFaceLandmarks, detections, holisticResultsForFrame)
           if (pose) {
-            const poseSittingResult = detectSittingByPose(pose)
-            logHotPath('debug', '[DETECT] Pose sitting result:', poseSittingResult)
-            detectFocusByPose(pose)
+            if (capabilities.sittingEnabled) {
+              const poseSittingResult = detectSittingByPose(pose)
+              logHotPath('debug', '[DETECT] Pose sitting result:', poseSittingResult)
+            }
+            if (capabilities.focusEnabled) detectFocusByPose(pose)
           }
         }
         updateDrinkStatus()
@@ -307,7 +369,7 @@ export function createDetectionLoopController({
         limitedLogger.error('unexpected-detection-error', 10 * 1000, 'unexpected detection error', err)
       } finally {
         if (active) {
-          scheduleNextTick(detectionCallback)
+          scheduleNextTick(detectionCallback, getNextTickIntervalMs(currentSchedule, getDetectionCapabilities(), getDetectionIntervalMs()))
         }
       }
     }

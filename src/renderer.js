@@ -33,6 +33,7 @@ import { createWorktimeTracker } from './lib/worktime-tracker.js'
 import { createMotionActivityTracker } from './lib/motion-activity-tracker.js'
 import { createDetectionScheduler } from './lib/detection-scheduler.js'
 import { createDetectionLoopController } from './lib/detection-loop.js'
+import { getDetectionCapabilities } from './lib/detection-capabilities.js'
 import { getActivityPolicy } from './lib/activity-policy.js'
 import { createSittingStateStabilizer } from './lib/sitting-state-stabilizer.js'
 import { createNightActivityDetector } from './lib/night-activity-detector.js'
@@ -40,7 +41,7 @@ import { createOnboardingGuide } from './ui/onboarding-guide.js'
 import { initializeSettingsCollapsibleSections } from './ui/collapsible-section.js'
 import { ICONS, hydrateIcons } from './ui/icons.js'
 import { createStartupObserver } from './lib/startup-observer.js'
-import { buildFloatingDataPayload as buildFloatingDataSnapshot } from './lib/floating-data.js'
+import { buildFloatingDataPayload as buildFloatingDataSnapshot, getFloatingDataSignature } from './lib/floating-data.js'
 import { applyOnboardingBackgroundGuardianSettings } from './lib/onboarding-background-guardian.js'
 import { getOnboardingCameraActionState } from './lib/onboarding-camera-actions.js'
 
@@ -435,6 +436,7 @@ const worktimeTracker = createWorktimeTracker()
 let workStatsPersistTimer = null
 let workStatsPersistInFlight = null
 let lastFloatingDataSentAt = 0
+let lastFloatingDataSignature = ''
 let floatingDataTimer = null
 let latestAvailableUpdateResult = null
 let autoUpdateStartupTimer = null
@@ -511,6 +513,9 @@ function sendFloatingData(force = false) {
   const payload = buildFloatingDataPayload()
   updateGuardianStatus(payload)
   if (!window.electronAPI?.updateFloatingData) return
+  const signature = getFloatingDataSignature(payload)
+  if (!force && signature === lastFloatingDataSignature) return
+
   const intervalMs = Math.max(250, Number(settings.floatingUpdateIntervalMs || DEFAULTS.floatingUpdateIntervalMs))
   const now = Date.now()
 
@@ -518,7 +523,7 @@ function sendFloatingData(force = false) {
     if (!floatingDataTimer) {
       floatingDataTimer = setTimeout(() => {
         floatingDataTimer = null
-        sendFloatingData(true)
+        sendFloatingData(false)
       }, intervalMs - (now - lastFloatingDataSentAt))
     }
     return
@@ -529,6 +534,7 @@ function sendFloatingData(force = false) {
     floatingDataTimer = null
   }
   lastFloatingDataSentAt = now
+  lastFloatingDataSignature = signature
   window.electronAPI.updateFloatingData(payload)
 } 
 
@@ -574,6 +580,37 @@ function isSettingEnabled(name) {
 function isSettingsFormSwitchEnabled(name) {
   const control = settingsForm?.elements?.[name]
   return control ? !!control.checked : isSettingEnabled(name)
+}
+
+function getCurrentDetectionCapabilities({ videoRunning = !!video?.srcObject, now = Date.now() } = {}) {
+  const groups = getDrinkTemplateGroups()
+  return getDetectionCapabilities({
+    settings,
+    defaults: DEFAULTS,
+    currentMode,
+    detectionPaused: isDetectionPaused(now),
+    videoRunning,
+    isPresent,
+    hasPositiveDrinkTemplates: groups.hasPositive,
+    drinkTrainingActive
+  })
+}
+
+function shouldStartVisualDetection() {
+  return getCurrentDetectionCapabilities().faceMeshNeeded
+}
+
+function hasEnabledCameraDetectionDimensions() {
+  return getDetectionCapabilities({
+    settings,
+    defaults: DEFAULTS,
+    currentMode,
+    detectionPaused: isDetectionPaused(),
+    videoRunning: true,
+    isPresent: true,
+    hasPositiveDrinkTemplates: getDrinkTemplateGroups().hasPositive,
+    drinkTrainingActive
+  }).faceMeshNeeded
 }
 
 function shouldHideVideoPane(night = isNightEnvironment()) {
@@ -981,7 +1018,10 @@ function syncDetectionEnvironment(reason = '') {
   } else {
     stopNightActivityLoop()
     if (video?.srcObject) visualDetectionUnavailableNoticeShown = false
-    if (currentMode === 'detect' && !isDetectionLoopActive() && video?.srcObject) {
+    if (currentMode === 'detect' && video?.srcObject && !shouldStartVisualDetection()) {
+      stopDetectionLoop()
+      setVisualDetectionStatuses('-')
+    } else if (currentMode === 'detect' && !isDetectionLoopActive() && video?.srcObject) {
       startDetectionLoop()
     }
   }
@@ -1166,7 +1206,7 @@ function refreshEffectiveMode(reason = '') {
     if (isDetectionPaused()) {
       applyDelayPausedRuntimeState()
     }
-    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive() && shouldStartVisualDetection()) {
       logger.info('effective mode remains detect but detection loop was inactive; restoring detection')
       resetBlinkTimer()
       startDetectionLoop()
@@ -1192,7 +1232,7 @@ function refreshEffectiveMode(reason = '') {
       setStatusText('blink', '-')
       setStatusText('sit', '-')
       setStatusText('focus', '-')
-      if (video?.srcObject) startDetectionLoop()
+      if (video?.srcObject && shouldStartVisualDetection()) startDetectionLoop()
       else applyUnavailableVisualDetectionState()
     }
   }
@@ -1370,7 +1410,12 @@ function getDiagnosticStatusLabel(status) {
 function updateDiagnosticsDetailsUI() {
   const snapshot = diagnosticsUI.getSnapshot()
   const groups = getDrinkTemplateGroups()
+  const capabilities = getCurrentDetectionCapabilities()
   const items = [
+    ['Detection dimensions', {
+      status: capabilities.visualDetectionNeeded || capabilities.inputEnabled || capabilities.workStatsEnabled ? 'ready' : 'unknown',
+      message: `blink=${capabilities.blinkEnabled}; drink=${capabilities.drinkEnabled}; sitting=${capabilities.sittingEnabled}; input=${capabilities.inputEnabled}; workStats=${capabilities.workStatsEnabled}; faceMesh=${capabilities.faceMeshNeeded}; pose=${capabilities.poseNeeded}; object=${capabilities.objectDetectorNeeded}; holistic=${capabilities.holisticNeeded}`
+    }],
     ['摄像头', snapshot.camera],
     ['人脸模型', snapshot.faceMesh],
     ['姿态模型', snapshot.pose],
@@ -2027,7 +2072,12 @@ async function ensurePoseModelLoaded () {
 }
 
 async function ensureCoreDetectionModelsLoaded () {
-  if (faceMesh && (poseDetector || poseDetectorUnavailable)) {
+  if (!shouldStartVisualDetection()) {
+    setDiagnosticStatus('faceMesh', 'unknown', 'No camera detection dimension is enabled')
+    syncModelState()
+    return { faceMesh: null, poseDetector }
+  }
+  if (faceMesh) {
     return { faceMesh, poseDetector }
   }
   if (coreModelsLoadPromise) return coreModelsLoadPromise
@@ -2035,13 +2085,11 @@ async function ensureCoreDetectionModelsLoaded () {
   coreModelsLoadPromise = (async () => {
     setDiagnosticStatus('faceMesh', faceMesh ? 'ready' : 'loading', faceMesh ? '人脸模型已加载' : '人脸模型加载中')
     if (!poseDetector && !poseDetectorUnavailable) {
-      setDiagnosticStatus('pose', 'loading', '姿态模型加载中')
+      setDiagnosticStatus('pose', 'unknown', '姿态模型将按需加载')
     }
 
     const faceLoad = faceMesh ? Promise.resolve(faceMesh) : loadModels()
-    const poseLoad = poseDetector || poseDetectorUnavailable
-      ? Promise.resolve(poseDetector)
-      : ensurePoseModelLoaded()
+    const poseLoad = Promise.resolve(poseDetector)
 
     void poseLoad.then(syncModelState).catch(err => {
       logger.warn('Pose model background warmup failed', err)
@@ -2609,6 +2657,7 @@ const cameraController = createCameraController({
   cameraSelect,
   toggleVideo,
   getCurrentMode: () => currentMode,
+  shouldStartDetection: shouldStartVisualDetection,
   startDetectionLoop,
   stopDetectionLoop,
   ensureCoreModelsLoaded: ensureCoreDetectionModelsLoaded,
@@ -3149,6 +3198,7 @@ detectionLoop = createDetectionLoopController({
   setCurrentFaceLandmarks: (landmarks) => {
     currentFaceLandmarks = landmarks
   },
+  getDetectionCapabilities: getCurrentDetectionCapabilities,
   isDelayActive,
   ensureCoreDetectionModelsLoaded,
   ensureVideoPlaying,
@@ -3184,6 +3234,7 @@ detectionLoop = createDetectionLoopController({
 
 async function onFaceResults(results) {
   const now = Date.now()
+  const capabilities = getCurrentDetectionCapabilities({ now })
   const landmarks = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0 ? results.multiFaceLandmarks[0] : null
   const rawHasFace = !!landmarks
   lastRawHasFace = rawHasFace
@@ -3239,7 +3290,7 @@ async function onFaceResults(results) {
 
   if (!shouldProcessFaceFrame) {
     currentFaceLandmarks = null
-    updateFaceSittingSignal(null, now)
+    if (capabilities.sittingEnabled) updateFaceSittingSignal(null, now)
     if (!hasFace && !settings.presenceStateStabilization) {
       const now = Date.now()
       if (!isOnboardingSessionActive() && now - lastFaceSeenTime > 1000) {
@@ -3271,8 +3322,9 @@ async function onFaceResults(results) {
     }
   }
 
-  // Get eye landmarks
-  const leftEye = [
+  if (capabilities.blinkEnabled) {
+    // Get eye landmarks
+    const leftEye = [
     landmarks[33], // left eye outer corner
     landmarks[160], // left eye top
     landmarks[158], // left eye bottom
@@ -3281,7 +3333,7 @@ async function onFaceResults(results) {
     landmarks[144]  // left eye right
   ]
 
-  const rightEye = [
+    const rightEye = [
     landmarks[362], // right eye inner corner
     landmarks[385], // right eye top
     landmarks[387], // right eye bottom
@@ -3290,16 +3342,16 @@ async function onFaceResults(results) {
     landmarks[380]  // right eye right
   ]
 
-  // Check if eyes are detected (basic validation)
-  const eyesValid = leftEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number') &&
-                   rightEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number')
+    // Check if eyes are detected (basic validation)
+    const eyesValid = leftEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number') &&
+                     rightEye.every(p => p && typeof p.x === 'number' && typeof p.y === 'number')
 
-  if (eyesValid) {
-    eyesDetected = true
-    lastEyesDetectedTime = now
-  } else {
-    eyesDetected = false
-  }
+    if (eyesValid) {
+      eyesDetected = true
+      lastEyesDetectedTime = now
+    } else {
+      eyesDetected = false
+    }
 
   // 眨眼检测
   if (settings.eyeBasedBlinkDetection) {
@@ -3366,12 +3418,19 @@ async function onFaceResults(results) {
     }
   }
 
-  updateBlinkStatus()
+    updateBlinkStatus()
+  } else {
+    isEyesClosed = false
+    eyeClosedFrameCount = 0
+    eyeOpenFrameCount = 0
+    eyesDetected = false
+    mainView.setBlinkStatus('-')
+  }
 
-  updateFaceSittingSignal(landmarks, now)
+  if (capabilities.sittingEnabled) updateFaceSittingSignal(landmarks, now)
 
   // Update work time
-  updateWorkTime()
+  if (capabilities.workStatsEnabled) updateWorkTime()
 
   // After handling face results, try to detect focus using pose if available
   // (focus detection is delegated elsewhere when pose data is available)
@@ -4023,9 +4082,12 @@ function getDrinkTemplateGroups() {
 
 function shouldUseObjectDetector() {
   const groups = getDrinkTemplateGroups()
+  const capabilities = getCurrentDetectionCapabilities()
+  if (!capabilities.objectDetectorNeeded) return false
   return shouldUseObjectDetectorForDrink({
     currentMode,
     isPresent,
+    enableDrinkReminder: settings.enableDrinkReminder,
     drinkTimeoutMin: settings.drinkTimeoutMin,
     defaultDrinkTimeoutMin: DEFAULTS.drinkTimeoutMin,
     hasPositiveDrinkTemplates: groups.hasPositive,
@@ -4594,6 +4656,11 @@ function detectPersonalizedDrinking(holisticResults) {
   return result.confirmed
 }
 function detectDrinking (pose, faceLandmarks, detections, holisticResults = null) {
+  if (!getCurrentDetectionCapabilities().drinkEnabled) {
+    resetDrinkGestureState()
+    drinkDetector.reset()
+    return
+  }
   const templateGroups = getDrinkTemplateGroups()
   if (holisticResults && templateGroups.hasPositive) {
     const personalizedConfirmed = detectPersonalizedDrinking(holisticResults)
@@ -4774,6 +4841,10 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
 
 // Use pose landmarks to determine whether the user is sitting.
 function detectSittingByPose (pose) {
+  if (!getCurrentDetectionCapabilities().sittingEnabled) {
+    clearSittingTimer()
+    return null
+  }
   const now = Date.now()
   // Do not perform sitting detection when no user is present
   if (!isPresent) {
@@ -4805,6 +4876,10 @@ function detectSittingByPose (pose) {
 
 // 使用 pose 判断是否注视（启发式：鼻子与两眼连线中间）
 function detectFocusByPose (pose) {
+  if (!getCurrentDetectionCapabilities().focusEnabled) {
+    mainView.setFocusStatus('-')
+    return
+  }
   // If user is not present, do not perform focus detection or force state.
   if (!isPresent) {
     try {
@@ -5072,7 +5147,7 @@ async function setup () {
   attachEvents()
   recordStartupEvent('主界面事件已绑定')
 
-  if (!isNightEnvironment() && currentMode === 'detect') {
+  if (!isNightEnvironment() && currentMode === 'detect' && hasEnabledCameraDetectionDimensions()) {
     void observeStartupStep('faceMeshWarmup', 'FaceMesh 预热', loadModels).catch(err => {
       logger.warn('FaceMesh warmup failed during startup', err)
       return null
@@ -5090,7 +5165,7 @@ async function setup () {
     })
   const drinkTemplatesLoadPromise = observeStartupStep('drinkTemplates', '读取喝水动作模板', async () => {
     await loadDrinkActionTemplates()
-    if (drinkActionTemplates.length > 0 || drinkTrainingActive) {
+    if ((isSettingEnabled('enableDrinkReminder') && drinkActionTemplates.length > 0) || drinkTrainingActive) {
       void ensureHolisticModelLoaded()
     }
   })
@@ -5137,7 +5212,7 @@ async function setup () {
 
   document.addEventListener('visibilitychange', () => {
     logger.info('document visibility changed: ', document.visibilityState)
-    if (document.visibilityState === 'visible' && !isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
+    if (document.visibilityState === 'visible' && !isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive() && shouldStartVisualDetection()) {
       logger.info('restoring detection after visibility change')
       startDetectionLoop()
     } else if (document.visibilityState === 'visible' && isDaylightVisualDetectionUnavailable()) {
@@ -5147,7 +5222,7 @@ async function setup () {
 
   window.addEventListener('focus', () => {
     logger.info('window focused')
-    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive()) {
+    if (!isNightEnvironment() && currentMode === 'detect' && video?.srcObject && !isDetectionLoopActive() && shouldStartVisualDetection()) {
       logger.info('restoring detection after focus')
       startDetectionLoop()
     } else if (isDaylightVisualDetectionUnavailable()) {
@@ -5177,7 +5252,8 @@ async function setup () {
   }
 
   let cameraStarted = false
-  if (!isNightEnvironment() && !startupDetectionEnvironmentFallbackDeclined) {
+  const startupCameraDetectionNeeded = !isNightEnvironment() && hasEnabledCameraDetectionDimensions()
+  if (startupCameraDetectionNeeded && !startupDetectionEnvironmentFallbackDeclined) {
     cameraStarted = video?.srcObject
       ? true
       : await observeStartupStep('autoStartCamera', '自动开启摄像头', async () => {
@@ -5192,7 +5268,7 @@ async function setup () {
         }
       })
   }
-  if (!cameraStarted && !isNightEnvironment() && !startupDetectionEnvironmentFallbackDeclined) {
+  if (!cameraStarted && startupCameraDetectionNeeded && !startupDetectionEnvironmentFallbackDeclined) {
     await applyStartupDetectionEnvironmentFallback('当前摄像头打开失败。', 'Camera open failed')
   }
   if (video?.srcObject) {

@@ -6,6 +6,7 @@ export function createCameraController({
   cameraSelect,
   toggleVideo,
   getCurrentMode,
+  shouldStartDetection = () => true,
   startDetectionLoop,
   stopDetectionLoop,
   ensureCoreModelsLoaded = async () => ({}),
@@ -122,14 +123,12 @@ export function createCameraController({
       setDiagnosticStatus('camera', 'ready', '摄像头已启动')
       emitCameraState()
       video.style.display = toggleVideo.checked ? 'block' : 'none'
-      if (startDetection && getCurrentMode() === 'detect') {
+      if (startDetection && getCurrentMode() === 'detect' && shouldStartDetection()) {
         void ensureCoreModelsLoaded().then(({ faceMesh } = {}) => {
-          if (faceMesh && getCurrentMode() === 'detect' && video.srcObject) {
+          if (faceMesh && getCurrentMode() === 'detect' && video.srcObject && shouldStartDetection()) {
             startDetectionLoop()
           }
         })
-        if (hasDrinkActionTemplates() || isDrinkTrainingActive()) void ensureHolisticModelLoaded()
-        if (shouldUseObjectDetector()) void ensureObjectDetectorLoaded()
       }
     } catch (err) {
       cameraUnavailable = true

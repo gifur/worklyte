@@ -97,7 +97,7 @@ The form ID must remain:
 The settings page currently presents sections in this order:
 
 - `检测环境`
-- `提醒开关`
+- `检测与提醒`
 - `提醒频率`
 - `工作时间设置`
 - `窗口行为`

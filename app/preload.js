@@ -101,8 +101,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   listRuntimeStoreKeys: async () => {
     return ipcRenderer.invoke('runtime-store-keys')
   },
-  updateFloatingData: async (data) => {
-    return ipcRenderer.invoke('update-floating-data', data)
+  updateFloatingData: (data) => {
+    ipcRenderer.send('update-floating-data', data)
   },
   onFloatingData: (callback) => {
     return subscribe('update-float-data', callback)

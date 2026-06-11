@@ -123,6 +123,7 @@ let rendererPerformanceFlushed = false
 let currentRendererMode = 'detect'
 let currentRendererModeState = { mode: 'detect' }
 let currentRendererRunState = null
+let currentRendererFloatingData = null
 let launchWasRestartOnboardingRequested = false
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
@@ -441,6 +442,9 @@ function createFloatingWindow() {
   })
 
   floatWindow.loadFile(path.join(__dirname, '../src/floating.html'))
+  floatWindow.webContents.once('did-finish-load', () => {
+    sendFloatingDataToWindow(currentRendererFloatingData, { requireVisible: false })
+  })
   floatWindow.hide()
   floatWindow.on('closed', () => {
     floatWindow = null
@@ -468,7 +472,14 @@ function updateFloatingWindowVisibility(show) {
   if (floatWindow) {
     repositionFloatingWindow()
     floatWindow.showInactive()
+    sendFloatingDataToWindow(currentRendererFloatingData, { requireVisible: false })
   }
+}
+
+function sendFloatingDataToWindow(data, { requireVisible = true } = {}) {
+  if (!data || !floatWindow || floatWindow.isDestroyed() || !floatWindow.webContents || floatWindow.webContents.isDestroyed()) return
+  if (requireVisible && !floatWindow.isVisible()) return
+  floatWindow.webContents.send('update-float-data', data)
 }
 
 function shouldShowFloatingWindowForCurrentState() {
@@ -920,17 +931,16 @@ ipcMain.handle('close-floating-window', () => {
   }
 })
 
-ipcMain.handle('update-floating-data', (_event, data) => {
+ipcMain.on('update-floating-data', (_event, data) => {
   const normalizedData = normalizeFloatingDataPayload(data)
   if (!normalizedData) return
 
   const previousRunStateLabel = currentRendererRunState?.label
+  currentRendererFloatingData = normalizedData
   currentRendererRunState = normalizedData.runState
   if (previousRunStateLabel !== currentRendererRunState?.label) rebuildTrayMenu()
 
-  if (floatWindow && floatWindow.webContents) {
-    floatWindow.webContents.send('update-float-data', normalizedData)
-  }
+  sendFloatingDataToWindow(normalizedData)
 })
 
 // IPC for notifications from renderer
