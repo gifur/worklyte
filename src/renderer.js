@@ -1889,21 +1889,23 @@ async function openExternalUrl(url) {
   }
 }
 
+function hasEnabledPrimaryLock() {
+  return Boolean(primaryLockEnabled && faceLock.isFaceApiDescriptorPayload(primaryFace))
+}
+
 function updatePrimaryStatusUI() {
   if (!primaryFace) {
     mainView.setPrimaryFaceStatus('可选：多人办公时可以登记当前用户，避免把别人经过或坐下算进你的统计。没登记也可以正常使用。')
     primaryLockEnabled = false
-    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = true
   } else if (!faceLock.isFaceApiDescriptorPayload(primaryFace)) {
     mainView.setPrimaryFaceStatus('当前用户锁定数据来自旧版几何匹配，请重新登记当前用户以启用更准确的人脸识别。')
     primaryLockEnabled = false
-    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   } else {
     const at = formatLocalDateTime(primaryFace.meta?.createdAt)
     mainView.setPrimaryFaceStatus(`当前用户锁定已启用${at ? `，登记时间 ${at}` : ''}。已使用 face-api 人脸识别；如识别不稳定，可点击“停用锁定”后重新登记。`)
     primaryLockEnabled = true
-    if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = false
   }
+  if (clearPrimaryFaceBtn) clearPrimaryFaceBtn.disabled = !hasEnabledPrimaryLock()
   updateSetupGuidanceUI()
 }
 
@@ -2360,6 +2362,7 @@ function attachEvents () {
   }
 
   async function clearPrimaryFaceAction() {
+    if (!hasEnabledPrimaryLock()) return
     const confirmed = await openConfirmDialog('要停用当前用户锁定吗？本地保存的人脸特征会被删除，之后会恢复普通有人/无人检测。')
     if (!confirmed) return
     try {
@@ -4335,6 +4338,7 @@ async function saveDrinkActionTemplates() {
 
 async function clearDrinkActionTemplates() {
   if (drinkTrainingActive) return
+  if (getDrinkTemplateGroups().totalCount === 0) return
   const confirmed = await openConfirmDialog('确定要清空已学习的喝水动作模板吗？')
   if (!confirmed) return
   drinkActionTemplates = []
