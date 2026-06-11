@@ -1547,30 +1547,6 @@ select:focus-visible {
 .mode-toggle-button:not(:hover):not(:focus-visible) {
   box-shadow: none;
 }
-.environment-indicator {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: hsl(var(--muted-foreground));
-  cursor: default;
-  position: relative;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-}
-.environment-indicator:hover {
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.08);
-}
-.environment-indicator svg,
-.environment-indicator img {
-  width: 32px;
-  height: 32px;
-}
 .mode-toggle-button[data-mode-action="dnd"] {
   color: #f87171;
 }
@@ -1606,8 +1582,6 @@ select:focus-visible {
 }
 .mode-toggle-button[data-tooltip]::before,
 .mode-toggle-button[data-tooltip]::after,
-.environment-indicator[data-tooltip]::before,
-.environment-indicator[data-tooltip]::after,
 .main-controls-menu[data-tooltip]::before,
 .main-controls-menu[data-tooltip]::after {
   position: absolute;
@@ -1618,7 +1592,6 @@ select:focus-visible {
   transition: opacity 0.16s ease;
 }
 .mode-toggle-button[data-tooltip]::before,
-.environment-indicator[data-tooltip]::before,
 .main-controls-menu[data-tooltip]::before {
   content: attr(data-tooltip);
   bottom: calc(100% + 10px);
@@ -1636,7 +1609,6 @@ select:focus-visible {
   transform: translate(-50%, 0);
 }
 .mode-toggle-button[data-tooltip]::after,
-.environment-indicator[data-tooltip]::after,
 .main-controls-menu[data-tooltip]::after {
   content: "";
   bottom: calc(100% + 5px);
@@ -1644,7 +1616,6 @@ select:focus-visible {
   border-top-color: var(--tooltip-background);
   transform: translate(-50%, 0);
 }
-.environment-indicator[data-tooltip]::before,
 .main-controls-menu[data-tooltip]::before {
   left: auto;
   right: 0;
@@ -1653,7 +1624,6 @@ select:focus-visible {
   white-space: normal;
   transform: none;
 }
-.environment-indicator[data-tooltip]::after,
 .main-controls-menu[data-tooltip]::after {
   left: auto;
   right: 12px;
@@ -1663,10 +1633,6 @@ select:focus-visible {
 .mode-toggle-button[data-tooltip]:hover::after,
 .mode-toggle-button[data-tooltip]:focus-visible::before,
 .mode-toggle-button[data-tooltip]:focus-visible::after,
-.environment-indicator[data-tooltip]:hover::before,
-.environment-indicator[data-tooltip]:hover::after,
-.environment-indicator[data-tooltip]:focus-visible::before,
-.environment-indicator[data-tooltip]:focus-visible::after,
 .main-controls-menu[data-tooltip]:hover::before,
 .main-controls-menu[data-tooltip]:hover::after,
 .main-controls-menu[data-tooltip]:focus-visible::before,
@@ -2728,6 +2694,11 @@ select:focus-visible {
   border-radius: 12px;
   background: hsl(var(--primary) / 0.12);
   color: hsl(var(--primary));
+}
+.guardian-status-icon svg,
+.guardian-status-icon img {
+  width: 32px;
+  height: 32px;
 }
 .guardian-status[data-tone="positive"] .guardian-status-icon {
   background: hsl(var(--primary) / 0.14);

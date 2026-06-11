@@ -6,6 +6,15 @@ const MODE_TOGGLE_ICONS = {
   delay: ICONS.delay
 }
 
+const GUARDIAN_STATUS_ICONS = {
+  'camera-active': ICONS.environmentDayMain,
+  'camera-needed': ICONS.environmentDayMain,
+  'simplified-active': ICONS.environmentNight,
+  paused: ICONS.dnd,
+  away: ICONS.detect,
+  default: ICONS.detect
+}
+
 const WORKTIME_PROGRESS_TOTAL_MINUTES = 12 * 60
 const WORKTIME_PROGRESS_SEGMENTS = 24
 const WORKTIME_PROGRESS_SEGMENT_MINUTES = WORKTIME_PROGRESS_TOTAL_MINUTES / WORKTIME_PROGRESS_SEGMENTS
@@ -133,41 +142,47 @@ function getGuardianStatusDisplay(runState = {}) {
     return {
       title: '正在后台运行',
       description: 'Worklyte 会安静地关注你的办公节奏，需要时再提醒你。',
-      meta: '摄像头模式'
+      meta: '摄像头模式',
+      icon: GUARDIAN_STATUS_ICONS['camera-active']
     }
   }
   if (runState.kind === 'simplified-active') {
     return {
       title: '正在后台运行',
       description: 'Worklyte 会根据键盘和鼠标活动判断节奏，需要时再提醒你。',
-      meta: '精简模式'
+      meta: '精简模式',
+      icon: GUARDIAN_STATUS_ICONS['simplified-active']
     }
   }
   if (runState.kind === 'camera-needed') {
     return {
       title: '需要开启摄像头',
       description: '开启摄像头后，Worklyte 才能继续提供更准确的提醒。',
-      meta: '摄像头模式'
+      meta: '摄像头模式',
+      icon: GUARDIAN_STATUS_ICONS['camera-needed']
     }
   }
   if (runState.kind === 'paused') {
     return {
       title: '已暂停提醒',
       description: '当前不会打扰你，恢复后会继续关注办公节奏。',
-      meta: '暂停中'
+      meta: '暂停中',
+      icon: GUARDIAN_STATUS_ICONS.paused
     }
   }
   if (runState.kind === 'away') {
     return {
       title: '休息中',
       description: '现在像是离开了，回来后会继续帮你看节奏。',
-      meta: '未在电脑前'
+      meta: '未在电脑前',
+      icon: GUARDIAN_STATUS_ICONS.away
     }
   }
   return {
     title: runState.label || '正在后台运行',
     description: runState.description || 'Worklyte 会安静地关注你的办公节奏，需要时再提醒你。',
-    meta: '状态会显示在悬浮球'
+    meta: '状态会显示在悬浮球',
+    icon: GUARDIAN_STATUS_ICONS.default
   }
 }
 
@@ -283,6 +298,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     setText(elements.guardianStatusTitle, title)
     setText(elements.guardianStatusDescription, description)
     setText(elements.guardianStatusMeta, meta || display.meta)
+    if (elements.guardianStatusIcon) elements.guardianStatusIcon.innerHTML = display.icon || GUARDIAN_STATUS_ICONS.default
     setDataAttribute(elements.guardianStatus, 'tone', tone)
   }
 

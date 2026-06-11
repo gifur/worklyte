@@ -49,6 +49,7 @@ function createController() {
     restoreDetect,
     showOptionInfo,
     clearOptionInfo,
+    controller,
     click: () => button.listeners.click()
   }
 }
@@ -158,5 +159,34 @@ describe('delay cycle controller', () => {
     expect(view.restoreDetect).toHaveBeenCalledTimes(1)
     expect(view.applyDelay).not.toHaveBeenCalled()
     expect(view.countdownEl.textContent).toBe('')
+  })
+
+  it('sets the selected option by value for tray postpone requests', () => {
+    vi.useFakeTimers()
+    const view = createController()
+
+    view.click()
+    expect(view.labelEl.textContent).toBe('30m')
+    expect(view.showOptionInfo).toHaveBeenCalled()
+
+    const synced = view.controller.setSelectedValue(60, { clearPending: true })
+
+    expect(synced).toBe(true)
+    expect(view.labelEl.textContent).toBe('1h')
+    expect(view.button.getAttribute('aria-label')).toBe('延后检测：1小时后恢复')
+    expect(view.clearOptionInfo).toHaveBeenCalled()
+
+    vi.advanceTimersByTime(8000)
+    expect(view.applyDelay).not.toHaveBeenCalled()
+  })
+
+  it('sets next-day and restore labels by value', () => {
+    const view = createController()
+
+    expect(view.controller.setSelectedValue('midnight')).toBe(true)
+    expect(view.labelEl.textContent).toBe('00h')
+
+    expect(view.controller.setSelectedValue('none')).toBe(true)
+    expect(view.labelEl.textContent).toBe('--')
   })
 })

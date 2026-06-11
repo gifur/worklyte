@@ -61,7 +61,6 @@ const overlay = document.getElementById('overlay')
 const ctx = overlay.getContext('2d')
 const cameraSelect = document.getElementById('cameraSelect')
 const btnStart = document.getElementById('btnStart')
-const detectionEnvironmentIndicator = document.getElementById('detectionEnvironmentIndicator')
 const mainControlsMenuBtn = document.getElementById('mainControlsMenuBtn')
 const mainControlsPanel = document.getElementById('mainControlsPanel')
 const toggleVideo = document.getElementById('toggleVideo')
@@ -102,6 +101,7 @@ const diagFocus = document.getElementById('diagFocus')
 const statusWorkTime = document.getElementById('statusWorkTime')
 const statusActivity = document.getElementById('statusActivity')
 const guardianStatus = document.getElementById('guardianStatus')
+const guardianStatusIcon = document.getElementById('guardianStatusIcon')
 const guardianStatusTitle = document.getElementById('guardianStatusTitle')
 const guardianStatusDescription = document.getElementById('guardianStatusDescription')
 const guardianStatusMeta = document.getElementById('guardianStatusMeta')
@@ -144,11 +144,6 @@ let suppressStartupNoCameraDialog = false
 let visualDetectionUnavailableNoticeShown = false
 const CAMERA_TOGGLE_CAMERA_ICON = ICONS.camera
 const CAMERA_TOGGLE_REFRESH_ICON = ICONS.cameraRefresh
-
-const DETECTION_ENVIRONMENT_ICONS = Object.freeze({
-  daylight: ICONS.environmentDayMain,
-  night: ICONS.environmentNight
-})
 
 const MAIN_CONTROLS_MENU_ICONS = Object.freeze({
   expanded: ICONS.mainControlsMenuExpanded,
@@ -349,6 +344,7 @@ const mainView = createMainView({
     statusWorkTime,
     statusActivity,
     guardianStatus,
+    guardianStatusIcon,
     guardianStatusTitle,
     guardianStatusDescription,
     guardianStatusMeta,
@@ -688,14 +684,6 @@ function applyDelayPausedRuntimeState(now = Date.now()) {
 
 function updateDetectionEnvironmentUI() {
   const night = isNightEnvironment()
-  if (detectionEnvironmentIndicator) {
-    detectionEnvironmentIndicator.innerHTML = night ? DETECTION_ENVIRONMENT_ICONS.night : DETECTION_ENVIRONMENT_ICONS.daylight
-    detectionEnvironmentIndicator.classList.toggle('environment-indicator-night', night)
-    detectionEnvironmentIndicator.classList.toggle('environment-indicator-daylight', !night)
-    detectionEnvironmentIndicator.setAttribute('aria-label', night ? '精简模式' : '摄像头模式')
-    if (night) detectionEnvironmentIndicator.setAttribute('data-tooltip', '精简模式：不使用摄像头，仅根据键鼠活动统计工作')
-    else detectionEnvironmentIndicator.removeAttribute('data-tooltip')
-  }
   if (inputActivityCard) {
     inputActivityCard.hidden = !night
     inputActivityCard.setAttribute?.('aria-hidden', String(!night))
@@ -1041,6 +1029,7 @@ function getCurrentActivityPolicy(now = Date.now()) {
 
 function clearDelayMode() {
   delayEndTime = null
+  delayCycleController?.setSelectedValue?.('none', { clearPending: true })
   clearDelayHoverInfo()
   if (delayTimer) {
     clearTimeout(delayTimer)
@@ -1266,6 +1255,7 @@ function applyDelay(minutesOrMidnight) {
   }
   logger.info(`delay mode enabled for ${label}`)
   delayEndTime = Date.now() + delayMs
+  delayCycleController?.setSelectedValue?.(minutesOrMidnight, { clearPending: true })
   if (delayTimer) clearTimeout(delayTimer)
   if (delayRefreshTimer) clearInterval(delayRefreshTimer)
   delayTimer = setTimeout(checkDelayEnd, delayMs)
@@ -1295,6 +1285,7 @@ let delayTimer = null
 let delayRefreshTimer = null
 let delayHoverRefreshTimer = null
 let delayHoverHideTimer = null
+let delayCycleController = null
 let detectionLoop = null
 let nightActivityTimer = null
 let nightActivityDetector = createNightActivityDetector()
@@ -2323,7 +2314,7 @@ function attachEvents () {
   mainView.attachModeToggle(() => {
     setMode(manualDndActive ? 'detect' : 'dnd', 'manual')
   })
-  createDelayCycleController({
+  delayCycleController = createDelayCycleController({
     button: delayCycleButton,
     labelEl: delayCycleLabel,
     countdownEl: delayCountdownText,
@@ -2331,7 +2322,8 @@ function attachEvents () {
     restoreDetect: () => setMode('detect', 'restore'),
     showOptionInfo: showDelayOptionInfo,
     clearOptionInfo: clearDelayHoverInfo
-  }).attach()
+  })
+  delayCycleController.attach()
   delayCycleButton?.addEventListener('mouseenter', showDelayHoverInfo)
   delayCycleButton?.addEventListener('mouseleave', clearDelayHoverInfo)
   delayCycleButton?.addEventListener('focus', showDelayHoverInfo)

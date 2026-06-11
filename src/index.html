@@ -51,9 +51,6 @@
         </button>
         <span class="controls-spacer"></span>
         <div class="mode-actions">
-          <button id="detectionEnvironmentIndicator" class="environment-indicator environment-indicator-daylight" type="button" aria-label="摄像头模式">
-            <span data-icon="environmentDayMain"></span>
-          </button>
           <button id="toggleMode" class="mode-toggle-button" type="button" aria-label="开启勿扰模式" data-tooltip="开启勿扰模式" data-mode-action="dnd">
             <span data-icon="dnd"></span>
           </button>
@@ -79,8 +76,8 @@
         </button>
       </section>
       <section id="guardianStatus" class="guardian-status" aria-live="polite" data-tone="neutral">
-        <span class="guardian-status-icon" aria-hidden="true">
-          <span data-icon="detect"></span>
+        <span id="guardianStatusIcon" class="guardian-status-icon" aria-hidden="true">
+          <span data-icon="environmentDayMain"></span>
         </span>
         <span class="guardian-status-copy">
           <span class="guardian-status-kicker">当前状态</span>
@@ -342,32 +339,32 @@
             <label class="settings-config-item" data-settings-option="blinkReminder">
               <span class="settings-config-title">护眼提醒</span>
               <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
-              <span class="settings-config-description">在摄像头模式下，太久没眨眼就提醒你一下，单位秒</span>
+              <span class="settings-config-description">在摄像头模式下，太久没眨眼就提醒你一下，单位：秒</span>
             </label>
             <label class="settings-config-item" data-settings-option="drinkReminder">
               <span class="settings-config-title">喝水提醒</span>
               <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
-              <span class="settings-config-description">距离上次喝水太久时提醒你，单位分钟</span>
+              <span class="settings-config-description">距离上次喝水太久时提醒你，单位：分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="sittingReminder">
               <span class="settings-config-title">久坐提醒</span>
               <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
-              <span class="settings-config-description">坐得太久时提醒你起来动动，单位分钟</span>
+              <span class="settings-config-description">坐得太久时提醒你起来动动，单位：分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="inputReminder">
               <span class="settings-config-title">电脑前活动提醒</span>
               <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，在电脑前连续忙太久就提醒你</span>
+              <span class="settings-config-description">精简模式下，在电脑前连续忙活太久超时就提醒你，单位：分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightEyeRest">
               <span class="settings-config-title">精简护眼提醒</span>
               <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，隔一段时间提醒你休息眼睛，单位分钟</span>
+              <span class="settings-config-description">精简模式下，隔一段时间提醒你休息眼睛，单位：分钟</span>
             </label>
             <label class="settings-config-item" data-settings-option="nightDrink">
               <span class="settings-config-title">精简喝水提醒</span>
               <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，隔一段时间提醒你喝水，单位分钟</span>
+              <span class="settings-config-description">精简模式下，隔一段时间提醒你喝水，单位：分钟</span>
             </label>
           </div>
         </div>
@@ -536,17 +533,17 @@
               <label class="settings-config-item">
                 <span class="settings-config-title">检查频率</span>
                 <input type="number" name="nightPollIntervalMs" min="250" max="10000" step="250" />
-                <span class="settings-config-description">多久看一次键鼠有没有活动，单位毫秒</span>
+                <span class="settings-config-description">多久看一次键鼠有没有活动，单位：毫秒</span>
               </label>
               <label class="settings-config-item">
                 <span class="settings-config-title">多久算空闲</span>
                 <input type="number" name="nightIdleInactiveSec" min="5" max="600" step="1" />
-                <span class="settings-config-description">键鼠多久没动，就先当作空闲，单位秒</span>
+                <span class="settings-config-description">键鼠多久没动，就先当作空闲，单位：秒</span>
               </label>
               <label class="settings-config-item">
                 <span class="settings-config-title">多久算离开</span>
                 <input type="number" name="nightIdleAwaySec" min="60" max="3600" step="10" />
-                <span class="settings-config-description">键鼠很久没动，就当作已经离开，单位秒</span>
+                <span class="settings-config-description">键鼠很久没动，就当作已经离开，单位：秒</span>
               </label>
               </div>
             </div>
@@ -598,7 +595,7 @@
                 <label class="settings-config-item">
                   <span class="settings-config-title">手靠近嘴的距离</span>
                   <input type="number" name="drinkDistanceThresholdPx" min="20" max="200" step="5" />
-                  <span class="settings-config-description">还没学习喝水动作时，用这个距离判断是不是在喝水。单位像素，范围 20-200</span>
+                  <span class="settings-config-description">还没学习喝水动作时，用这个距离判断是不是在喝水。单位：像素，范围：20-200</span>
                 </label>
               </div>
               <div class="preference-list drink-assist-preference-list">
@@ -640,27 +637,27 @@
                 <label class="settings-config-item">
                   <span class="settings-config-title">人脸占画面比例</span>
                   <input type="number" name="sitFaceHeightRatioThreshold" min="0.10" max="0.50" step="0.01" />
-                  <span class="settings-config-description">用人脸在画面里的大小辅助判断坐姿，范围 0.10-0.50</span>
+                  <span class="settings-config-description">用人脸在画面里的大小辅助判断坐姿，范围：0.10-0.50</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">上半身比例</span>
                   <input type="number" name="sitTorsoRatioThreshold" min="0.10" max="0.50" step="0.01" />
-                  <span class="settings-config-description">用上半身姿态辅助判断是不是坐着，范围 0.10-0.50</span>
+                  <span class="settings-config-description">用上半身姿态辅助判断是不是坐着，范围：0.10-0.50</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">腿部姿态比例</span>
                   <input type="number" name="sitKneeHipRatioThreshold" min="0.05" max="0.50" step="0.01" />
-                  <span class="settings-config-description">用腿部关键点辅助判断是不是坐着，范围 0.05-0.50</span>
+                  <span class="settings-config-description">用腿部关键点辅助判断是不是坐着，范围：0.05-0.50</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">坐姿确认</span>
                   <input type="number" name="sitConfirmMs" min="0" max="30000" step="100" />
-                  <span class="settings-config-description">持续多久都像坐着，才确认久坐状态。单位毫秒，范围 0-30000</span>
+                  <span class="settings-config-description">持续多久都像坐着，才确认久坐状态。单位：毫秒，范围：0-30000</span>
                 </label>
                 <label class="settings-config-item">
                   <span class="settings-config-title">坐姿退出</span>
                   <input type="number" name="sitReleaseMs" min="0" max="30000" step="100" />
-                  <span class="settings-config-description">持续多久不像坐着，才退出久坐状态。单位毫秒，范围 0-30000</span>
+                  <span class="settings-config-description">持续多久不像坐着，才退出久坐状态。单位：毫秒，范围：0-30000</span>
                 </label>
               </div>
             </div>
@@ -675,12 +672,12 @@
             <label class="settings-config-item" data-settings-option="primaryMatchThreshold">
               <span class="settings-config-title">当前用户匹配严格度</span>
               <input type="number" name="primaryMatchThreshold" min="0.2" max="1.0" step="0.01" />
-              <span class="settings-config-description">数值越高，越不容易把别人认成你。范围 0.20-1.00</span>
+              <span class="settings-config-description">数值越高，越不容易把别人认成你。范围：0.20-1.00</span>
             </label>
             <label class="settings-config-item">
               <span class="settings-config-title">检测间隔</span>
               <input type="number" name="detectionIntervalMs" min="50" max="1000" step="10" />
-              <span class="settings-config-description">多久检测一次。数值越小越及时，也更占性能。单位毫秒，范围 50-1000</span>
+              <span class="settings-config-description">多久检测一次。数值越小越及时，也更占性能。单位：毫秒，范围：50-1000</span>
             </label>
           </div>
         </div>

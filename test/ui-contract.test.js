@@ -32,7 +32,6 @@ describe('UI DOM contract', () => {
       'startupOverlay',
       'cameraSelect',
       'btnStart',
-      'detectionEnvironmentIndicator',
       'mainControlsMenuBtn',
       'mainControlsPanel',
       'toggleVideo',
@@ -61,7 +60,6 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
     const controlsPosition = indexHtml.indexOf('class="controls"')
     const cameraButtonPosition = indexHtml.indexOf('id="btnStart"')
-    const environmentIndicatorPosition = indexHtml.indexOf('id="detectionEnvironmentIndicator"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
     const updateButtonPosition = indexHtml.indexOf('id="updateAvailableBtn"')
@@ -71,7 +69,6 @@ describe('UI DOM contract', () => {
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
       cameraButtonPosition,
-      environmentIndicatorPosition,
       modeTogglePosition,
       delayButtonPosition,
       updateButtonPosition,
@@ -82,7 +79,8 @@ describe('UI DOM contract', () => {
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(updateButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(updateButtonPosition).toBeLessThan(settingsButtonPosition)
-    expect(environmentIndicatorPosition).toBeLessThan(modeTogglePosition)
+    expect(cameraButtonPosition).toBeLessThan(modeTogglePosition)
+    expect(indexHtml).not.toContain('id="detectionEnvironmentIndicator"')
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']updateAvailableBtn["'])(?=[^>]*\bclass=["']app-update-notice-button["'])(?=[^>]*\bhidden\b)[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
@@ -136,6 +134,7 @@ describe('UI DOM contract', () => {
       'statusActivity',
       'statusWorkTime',
       'guardianStatus',
+      'guardianStatusIcon',
       'guardianStatusTitle',
       'guardianStatusDescription',
       'guardianStatusMeta',
@@ -214,7 +213,6 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain('switchOnboardingCamera')
     expect(rendererJs).toContain("setButtonVariant(onboardingSkipBtn, actionState.secondaryVariant)")
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
-    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
     ;['environmentDayMain', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
       expect(indexHtml).toContain(`data-icon="${icon}"`)
     })

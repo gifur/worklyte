@@ -101,12 +101,14 @@ describe('main view adapter', () => {
 
   it('renders the background guardian status summary', () => {
     const guardianStatus = createElementStub()
+    const guardianStatusIcon = createElementStub()
     const guardianStatusTitle = createElementStub()
     const guardianStatusDescription = createElementStub()
     const guardianStatusMeta = createElementStub()
     const view = createMainView({
       elements: {
         guardianStatus,
+        guardianStatusIcon,
         guardianStatusTitle,
         guardianStatusDescription,
         guardianStatusMeta
@@ -123,7 +125,16 @@ describe('main view adapter', () => {
     expect(guardianStatusTitle.textContent).toBe('正在后台运行')
     expect(guardianStatusDescription.textContent).toBe('Worklyte 会安静地关注你的办公节奏，需要时再提醒你。')
     expect(guardianStatusMeta.textContent).toBe('摄像头模式')
+    expect(guardianStatusIcon.innerHTML).toContain('icons8-sun-64.png')
     expect(guardianStatus.dataset.tone).toBe('positive')
+
+    view.updateGuardianStatus({
+      kind: 'simplified-active',
+      tone: 'positive'
+    })
+
+    expect(guardianStatusMeta.textContent).toBe('精简模式')
+    expect(guardianStatusIcon.innerHTML).toContain('icons8-moon-and-stars-64.png')
   })
 
   it('applies compact status formatting through the generic status adapter', () => {
