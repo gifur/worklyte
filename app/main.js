@@ -531,7 +531,7 @@ function buildTrayMenu() {
         { label: '第二天', click: () => postponeDetection('midnight') }
       ]
     },
-    { label: '恢复检测', enabled: isRestoreDetectionEnabled(), click: restoreDetection },
+    { label: '恢复提醒', enabled: isRestoreDetectionEnabled(), click: restoreDetection },
     { type: 'separator' },
     { label: '退出 Worklyte', click: () => {
       void quitApplication()

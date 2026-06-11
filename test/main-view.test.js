@@ -52,8 +52,8 @@ describe('main view adapter', () => {
 
     view.updateMode({ label: '勿扰', manualDndActive: true })
     expect(toggleModeBtn.textContent).toBe('')
-    expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('恢复检测')
-    expect(toggleModeBtn.getAttribute('aria-label')).toBe('恢复检测')
+    expect(toggleModeBtn.getAttribute('data-tooltip')).toBe('恢复提醒')
+    expect(toggleModeBtn.getAttribute('aria-label')).toBe('恢复提醒')
     expect(toggleModeBtn.getAttribute('data-mode-action')).toBe('detect')
     expect(toggleModeBtn.innerHTML).toContain('icons8-mute-64.png')
     expect(toggleModeBtn.innerHTML).toContain('mode-toggle-icon')

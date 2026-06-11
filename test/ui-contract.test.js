@@ -342,6 +342,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('settings-collapsible-content')
     expect(indexHtml).toContain('settings-collapsible-chevron')
     expect(indexHtml).toContain('settings-config-grid-two')
+    expect(indexHtml).toMatch(/class=["']settings-reminder-frequency-groups["'][\s\S]*?data-settings-config-group=["']camera-reminders["'][\s\S]*?name=["']blinkTimeoutSec["'][\s\S]*?name=["']drinkTimeoutMin["'][\s\S]*?name=["']sitTimeoutMin["'][\s\S]*?data-settings-config-group=["']simplified-reminders["'][\s\S]*?name=["']nightInputReminderMin["'][\s\S]*?name=["']nightEyeRestReminderMin["'][\s\S]*?name=["']nightDrinkReminderMin["']/)
     expect(legacyCss).toContain('.environment-segmented label[data-disabled="true"]')
     ;[
       'autoStartStatus',
@@ -465,7 +466,7 @@ describe('UI DOM contract', () => {
       'template-status-callout'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '还没学习喝水动作时，用这个距离判断是不是在喝水。单位像素，范围 20-200',
+      '还没学习喝水动作时，用这个距离判断是不是在喝水。单位：像素，范围：20-200',
       '学过喝水动作后，再结合杯子、水瓶一起判断'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
@@ -480,12 +481,12 @@ describe('UI DOM contract', () => {
       '检测间隔'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '在摄像头模式下，太久没眨眼就提醒你一下，单位秒',
-      '距离上次喝水太久时提醒你，单位分钟',
-      '坐得太久时提醒你起来动动，单位分钟',
+      '在摄像头模式下，太久没眨眼就提醒你一下，单位：秒',
+      '距离上次喝水太久时提醒你，单位：分钟',
+      '坐得太久时提醒你起来动动，单位：分钟',
       '数值越高，越容易判定为闭眼。范围 0.12-0.35',
-      '数值越高，越不容易把别人认成你。范围 0.20-1.00',
-      '多久检测一次。数值越小越及时，也更占性能。单位毫秒，范围 50-1000'
+      '数值越高，越不容易把别人认成你。范围：0.20-1.00',
+      '多久检测一次。数值越小越及时，也更占性能。单位：毫秒，范围：50-1000'
     ].forEach(text => expect(indexHtml).toContain(text))
     expect(indexHtml).toContain('data-settings-option="primaryMatchThreshold"')
     expect(rendererJs).toContain('setSettingsItemDisabled(settingsForm.querySelector(\'[data-settings-option="primaryMatchThreshold"]\'), night)')
@@ -501,11 +502,11 @@ describe('UI DOM contract', () => {
       '坐姿退出'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '用人脸在画面里的大小辅助判断坐姿，范围 0.10-0.50',
-      '用上半身姿态辅助判断是不是坐着，范围 0.10-0.50',
-      '用腿部关键点辅助判断是不是坐着，范围 0.05-0.50',
-      '持续多久都像坐着，才确认久坐状态。单位毫秒，范围 0-30000',
-      '持续多久不像坐着，才退出久坐状态。单位毫秒，范围 0-30000'
+      '用人脸在画面里的大小辅助判断坐姿，范围：0.10-0.50',
+      '用上半身姿态辅助判断是不是坐着，范围：0.10-0.50',
+      '用腿部关键点辅助判断是不是坐着，范围：0.05-0.50',
+      '持续多久都像坐着，才确认久坐状态。单位：毫秒，范围：0-30000',
+      '持续多久不像坐着，才退出久坐状态。单位：毫秒，范围：0-30000'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 

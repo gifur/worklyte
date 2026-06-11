@@ -335,37 +335,51 @@
           <div class="settings-section-header">
             <h3>提醒频率</h3>
           </div>
-          <div class="settings-config-grid settings-config-grid-two">
-            <label class="settings-config-item" data-settings-option="blinkReminder">
-              <span class="settings-config-title">护眼提醒</span>
-              <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
-              <span class="settings-config-description">在摄像头模式下，太久没眨眼就提醒你一下，单位：秒</span>
-            </label>
-            <label class="settings-config-item" data-settings-option="drinkReminder">
-              <span class="settings-config-title">喝水提醒</span>
-              <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
-              <span class="settings-config-description">距离上次喝水太久时提醒你，单位：分钟</span>
-            </label>
-            <label class="settings-config-item" data-settings-option="sittingReminder">
-              <span class="settings-config-title">久坐提醒</span>
-              <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
-              <span class="settings-config-description">坐得太久时提醒你起来动动，单位：分钟</span>
-            </label>
-            <label class="settings-config-item" data-settings-option="inputReminder">
-              <span class="settings-config-title">电脑前活动提醒</span>
-              <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，在电脑前连续忙活太久超时就提醒你，单位：分钟</span>
-            </label>
-            <label class="settings-config-item" data-settings-option="nightEyeRest">
-              <span class="settings-config-title">精简护眼提醒</span>
-              <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，隔一段时间提醒你休息眼睛，单位：分钟</span>
-            </label>
-            <label class="settings-config-item" data-settings-option="nightDrink">
-              <span class="settings-config-title">精简喝水提醒</span>
-              <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
-              <span class="settings-config-description">精简模式下，隔一段时间提醒你喝水，单位：分钟</span>
-            </label>
+          <div class="settings-reminder-frequency-groups">
+            <div class="settings-config-group" data-settings-config-group="camera-reminders">
+              <div class="settings-config-group-header">
+                <h4>摄像头模式</h4>
+              </div>
+              <div class="settings-config-grid settings-config-grid-two">
+                <label class="settings-config-item" data-settings-option="blinkReminder">
+                  <span class="settings-config-title">护眼提醒</span>
+                  <input type="number" name="blinkTimeoutSec" min="5" max="120" step="1" />
+                  <span class="settings-config-description">在摄像头模式下，太久没眨眼就提醒你一下，单位：秒</span>
+                </label>
+                <label class="settings-config-item" data-settings-option="drinkReminder">
+                  <span class="settings-config-title">喝水提醒</span>
+                  <input type="number" name="drinkTimeoutMin" min="5" max="120" step="1" />
+                  <span class="settings-config-description">距离上次喝水太久时提醒你，单位：分钟</span>
+                </label>
+                <label class="settings-config-item" data-settings-option="sittingReminder">
+                  <span class="settings-config-title">久坐提醒</span>
+                  <input type="number" name="sitTimeoutMin" min="1" max="120" step="1" />
+                  <span class="settings-config-description">坐得太久时提醒你起来动动，单位：分钟</span>
+                </label>
+              </div>
+            </div>
+            <div class="settings-config-group settings-config-group-separated" data-settings-config-group="simplified-reminders">
+              <div class="settings-config-group-header">
+                <h4>精简模式</h4>
+              </div>
+              <div class="settings-config-grid settings-config-grid-two">
+                <label class="settings-config-item" data-settings-option="inputReminder">
+                  <span class="settings-config-title">电脑前活动提醒</span>
+                  <input type="number" name="nightInputReminderMin" min="1" max="240" step="1" />
+                  <span class="settings-config-description">精简模式下，在电脑前连续忙活太久超时就提醒你，单位：分钟</span>
+                </label>
+                <label class="settings-config-item" data-settings-option="nightEyeRest">
+                  <span class="settings-config-title">精简护眼提醒</span>
+                  <input type="number" name="nightEyeRestReminderMin" min="1" max="240" step="1" />
+                  <span class="settings-config-description">精简模式下，隔一段时间提醒你休息眼睛，单位：分钟</span>
+                </label>
+                <label class="settings-config-item" data-settings-option="nightDrink">
+                  <span class="settings-config-title">精简喝水提醒</span>
+                  <input type="number" name="nightDrinkReminderMin" min="1" max="240" step="1" />
+                  <span class="settings-config-description">精简模式下，隔一段时间提醒你喝水，单位：分钟</span>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 

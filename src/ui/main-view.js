@@ -279,7 +279,7 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
 
   function updateMode({ manualDndActive, delayActive = false }) {
     const action = delayActive ? 'delay' : (manualDndActive ? 'detect' : 'dnd')
-    const tooltip = manualDndActive ? '恢复检测' : '开启勿扰模式'
+    const tooltip = manualDndActive ? '恢复提醒' : '开启勿扰模式'
     const effectiveTooltip = delayActive ? '延后检测中，暂不可切换' : tooltip
     if (!elements.toggleModeBtn) return
     elements.toggleModeBtn.innerHTML = MODE_TOGGLE_ICONS[action]
