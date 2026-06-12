@@ -72,6 +72,14 @@ describe('main window configuration', () => {
     expect(mainJs).toContain("Object.prototype.hasOwnProperty.call(settings || {}, 'showFloatingBallOnMain')")
   })
 
+  it('creates the floating window lazily and lets it be throttled while inactive', () => {
+    expect(mainJs).toContain('function createFloatingWindow()')
+    expect(mainJs).not.toContain('    createFloatingWindow();')
+    expect(mainJs).toContain('backgroundThrottling: true')
+    expect(mainJs).toContain('floatWindow.destroy()')
+    expect(mainJs).toContain('saveFloatingWindowPosition()')
+  })
+
   it('keeps preload event subscriptions disposable', () => {
     expect(preloadJs).toContain('function subscribe(channel, callback')
     expect(preloadJs).toContain('ipcRenderer.removeListener(channel, listener)')

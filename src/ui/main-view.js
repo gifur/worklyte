@@ -89,11 +89,11 @@ function updateWorkTimeProgressItem(element, kind, duration, percent, label) {
   if (!item) return false
 
   const durationEl = item.querySelector?.('.worktime-progress-duration')
-  if (durationEl) durationEl.textContent = duration
+  if (durationEl && durationEl.textContent !== duration) durationEl.textContent = duration
 
   const track = item.querySelector?.('.worktime-progress-track')
   if (track) {
-    track.setAttribute('aria-valuenow', percent)
+    if (track.getAttribute?.('aria-valuenow') !== percent) track.setAttribute('aria-valuenow', percent)
     track.setAttribute('aria-label', `${label}进度：${duration}`)
   }
 
@@ -108,6 +108,8 @@ function updateWorkTimeProgressItem(element, kind, duration, percent, label) {
 
 function renderWorkTimeStatus(element, text) {
   if (!element) return
+  const cacheKey = String(text || '')
+  if (element.dataset?.worktimeStatusText === cacheKey) return
   const normal = getStatusValue(text, '正常')
   const overtime = getStatusValue(text, '加班')
   const normalPercent = getProgressPercent(normal).toFixed(2)
@@ -115,26 +117,32 @@ function renderWorkTimeStatus(element, text) {
 
   if (typeof element.querySelector !== 'function') {
     element.innerHTML = renderWorkTimeMarkup(normal, overtime, normalPercent, overtimePercent)
+    if (element.dataset) element.dataset.worktimeStatusText = cacheKey
     return
   }
 
   if (!element.querySelector('[data-worktime-kind="normal"]') || !element.querySelector('[data-worktime-kind="overtime"]')) {
     element.innerHTML = renderWorkTimeMarkup(normal, overtime, normalPercent, overtimePercent)
+    if (element.dataset) element.dataset.worktimeStatusText = cacheKey
     return
   }
 
   updateWorkTimeProgressItem(element, 'normal', normal, normalPercent, '正常工作')
   updateWorkTimeProgressItem(element, 'overtime', overtime, overtimePercent, '加班时长')
+  if (element.dataset) element.dataset.worktimeStatusText = cacheKey
 }
 
 function renderActivityStatus(element, text) {
   if (!element) return
+  const cacheKey = String(text || '')
+  if (element.dataset?.activityStatusText === cacheKey) return
   const lastEnter = getStatusValue(text, '最后进入')
   const lastLeave = getStatusValue(text, '最后离开')
   element.innerHTML = `
     <span>最后进入：<strong>${escapeHtml(lastEnter)}</strong></span>
     <span>最后离开：<strong>${escapeHtml(lastLeave)}</strong></span>
   `
+  if (element.dataset) element.dataset.activityStatusText = cacheKey
 }
 
 function getGuardianStatusDisplay(runState = {}) {
@@ -188,6 +196,8 @@ function getGuardianStatusDisplay(runState = {}) {
 
 function renderDrinkStatus(element, templateElement, text) {
   if (!element) return
+  const cacheKey = String(text || '')
+  if (element.dataset?.drinkStatusText === cacheKey) return
   const lines = String(text || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
   const main = normalizePausedStatus(lines.find(line => !line.startsWith('模板：')) || '-')
   const template = lines.find(line => line.startsWith('模板：')) || '模板：-'
@@ -196,6 +206,7 @@ function renderDrinkStatus(element, templateElement, text) {
   if (templateElement) {
     templateElement.textContent = template.startsWith('喝水模板') ? template : `喝水${template}`
   }
+  if (element.dataset) element.dataset.drinkStatusText = cacheKey
 }
 
 function normalizePausedStatus(text) {
@@ -236,8 +247,9 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
 
   function setText(element, text, { preWrap = false } = {}) {
     if (!element) return
-    element.textContent = text
-    if (preWrap && element.style) element.style.whiteSpace = 'pre-wrap'
+    const nextText = String(text ?? '')
+    if (element.textContent !== nextText) element.textContent = nextText
+    if (preWrap && element.style && element.style.whiteSpace !== 'pre-wrap') element.style.whiteSpace = 'pre-wrap'
   }
 
   function toggleClass(element, className, enabled) {
@@ -256,12 +268,17 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
   function setDataAttribute(element, name, value) {
     if (!element) return
     if (value == null || value === '') {
+      if (element.dataset?.[name] === undefined && !element.getAttribute?.(`data-${name}`)) return
       if (element.removeAttribute) element.removeAttribute(`data-${name}`)
       else if (element.dataset) delete element.dataset[name]
       return
     }
-    if (element.dataset) element.dataset[name] = value
-    else element.setAttribute?.(`data-${name}`, value)
+    const nextValue = String(value)
+    if (element.dataset) {
+      if (element.dataset[name] !== nextValue) element.dataset[name] = nextValue
+    } else if (element.getAttribute?.(`data-${name}`) !== nextValue) {
+      element.setAttribute?.(`data-${name}`, nextValue)
+    }
   }
 
   function getDisplayStatusText(key, text) {
@@ -282,11 +299,13 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     const tooltip = manualDndActive ? '恢复提醒' : '开启勿扰模式'
     const effectiveTooltip = delayActive ? '延后检测中，暂不可切换' : tooltip
     if (!elements.toggleModeBtn) return
-    elements.toggleModeBtn.innerHTML = MODE_TOGGLE_ICONS[action]
-    elements.toggleModeBtn.setAttribute?.('aria-label', effectiveTooltip)
-    elements.toggleModeBtn.setAttribute?.('data-tooltip', effectiveTooltip)
-    elements.toggleModeBtn.setAttribute?.('data-mode-action', action)
-    elements.toggleModeBtn.setAttribute?.('aria-disabled', String(delayActive))
+    const iconMarkup = MODE_TOGGLE_ICONS[action]
+    if (elements.toggleModeBtn.innerHTML !== iconMarkup) elements.toggleModeBtn.innerHTML = iconMarkup
+    if (elements.toggleModeBtn.getAttribute?.('aria-label') !== effectiveTooltip) elements.toggleModeBtn.setAttribute?.('aria-label', effectiveTooltip)
+    if (elements.toggleModeBtn.getAttribute?.('data-tooltip') !== effectiveTooltip) elements.toggleModeBtn.setAttribute?.('data-tooltip', effectiveTooltip)
+    if (elements.toggleModeBtn.getAttribute?.('data-mode-action') !== action) elements.toggleModeBtn.setAttribute?.('data-mode-action', action)
+    const disabledText = String(delayActive)
+    if (elements.toggleModeBtn.getAttribute?.('aria-disabled') !== disabledText) elements.toggleModeBtn.setAttribute?.('aria-disabled', disabledText)
   }
 
   function updateGuardianStatus(runState = {}, { meta = '' } = {}) {
@@ -298,7 +317,10 @@ export function createMainView({ elements = {}, doc = globalThis.document } = {}
     setText(elements.guardianStatusTitle, title)
     setText(elements.guardianStatusDescription, description)
     setText(elements.guardianStatusMeta, meta || display.meta)
-    if (elements.guardianStatusIcon) elements.guardianStatusIcon.innerHTML = display.icon || GUARDIAN_STATUS_ICONS.default
+    if (elements.guardianStatusIcon) {
+      const iconMarkup = display.icon || GUARDIAN_STATUS_ICONS.default
+      if (elements.guardianStatusIcon.innerHTML !== iconMarkup) elements.guardianStatusIcon.innerHTML = iconMarkup
+    }
     setDataAttribute(elements.guardianStatus, 'tone', tone)
   }
 

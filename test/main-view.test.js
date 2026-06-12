@@ -29,6 +29,22 @@ function createElementStub() {
   }
 }
 
+function createCountedTextElementStub() {
+  const element = createElementStub()
+  let value = ''
+  element.textWriteCount = 0
+  Object.defineProperty(element, 'textContent', {
+    get() {
+      return value
+    },
+    set(next) {
+      element.textWriteCount += 1
+      value = next
+    }
+  })
+  return element
+}
+
 function createDocumentStub() {
   return {
     createElement() {
@@ -144,6 +160,18 @@ describe('main view adapter', () => {
     view.setStatus('blink', '延后剩余 30分钟 已暂停')
 
     expect(statusBlink.textContent).toBe('已暂停')
+  })
+
+  it('skips repeated text writes for unchanged status values', () => {
+    const statusFocus = createCountedTextElementStub()
+    const view = createMainView({ elements: { statusFocus } })
+
+    view.setStatus('focus', 'same')
+    view.setStatus('focus', 'same')
+    view.setStatus('focus', 'changed')
+
+    expect(statusFocus.textWriteCount).toBe(2)
+    expect(statusFocus.textContent).toBe('changed')
   })
 
   it('renders work time and activity text as the combined dashboard card view', () => {

@@ -5,6 +5,43 @@ export const FACE_MESH_TICK_INTERVALS_MS = Object.freeze({
   postponeLow: 1500
 })
 
+const PERFORMANCE_REPORT_INTERVAL_MS = 60 * 1000
+const PERFORMANCE_STAGE_NAMES = Object.freeze([
+  'tick',
+  'faceMesh',
+  'object',
+  'pose',
+  'holistic',
+  'handlers'
+])
+
+function createEmptyPerformanceStats() {
+  return PERFORMANCE_STAGE_NAMES.reduce((stats, name) => {
+    stats[name] = {
+      count: 0,
+      totalMs: 0,
+      maxMs: 0
+    }
+    return stats
+  }, {})
+}
+
+function roundDuration(value) {
+  return Math.round(value * 10) / 10
+}
+
+function summarizePerformanceStats(stats) {
+  return PERFORMANCE_STAGE_NAMES.reduce((summary, name) => {
+    const item = stats[name]
+    summary[name] = {
+      count: item.count,
+      avgMs: item.count ? roundDuration(item.totalMs / item.count) : 0,
+      maxMs: roundDuration(item.maxMs)
+    }
+    return summary
+  }, {})
+}
+
 export function getFaceMeshTickIntervalMs({
   schedule,
   capabilities,
@@ -89,7 +126,8 @@ export function createDetectionLoopController({
   getVisibilityState = () => document.visibilityState,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
-  now = () => Date.now()
+  now = () => Date.now(),
+  performanceNow = () => globalThis.performance?.now?.() ?? now()
 }) {
   let active = false
   let timerId = null
@@ -101,6 +139,38 @@ export function createDetectionLoopController({
   let lastObjectDetectionAt = 0
   let lastHolisticDetectionAt = 0
   let currentSchedule = null
+  let performanceStats = createEmptyPerformanceStats()
+  let lastPerformanceReportAt = now()
+
+  function recordPerformanceStage(name, durationMs) {
+    const item = performanceStats[name]
+    if (!item || !Number.isFinite(durationMs) || durationMs < 0) return
+    item.count += 1
+    item.totalMs += durationMs
+    item.maxMs = Math.max(item.maxMs, durationMs)
+  }
+
+  function getPerformanceSnapshot() {
+    return summarizePerformanceStats(performanceStats)
+  }
+
+  function resetPerformanceStats(at = now()) {
+    performanceStats = createEmptyPerformanceStats()
+    lastPerformanceReportAt = at
+  }
+
+  function maybeReportPerformance(at = now()) {
+    if (at - lastPerformanceReportAt < PERFORMANCE_REPORT_INTERVAL_MS) return
+    const snapshot = getPerformanceSnapshot()
+    if (snapshot.tick.count > 0) {
+      logger.info('[PERF] detection-loop', {
+        schedule: currentSchedule?.mode || 'unknown',
+        reason: currentSchedule?.reason || 'unknown',
+        stages: snapshot
+      })
+    }
+    resetPerformanceStats(at)
+  }
 
   function getDetectionIntervalMs() {
     const settings = getSettings()
@@ -175,6 +245,7 @@ export function createDetectionLoopController({
 
     const detectionCallback = async () => {
       if (!active) return
+      const tickPerfStartedAt = performanceNow()
       onStartupDetectionTickStart()
 
       if (getVisibilityState() === 'hidden') {
@@ -232,8 +303,10 @@ export function createDetectionLoopController({
         const currentFaceMesh = getFaceMesh()
         if (currentFaceMesh) {
           try {
+            const faceMeshStartedAt = performanceNow()
             onStartupFaceMeshSendStart()
             await currentFaceMesh.send({ image: video })
+            recordPerformanceStage('faceMesh', performanceNow() - faceMeshStartedAt)
             onStartupFaceMeshSendEnd()
           } catch (err) {
             onStartupFaceMeshSendError(err)
@@ -290,7 +363,9 @@ export function createDetectionLoopController({
         )
         if (shouldRunObjectDetection) {
           try {
+            const objectStartedAt = performanceNow()
             detections = await objectDetector.detect(video)
+            recordPerformanceStage('object', performanceNow() - objectStartedAt)
             lastObjectDetectionAt = tickStartedAt
             currentObjectDetections = detections
             if (isOverlayEnabled()) renderObjectDetections(detections)
@@ -314,7 +389,9 @@ export function createDetectionLoopController({
         )
         if (shouldRunPoseDetection) {
           try {
+            const poseStartedAt = performanceNow()
             poses = await poseDetector.estimatePoses(video, { maxPoses: 1, flipHorizontal: false })
+            recordPerformanceStage('pose', performanceNow() - poseStartedAt)
             lastPoseDetectionAt = tickStartedAt
             lastPoseResults = poses && poses.length > 0 ? poses[0] : null
           } catch (err) {
@@ -335,7 +412,9 @@ export function createDetectionLoopController({
         )
         if (shouldRunHolisticDetection) {
           try {
+            const holisticStartedAt = performanceNow()
             await holistic.send({ image: video })
+            recordPerformanceStage('holistic', performanceNow() - holisticStartedAt)
             lastHolisticDetectionAt = tickStartedAt
             holisticResultsForFrame = currentHolisticResults
           } catch (err) {
@@ -351,6 +430,7 @@ export function createDetectionLoopController({
 
         const currentFaceLandmarks = getCurrentFaceLandmarks()
         if ((poses && poses.length > 0) || currentFaceLandmarks) {
+          const handlersStartedAt = performanceNow()
           const pose = poses && poses.length > 0 ? poses[0] : null
           if (pose && isOverlayEnabled()) {
             renderPose(pose)
@@ -363,11 +443,14 @@ export function createDetectionLoopController({
             }
             if (capabilities.focusEnabled) detectFocusByPose(pose)
           }
+          recordPerformanceStage('handlers', performanceNow() - handlersStartedAt)
         }
         updateDrinkStatus()
       } catch (err) {
         limitedLogger.error('unexpected-detection-error', 10 * 1000, 'unexpected detection error', err)
       } finally {
+        recordPerformanceStage('tick', performanceNow() - tickPerfStartedAt)
+        maybeReportPerformance(now())
         if (active) {
           scheduleNextTick(detectionCallback, getNextTickIntervalMs(currentSchedule, getDetectionCapabilities(), getDetectionIntervalMs()))
         }
@@ -384,6 +467,7 @@ export function createDetectionLoopController({
       timerId = null
     }
     resetRuntimeState()
+    resetPerformanceStats()
     sendFloatingData(true)
     void flushPerformanceWrites()
     logger.info('detection loop stopped')
@@ -394,6 +478,7 @@ export function createDetectionLoopController({
     stop,
     isActive,
     getSchedule,
+    getPerformanceSnapshot,
     setHolisticResults
   }
 }

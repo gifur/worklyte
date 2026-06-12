@@ -150,6 +150,11 @@ describe('detection loop controller', () => {
       { hand: true }
     )
     expect(controller.getSchedule()?.mode).toBe('normal')
+    expect(controller.getPerformanceSnapshot().tick.count).toBe(1)
+    expect(controller.getPerformanceSnapshot().faceMesh.count).toBe(1)
+    expect(controller.getPerformanceSnapshot().pose.count).toBe(1)
+    expect(controller.getPerformanceSnapshot().object.count).toBe(1)
+    expect(controller.getPerformanceSnapshot().holistic.count).toBe(1)
 
     controller.stop()
   })

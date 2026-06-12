@@ -437,7 +437,7 @@ function createFloatingWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: true
     }
   })
 
@@ -462,7 +462,9 @@ function updateFloatingWindowVisibility(show) {
   logger.info(`floating visibility set to ${show}`)
   if (!show) {
     if (floatWindow) {
-      floatWindow.hide()
+      saveFloatingWindowPosition()
+      floatWindow.destroy()
+      floatWindow = null
     }
     return
   }
@@ -600,7 +602,6 @@ app.whenReady().then(async () => {
 
     createWindow();
     createTray();
-    createFloatingWindow();
     updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
     scheduleSilentStartupNotice()
 
