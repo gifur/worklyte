@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFloatingDataPayload } from '../src/lib/floating-data.js'
+import { buildFloatingDataPayload, getFloatingDataSignature } from '../src/lib/floating-data.js'
 
 describe('floating data payload', () => {
   it('includes personal timers when detection mode sees the user present', () => {
@@ -121,5 +121,72 @@ describe('floating data payload', () => {
       label: '需要开启摄像头',
       tone: 'warning'
     })
+  })
+
+  it('keeps the same signature for sub-display-granularity timer changes', () => {
+    const basePayload = buildFloatingDataPayload({
+      currentMode: 'detect',
+      isPresent: true,
+      visualDetectionRunning: true,
+      lastBlinkTime: 1000,
+      sittingStart: 1000,
+      lastDrinkTime: 1000,
+      worktime: { dailyWorkTime: 12, dailyOvertime: 0 },
+      now: 10000
+    })
+    const nextPayload = {
+      ...basePayload,
+      blinkSeconds: basePayload.blinkSeconds + 0.2,
+      sittingMinutes: basePayload.sittingMinutes + (0.2 / 60),
+      drinkMinutes: basePayload.drinkMinutes + (0.2 / 60)
+    }
+
+    expect(getFloatingDataSignature(nextPayload)).toBe(getFloatingDataSignature(basePayload))
+  })
+
+  it('changes the signature when visible timer text advances', () => {
+    const basePayload = buildFloatingDataPayload({
+      currentMode: 'detect',
+      isPresent: true,
+      visualDetectionRunning: true,
+      lastBlinkTime: 1000,
+      sittingStart: 1000,
+      lastDrinkTime: 1000,
+      now: 10000
+    })
+    const nextPayload = {
+      ...basePayload,
+      blinkSeconds: basePayload.blinkSeconds + 1
+    }
+
+    expect(getFloatingDataSignature(nextPayload)).not.toBe(getFloatingDataSignature(basePayload))
+  })
+
+  it('rounds simplified-mode reminder countdowns to displayed minutes', () => {
+    const payload = buildFloatingDataPayload({
+      nightEnvironment: true,
+      nightActivityState: 'active',
+      currentMode: 'detect',
+      nightNextReminders: {
+        eyeRestReminderMs: 119000
+      }
+    })
+    const sameMinutePayload = {
+      ...payload,
+      nightNextReminders: {
+        ...payload.nightNextReminders,
+        eyeRestReminderMs: 61000
+      }
+    }
+    const nextMinutePayload = {
+      ...payload,
+      nightNextReminders: {
+        ...payload.nightNextReminders,
+        eyeRestReminderMs: 121000
+      }
+    }
+
+    expect(getFloatingDataSignature(sameMinutePayload)).toBe(getFloatingDataSignature(payload))
+    expect(getFloatingDataSignature(nextMinutePayload)).not.toBe(getFloatingDataSignature(payload))
   })
 })

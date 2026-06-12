@@ -32,7 +32,6 @@ describe('UI DOM contract', () => {
       'startupOverlay',
       'cameraSelect',
       'btnStart',
-      'detectionEnvironmentIndicator',
       'mainControlsMenuBtn',
       'mainControlsPanel',
       'toggleVideo',
@@ -61,7 +60,6 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toMatch(/<section\b[^>]*\bid=["']mainControlsPanel["'][^>]*\bclass=["'][^"']*\bhidden\b/)
     const controlsPosition = indexHtml.indexOf('class="controls"')
     const cameraButtonPosition = indexHtml.indexOf('id="btnStart"')
-    const environmentIndicatorPosition = indexHtml.indexOf('id="detectionEnvironmentIndicator"')
     const modeTogglePosition = indexHtml.indexOf('id="toggleMode"')
     const delayButtonPosition = indexHtml.indexOf('id="delayCycleButton"')
     const updateButtonPosition = indexHtml.indexOf('id="updateAvailableBtn"')
@@ -71,7 +69,6 @@ describe('UI DOM contract', () => {
     const menuButtonPosition = indexHtml.indexOf('id="mainControlsMenuBtn"')
     ;[
       cameraButtonPosition,
-      environmentIndicatorPosition,
       modeTogglePosition,
       delayButtonPosition,
       updateButtonPosition,
@@ -82,7 +79,8 @@ describe('UI DOM contract', () => {
     expect(settingsButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(updateButtonPosition).toBeGreaterThan(delayButtonPosition)
     expect(updateButtonPosition).toBeLessThan(settingsButtonPosition)
-    expect(environmentIndicatorPosition).toBeLessThan(modeTogglePosition)
+    expect(cameraButtonPosition).toBeLessThan(modeTogglePosition)
+    expect(indexHtml).not.toContain('id="detectionEnvironmentIndicator"')
     expect(settingsButtonPosition).toBeLessThan(delayCountdownPosition)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']updateAvailableBtn["'])(?=[^>]*\bclass=["']app-update-notice-button["'])(?=[^>]*\bhidden\b)[^>]*>/)
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']openSettingsHubBtn["'])(?=[^>]*\bclass=["']settings-hub-button["'])(?=[^>]*\baria-label=["']打开设置["'])(?![^>]*\bdata-tooltip=)[^>]*>/)
@@ -91,6 +89,11 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('delay-status-slot')
     expect(indexHtml).toContain('delay-hover-text')
     expect(indexHtml).not.toContain('当前模式：')
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']clearPrimaryFaceBtn["'])(?=[^>]*\bdisabled\b)[^>]*>/)
+    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']resetDrinkActionTemplatesBtn["'])(?=[^>]*\bdisabled\b)[^>]*>/)
+    expect(rendererJs).toContain('function hasEnabledPrimaryLock()')
+    expect(rendererJs).toContain('if (!hasEnabledPrimaryLock()) return')
+    expect(rendererJs).toContain('if (getDrinkTemplateGroups().totalCount === 0) return')
     expect(modeTogglePosition).toBeLessThan(menuButtonPosition)
     expect(delayButtonPosition).toBeLessThan(menuButtonPosition)
     const panelPosition = indexHtml.indexOf('id="mainControlsPanel"')
@@ -131,6 +134,7 @@ describe('UI DOM contract', () => {
       'statusActivity',
       'statusWorkTime',
       'guardianStatus',
+      'guardianStatusIcon',
       'guardianStatusTitle',
       'guardianStatusDescription',
       'guardianStatusMeta',
@@ -209,7 +213,6 @@ describe('UI DOM contract', () => {
     expect(rendererJs).toContain('switchOnboardingCamera')
     expect(rendererJs).toContain("setButtonVariant(onboardingSkipBtn, actionState.secondaryVariant)")
     expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']toggleMode["'])(?=[^>]*\bdata-tooltip=["']开启勿扰模式["'])(?=[^>]*\bdata-mode-action=["']dnd["'])[^>]*>/)
-    expect(indexHtml).toMatch(/<button\b(?=[^>]*\bid=["']detectionEnvironmentIndicator["'])(?=[^>]*\bclass=["'][^"']*\benvironment-indicator\b)[^>]*>/)
     ;['environmentDayMain', 'dnd', 'delayCycle', 'settings', 'update'].forEach(icon => {
       expect(indexHtml).toContain(`data-icon="${icon}"`)
     })
@@ -325,7 +328,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('data-tooltip="不使用摄像头，只看键鼠活动"')
     expect(indexHtml).toContain('没有摄像头就用精简模式；有摄像头时，两种模式都可以选。')
     expect(indexHtml).toContain('基本设置')
-    expect(indexHtml).toContain('data-settings-section="提醒开关"')
+    expect(indexHtml).toContain('data-settings-section="检测与提醒"')
     expect(indexHtml).toContain('data-settings-section="提醒频率"')
     expect(indexHtml).toContain('settings-advanced-entry')
     expect(indexHtml).toContain('检测不准时再看这里，平时不用动。')
@@ -339,6 +342,7 @@ describe('UI DOM contract', () => {
     expect(indexHtml).toContain('settings-collapsible-content')
     expect(indexHtml).toContain('settings-collapsible-chevron')
     expect(indexHtml).toContain('settings-config-grid-two')
+    expect(indexHtml).toMatch(/class=["']settings-reminder-frequency-groups["'][\s\S]*?data-settings-config-group=["']camera-reminders["'][\s\S]*?name=["']blinkTimeoutSec["'][\s\S]*?name=["']drinkTimeoutMin["'][\s\S]*?name=["']sitTimeoutMin["'][\s\S]*?data-settings-config-group=["']simplified-reminders["'][\s\S]*?name=["']nightInputReminderMin["'][\s\S]*?name=["']nightEyeRestReminderMin["'][\s\S]*?name=["']nightDrinkReminderMin["']/)
     expect(legacyCss).toContain('.environment-segmented label[data-disabled="true"]')
     ;[
       'autoStartStatus',
@@ -358,7 +362,7 @@ describe('UI DOM contract', () => {
   it('keeps settings page section order', () => {
     const sectionNames = [
       '检测环境',
-      '提醒开关',
+      '检测与提醒',
       '提醒频率',
       '工作时间设置',
       '窗口行为',
@@ -462,7 +466,7 @@ describe('UI DOM contract', () => {
       'template-status-callout'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '还没学习喝水动作时，用这个距离判断是不是在喝水。单位像素，范围 20-200',
+      '还没学习喝水动作时，用这个距离判断是不是在喝水。单位：像素，范围：20-200',
       '学过喝水动作后，再结合杯子、水瓶一起判断'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
@@ -477,12 +481,12 @@ describe('UI DOM contract', () => {
       '检测间隔'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '在摄像头模式下，太久没眨眼就提醒你一下，单位秒',
-      '距离上次喝水太久时提醒你，单位分钟',
-      '坐得太久时提醒你起来动动，单位分钟',
+      '在摄像头模式下，太久没眨眼就提醒你一下，单位：秒',
+      '距离上次喝水太久时提醒你，单位：分钟',
+      '坐得太久时提醒你起来动动，单位：分钟',
       '数值越高，越容易判定为闭眼。范围 0.12-0.35',
-      '数值越高，越不容易把别人认成你。范围 0.20-1.00',
-      '多久检测一次。数值越小越及时，也更占性能。单位毫秒，范围 50-1000'
+      '数值越高，越不容易把别人认成你。范围：0.20-1.00',
+      '多久检测一次。数值越小越及时，也更占性能。单位：毫秒，范围：50-1000'
     ].forEach(text => expect(indexHtml).toContain(text))
     expect(indexHtml).toContain('data-settings-option="primaryMatchThreshold"')
     expect(rendererJs).toContain('setSettingsItemDisabled(settingsForm.querySelector(\'[data-settings-option="primaryMatchThreshold"]\'), night)')
@@ -498,11 +502,11 @@ describe('UI DOM contract', () => {
       '坐姿退出'
     ].forEach(text => expect(indexHtml).toContain(text))
     ;[
-      '用人脸在画面里的大小辅助判断坐姿，范围 0.10-0.50',
-      '用上半身姿态辅助判断是不是坐着，范围 0.10-0.50',
-      '用腿部关键点辅助判断是不是坐着，范围 0.05-0.50',
-      '持续多久都像坐着，才确认久坐状态。单位毫秒，范围 0-30000',
-      '持续多久不像坐着，才退出久坐状态。单位毫秒，范围 0-30000'
+      '用人脸在画面里的大小辅助判断坐姿，范围：0.10-0.50',
+      '用上半身姿态辅助判断是不是坐着，范围：0.10-0.50',
+      '用腿部关键点辅助判断是不是坐着，范围：0.05-0.50',
+      '持续多久都像坐着，才确认久坐状态。单位：毫秒，范围：0-30000',
+      '持续多久不像坐着，才退出久坐状态。单位：毫秒，范围：0-30000'
     ].forEach(text => expect(indexHtml).toContain(text))
   })
 

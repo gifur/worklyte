@@ -107,4 +107,59 @@ export function buildFloatingDataPayload({
   }
 }
 
+function roundFinite(value, fallback = 0) {
+  const next = Number(value)
+  return Number.isFinite(next) ? Math.max(0, Math.round(next)) : fallback
+}
+
+function roundDurationSeconds(value, unit = 's') {
+  const multiplier = unit === 'm' ? 60 : unit === 'h' ? 3600 : 1
+  return roundFinite(Number(value) * multiplier)
+}
+
+function roundCountdownMinutes(ms) {
+  const next = Number(ms)
+  if (!Number.isFinite(next) || next <= 0) return 0
+  return Math.ceil(next / 60000)
+}
+
+export function getFloatingDataSignature(payload = {}) {
+  const runState = payload.runState || {}
+  return JSON.stringify({
+    nightEnvironment: !!payload.nightEnvironment,
+    mode: payload.mode || '',
+    modeLabel: payload.modeLabel || '',
+    present: !!payload.present,
+    personalTimersPaused: !!payload.personalTimersPaused,
+    runState: {
+      kind: runState.kind || '',
+      label: runState.label || '',
+      description: runState.description || '',
+      tone: runState.tone || ''
+    },
+    timers: {
+      blinkSeconds: roundDurationSeconds(payload.blinkSeconds, 's'),
+      sittingSeconds: roundDurationSeconds(payload.sittingMinutes, 'm'),
+      drinkSeconds: roundDurationSeconds(payload.drinkMinutes, 'm'),
+      workSeconds: roundDurationSeconds(payload.workTime, 'm'),
+      overtimeSeconds: roundDurationSeconds(payload.overtime, 'm')
+    },
+    nightNextReminders: {
+      inputReminderMinutes: roundCountdownMinutes(payload.nightNextReminders?.inputReminderMs),
+      eyeRestReminderMinutes: roundCountdownMinutes(payload.nightNextReminders?.eyeRestReminderMs),
+      drinkReminderMinutes: roundCountdownMinutes(payload.nightNextReminders?.drinkReminderMs)
+    },
+    thresholds: {
+      blinkTimeoutSec: roundFinite(payload.thresholds?.blinkTimeoutSec),
+      sitTimeoutMin: roundFinite(payload.thresholds?.sitTimeoutMin),
+      drinkTimeoutMin: roundFinite(payload.thresholds?.drinkTimeoutMin)
+    },
+    reminders: {
+      blink: payload.reminders?.blink !== false,
+      sit: payload.reminders?.sit !== false,
+      drink: payload.reminders?.drink !== false
+    }
+  })
+}
+
 export default buildFloatingDataPayload

@@ -27,6 +27,13 @@ export function createDelayCycleController({
     return DELAY_CYCLE_OPTIONS[currentIndex] || DELAY_CYCLE_OPTIONS[0]
   }
 
+  function findOptionIndexByValue(value) {
+    return DELAY_CYCLE_OPTIONS.findIndex(option => (
+      option.value === value ||
+      (typeof option.value === 'number' && Number(option.value) === Number(value))
+    ))
+  }
+
   function updateUI() {
     const option = getOption()
     if (labelEl) labelEl.textContent = option.label
@@ -57,6 +64,18 @@ export function createDelayCycleController({
     }
 
     applyDelay(option.value)
+  }
+
+  function setSelectedValue(value, { clearPending = false } = {}) {
+    const nextIndex = findOptionIndexByValue(value)
+    if (nextIndex < 0) return false
+    if (clearPending) {
+      clearTimers()
+      clearOptionInfo()
+    }
+    currentIndex = nextIndex
+    updateUI()
+    return true
   }
 
   function startCountdown() {
@@ -103,6 +122,7 @@ export function createDelayCycleController({
     attach,
     click,
     clearTimers,
+    setSelectedValue,
     getCurrentOption: getOption
   }
 }

@@ -41,6 +41,7 @@ function createController({
   notifyReminder = vi.fn(),
   showNoCameraDialog = vi.fn(),
   getCurrentMode = () => 'dnd',
+  shouldStartDetection = () => true,
   ensureCoreModelsLoaded = vi.fn().mockResolvedValue({}),
   startDetectionLoop = vi.fn()
 } = {}) {
@@ -70,6 +71,7 @@ function createController({
     cameraSelect,
     toggleVideo: { checked: true },
     getCurrentMode,
+    shouldStartDetection,
     startDetectionLoop,
     stopDetectionLoop: vi.fn(),
     ensureCoreModelsLoaded,
@@ -163,5 +165,19 @@ describe('camera controller UI state', () => {
     await controller.startCamera({ startDetection: false })
 
     expect(ensureCoreModelsLoaded).not.toHaveBeenCalled()
+  })
+
+  it('does not load detection models when no visual dimension is enabled', async () => {
+    const { controller, ensureCoreModelsLoaded, startDetectionLoop } = createController({
+      cameras: [{ deviceId: 'camera-1', label: 'Camera 1' }],
+      getCurrentMode: () => 'detect',
+      shouldStartDetection: () => false
+    })
+
+    await controller.listCameras()
+    await controller.startCamera()
+
+    expect(ensureCoreModelsLoaded).not.toHaveBeenCalled()
+    expect(startDetectionLoop).not.toHaveBeenCalled()
   })
 })
