@@ -13,5 +13,6 @@ test-*
 repo/
 flatpak-node-generator.py
 logs/
+.tmp-model-server*/
 config/spec.local.json
 app/variant.local.json
