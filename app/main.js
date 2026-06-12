@@ -51,6 +51,7 @@ const modelServer = createModelServer({
   assetsPath: path.join(__dirname, '../assets'),
   logger
 })
+let modelServerStartPromise = null
 const activeNotifications = new Map()
 let nextNotificationId = 0
 const NOTIFICATION_ACTION_TTL_MS = 10 * 60 * 1000
@@ -66,7 +67,23 @@ const UPDATE_SOURCE = Object.freeze({
 })
 const OFFLINE_UPDATE_PACKAGE_PATTERN = /^Worklyte-(\d+\.\d+\.\d+(?:[-.][0-9A-Za-z]+)*)-win32-(x64|ia32|arm64)\.zip$/i
 
-function getModelServerUrl () {
+async function ensureModelServerStarted () {
+  if (modelServer.isRunning()) return modelServer.getUrl()
+  if (!modelServerStartPromise) {
+    modelServerStartPromise = modelServer.start()
+      .catch(async (err) => {
+        const ownerHint = err?.code === 'EADDRINUSE' ? await getPortOwnerHint(MODEL_SERVER_PORT, logger) : ''
+        const message = err?.code === 'EADDRINUSE'
+          ? `Local model server port ${MODEL_SERVER_PORT} is already in use.${ownerHint}`
+          : `Local model server failed to start: ${err?.message || err}`
+        logger.warn('[MAIN] Model server lazy start failed:', message, err)
+        throw new Error(message)
+      })
+      .finally(() => {
+        modelServerStartPromise = null
+      })
+  }
+  await modelServerStartPromise
   return modelServer.getUrl()
 }
 
@@ -587,19 +604,6 @@ app.whenReady().then(async () => {
 
     Menu.setApplicationMenu(null)
 
-    try {
-      await modelServer.start()
-    } catch (err) {
-      const ownerHint = err?.code === 'EADDRINUSE' ? await getPortOwnerHint(MODEL_SERVER_PORT) : ''
-      const message = err?.code === 'EADDRINUSE'
-        ? `Worklyte cannot start because local model server port ${MODEL_SERVER_PORT} is already in use.${ownerHint}`
-        : `Worklyte cannot start the local model server: ${err?.message || err}`
-      logger.error('[MAIN] Startup aborted:', message, err)
-      dialog.showErrorBox('Worklyte startup failed', message)
-      app.quit()
-      return
-    }
-
     createWindow();
     createTray();
     updateFloatingWindowVisibility(shouldShowFloatingWindowForCurrentState())
@@ -885,8 +889,8 @@ ipcMain.handle('open-update-directory', async (_event, directory) => {
   return error ? { success: false, error } : { success: true }
 })
 
-ipcMain.handle('get-model-server-url', () => {
-  return getModelServerUrl()
+ipcMain.handle('get-model-server-url', async () => {
+  return ensureModelServerStarted()
 })
 
 ipcMain.handle('get-system-idle-time', () => {

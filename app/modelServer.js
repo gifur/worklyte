@@ -146,6 +146,7 @@ export function createModelServer({
   }
 
   async function start() {
+    if (serverInstance) return
     logger.info('[MAIN] Starting local model server on fixed port', port)
     return new Promise((resolve, reject) => {
       const server = createServer((req, res) => {
@@ -197,6 +198,9 @@ export function createModelServer({
     start,
     stop,
     getUrl,
+    isRunning() {
+      return !!serverInstance
+    },
     get port() {
       return port
     }

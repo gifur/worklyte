@@ -108,4 +108,14 @@ describe('main window configuration', () => {
     expect(mainJs).toContain("floatWindow.webContents.once('did-finish-load'")
     expect(mainJs).toContain('sendFloatingDataToWindow(currentRendererFloatingData, { requireVisible: false })')
   })
+
+  it('starts the model server lazily when the renderer asks for the model URL', () => {
+    expect(mainJs).toContain('let modelServerStartPromise = null')
+    expect(mainJs).toContain('async function ensureModelServerStarted')
+    expect(mainJs).toContain('if (modelServer.isRunning()) return modelServer.getUrl()')
+    expect(mainJs).toContain("ipcMain.handle('get-model-server-url', async () =>")
+    expect(mainJs).toContain('return ensureModelServerStarted()')
+    expect(mainJs).not.toContain('await modelServer.start()')
+    expect(mainJs).not.toContain("dialog.showErrorBox('Worklyte startup failed'")
+  })
 })

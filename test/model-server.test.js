@@ -41,7 +41,9 @@ describe('model server', () => {
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       port: 0
     })
+    expect(server.isRunning()).toBe(false)
     await server.start()
+    expect(server.isRunning()).toBe(true)
 
     const response = await request(`${server.getUrl()}/assets/models/movenet/model.json`)
 
@@ -51,6 +53,21 @@ describe('model server', () => {
     expect(response.headers.get('access-control-allow-origin')).toBe('*')
     expect(response.headers.get('etag')).toBeTruthy()
     expect(response.headers.get('last-modified')).toBeTruthy()
+  })
+
+  it('treats repeated start calls as no-ops while running', async () => {
+    server = createModelServer({
+      assetsPath: tempRoot,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      port: 0
+    })
+    await server.start()
+    const url = server.getUrl()
+
+    await expect(server.start()).resolves.toBeUndefined()
+
+    expect(server.getUrl()).toBe(url)
+    expect(server.isRunning()).toBe(true)
   })
 
   it('returns 304 when cached model assets are fresh', async () => {
