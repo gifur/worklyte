@@ -378,8 +378,8 @@ export function createStatsPage({
       reminderStatsChart = createLineChart(elements.statsChartCanvas, [
         createChartDataset('护眼提醒', '#0a89ff', 'rgba(10,137,255,0.12)'),
         createChartDataset('久坐提醒', '#f59e0b', 'rgba(245,158,11,0.12)'),
-        createChartDataset('喝水提醒', '#10b981', 'rgba(16,185,129,0.12)'),
-        createChartDataset('电脑前活动提醒', '#14b8a6', 'rgba(20,184,166,0.12)')
+        createChartDataset('喝水提醒', '#bd81ff', 'rgba(189,129,255,0.12)'),
+        createChartDataset('电脑前活动提醒', '#a78bfa', 'rgba(167,139,250,0.12)')
       ], '提醒次数')
     }
 

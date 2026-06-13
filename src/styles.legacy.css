@@ -18,7 +18,7 @@
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --warning: 32 95% 44%;
-  --success: 160 84% 39%;
+  --success: 268.57 100% 75.29%;
   --radius: 8px;
   --surface: hsl(var(--card) / 0.78);
   --surface-solid: hsl(var(--card));
@@ -1069,7 +1069,7 @@ select:focus-visible {
   transition: transform 0.18s ease;
 }
 .switch-control input:checked + .switch-track {
-  background: hsl(var(--success));
+  background: #bd81ff;
 }
 .switch-control input:checked + .switch-track::after {
   transform: translateX(22px);
@@ -1294,7 +1294,7 @@ select:focus-visible {
   color: hsl(var(--muted-foreground));
 }
 .diagnostics-detail-item[data-status="ready"] strong {
-  color: hsl(var(--success));
+  color: hsl(var(--primary));
 }
 .diagnostics-detail-item[data-status="loading"] strong,
 .diagnostics-detail-item[data-status="unknown"] strong {
