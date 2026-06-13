@@ -2717,7 +2717,6 @@ select:focus-visible {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: hsl(var(--primary) / 0.12);
   color: hsl(var(--primary));
 }
 .guardian-status-icon svg,
@@ -2726,11 +2725,9 @@ select:focus-visible {
   height: 32px;
 }
 .guardian-status[data-tone="positive"] .guardian-status-icon {
-  background: hsl(var(--primary) / 0.14);
   color: hsl(var(--primary));
 }
 .guardian-status[data-tone="warning"] .guardian-status-icon {
-  background: hsl(var(--warning) / 0.16);
   color: hsl(var(--warning));
 }
 .guardian-status-copy {
