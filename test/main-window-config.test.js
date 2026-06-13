@@ -118,4 +118,15 @@ describe('main window configuration', () => {
     expect(mainJs).not.toContain('await modelServer.start()')
     expect(mainJs).not.toContain("dialog.showErrorBox('Worklyte startup failed'")
   })
+
+  it('checks system DND immediately before creating notifications', () => {
+    const notificationHandlerIndex = mainJs.indexOf("ipcMain.handle('show-notification'")
+    const checkNowIndex = mainJs.indexOf('const systemDndActive = await dndManager.checkNow()', notificationHandlerIndex)
+    const notificationIndex = mainJs.indexOf('const notification = new Notification({', notificationHandlerIndex)
+
+    expect(mainJs).toContain('const systemDndActive = await dndManager.checkNow()')
+    expect(mainJs).toContain("return { success: false, muted: true, reason: 'system-dnd', notificationId }")
+    expect(checkNowIndex).toBeGreaterThan(notificationHandlerIndex)
+    expect(checkNowIndex).toBeLessThan(notificationIndex)
+  })
 })

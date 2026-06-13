@@ -30,7 +30,7 @@ describe('reminder service', () => {
       shouldRecordReminder: () => true
     })
 
-    await service.notifyReminder('Worklyte', '请记得喝水', 'drink')
+    await service.notifyReminder('Worklyte', 'drink reminder', 'drink')
 
     expect(showNotification).not.toHaveBeenCalled()
     expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
@@ -49,7 +49,7 @@ describe('reminder service', () => {
       shouldRecordReminder: () => false
     })
 
-    await service.notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit')
+    await service.notifyReminder('Worklyte', 'sit reminder', 'sit')
 
     expect(showNotification).not.toHaveBeenCalled()
     expect(statsApi.loadDailyStatsForDate).not.toHaveBeenCalled()
@@ -66,9 +66,9 @@ describe('reminder service', () => {
       shouldRecordReminder: () => true
     })
 
-    await service.notifyReminder('Worklyte', '请记得眨眼', 'blink')
+    await service.notifyReminder('Worklyte', 'blink reminder', 'blink')
 
-    expect(showNotification).toHaveBeenCalledWith('Worklyte', '请记得眨眼', { actions: [], notificationId: null })
+    expect(showNotification).toHaveBeenCalledWith('Worklyte', 'blink reminder', { actions: [], notificationId: null })
     expect(statsApi.saveDailyStats).toHaveBeenCalledWith(
       '2026-05-27',
       expect.objectContaining({ blinkReminders: 1 })
@@ -111,12 +111,40 @@ describe('reminder service', () => {
       shouldRecordReminder: () => true
     })
 
-    await service.notifyReminder('Worklyte', '坐得有点久了，请起身活动下', 'sit', [
-      { label: '重置到下一次', callback: resetCallback }
+    await service.notifyReminder('Worklyte', 'sit reminder', 'sit', [
+      { label: 'reset', callback: resetCallback }
     ])
     const notificationId = showNotification.mock.calls[0][2].notificationId
-    actionHandler({ notificationId, action: '重置到下一次' })
+    actionHandler({ notificationId, action: 'reset' })
 
     expect(resetCallback).toHaveBeenCalledTimes(1)
+  })
+
+  it('cleans pending notification actions when the main process mutes the notification', async () => {
+    const statsApi = createStatsApi()
+    const resetCallback = vi.fn()
+    let actionHandler
+    const showNotification = vi.fn(async () => ({ success: false, muted: true, reason: 'system-dnd', notificationId: 'muted-id' }))
+    const service = createReminderService({
+      win: {
+        electronAPI: {
+          showNotification,
+          onNotificationAction: vi.fn(callback => {
+            actionHandler = callback
+          })
+        }
+      },
+      statsApi,
+      shouldMuteReminder: () => false,
+      shouldRecordReminder: () => true
+    })
+
+    await service.notifyReminder('Worklyte', 'sit reminder', 'sit', [
+      { label: 'reset', callback: resetCallback }
+    ])
+    const notificationId = showNotification.mock.calls[0][2].notificationId
+    actionHandler({ notificationId, action: 'reset' })
+
+    expect(resetCallback).not.toHaveBeenCalled()
   })
 })

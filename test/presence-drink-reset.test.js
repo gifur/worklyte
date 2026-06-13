@@ -16,9 +16,8 @@ function now() {
 
 function updatePresence(present) {
   const nowTs = now()
-  // no change -> update timestamp only
+  // no change -> keep the original transition baseline
   if (present === isPresent) {
-    lastPresenceChangeTime = nowTs
     return
   }
 
@@ -75,5 +74,18 @@ describe('Presence -> Drink timer reset', () => {
     expect(isPresent).toBe(true)
     expect(lastDrinkTime).toBe(currentTime)
     expect(lastDrinkTime).not.toBe(500)
+  })
+
+  it('keeps the full presence duration when same-state detections repeat', () => {
+    isPresent = true
+    lastPresenceChangeTime = 1000
+    currentTime = 2000
+    updatePresence(true)
+
+    currentTime = 6000
+    updatePresence(false)
+
+    expect(isPresent).toBe(false)
+    expect(presenceDuration).toBe(5000)
   })
 })

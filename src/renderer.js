@@ -438,10 +438,27 @@ let workStatsPersistInFlight = null
 let lastFloatingDataSentAt = 0
 let lastFloatingDataSignature = ''
 let floatingDataTimer = null
+const STATUS_UI_UPDATE_INTERVAL_MS = 1000
+const statusUiLastUpdatedAt = new Map()
 let latestAvailableUpdateResult = null
 let autoUpdateStartupTimer = null
 let autoUpdateDailyTimer = null
 let autoUpdateCheckInFlight = false
+
+function shouldRunStatusUiUpdate(key, { force = false, intervalMs = STATUS_UI_UPDATE_INTERVAL_MS, now = Date.now() } = {}) {
+  if (force) {
+    statusUiLastUpdatedAt.set(key, now)
+    return true
+  }
+  if (!statusUiLastUpdatedAt.has(key)) {
+    statusUiLastUpdatedAt.set(key, now)
+    return true
+  }
+  const lastUpdatedAt = statusUiLastUpdatedAt.get(key)
+  if (now - lastUpdatedAt < intervalMs) return false
+  statusUiLastUpdatedAt.set(key, now)
+  return true
+}
 
 async function flushPerformanceWrites(statsDate = formatLocalDate(new Date())) {
   if (workStatsPersistTimer) {
@@ -2486,6 +2503,9 @@ let lastDrinkTemplateMatch = null
 let drinkPendingTemplateMode = 'append'
 let drinkPendingTemplateKind = 'positive'
 let drinkTemplateDetector = new PersonalizedDrinkTemplateDetector({ confirmFrames: 2, confirmWindowSize: 4, cooldownMs: 20 * 1000 })
+const DRINK_HEAVY_DETECTION_WINDOW_MS = 3500
+let drinkHeavyDetectionUntil = 0
+let drinkHeavyDetectionReason = ''
 let focusStateDetector = null
 let primaryFace = null
 let primaryLockEnabled = false
@@ -3188,6 +3208,7 @@ detectionLoop = createDetectionLoopController({
   getObjectDetectorUnavailable: () => objectDetectorUnavailable,
   getDrinkTrainingActive: () => drinkTrainingActive,
   getDrinkActionTemplatesCount: () => drinkActionTemplates.length,
+  getDrinkHeavyDetectionActive: isDrinkHeavyDetectionActive,
   getLastRawHasFace: () => lastRawHasFace,
   getIsPresent: () => isPresent,
   getPrimaryLockEnabled: () => primaryLockEnabled,
@@ -3463,9 +3484,6 @@ function updatePresence (present) {
   const suppressBackgroundStats = isOnboardingSessionActive()
   // If no change, just update display and return
   if (present === isPresent) {
-    // Still update lastPresenceChangeTime to avoid stale durations on long runs
-    lastPresenceChangeTime = now
-    updateActivityDisplay()
     return
   }
 
@@ -3480,7 +3498,8 @@ function updatePresence (present) {
     logger.info('[PRESENCE] Transition: present -> absent, resetting blink and sitting timers')
     resetBlinkTimer()
     clearSittingTimer()
-    updateBlinkStatus()
+    drinkHeavyDetectionUntil = 0
+    drinkHeavyDetectionReason = ''
     updateSitting(false)
     // Ensure focus state is cleared when no user is present
     try {
@@ -3518,11 +3537,14 @@ function updatePresence (present) {
   }
 
   isPresent = !!present
+  updateBlinkStatus({ force: true })
+  updateDrinkStatus({ force: true })
   lastPresenceChangeTime = now
   updateActivityDisplay()
 }
 
-function updateBlinkStatus () {
+function updateBlinkStatus ({ force = false } = {}) {
+  if (!shouldRunStatusUiUpdate('blink', { force })) return
   if (isNightEnvironment()) {
     mainView.setBlinkStatus('-')
     sendFloatingData()
@@ -3778,8 +3800,8 @@ function resetPostOnboardingHealthTimers(now = Date.now()) {
   if (isPresent) {
     deleteStoreItem('worklyte.presence').catch(() => {})
   }
-  updateBlinkStatus()
-  updateDrinkStatus()
+  updateBlinkStatus({ force: true })
+  updateDrinkStatus({ force: true })
   updateSitting(false)
   updateActivityDisplay()
   sendFloatingData(true)
@@ -4655,6 +4677,17 @@ function detectPersonalizedDrinking(holisticResults) {
   }
   return result.confirmed
 }
+
+function markDrinkHeavyDetectionCandidate(reason, now = Date.now()) {
+  if (!isPresent || !reason) return false
+  drinkHeavyDetectionUntil = Math.max(drinkHeavyDetectionUntil, now + DRINK_HEAVY_DETECTION_WINDOW_MS)
+  drinkHeavyDetectionReason = reason
+  return true
+}
+
+function isDrinkHeavyDetectionActive(now = Date.now()) {
+  return drinkTrainingActive || (isPresent && now < drinkHeavyDetectionUntil)
+}
 function detectDrinking (pose, faceLandmarks, detections, holisticResults = null) {
   if (!getCurrentDetectionCapabilities().drinkEnabled) {
     resetDrinkGestureState()
@@ -4675,6 +4708,8 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
       drinkDetector.reset()
       if (isPresent) {
         lastDrinkTime = Date.now()
+        drinkHeavyDetectionUntil = 0
+        drinkHeavyDetectionReason = ''
         logger.info('[DRINK-ML] Personalized drink action confirmed')
       }
       return
@@ -4716,6 +4751,14 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
   }
   if (!leftUsable) prevDrinkMotionSamples.left = null
   if (!rightUsable) prevDrinkMotionSamples.right = null
+  const heavyCandidateReasons = []
+  if (wristNearMouth) heavyCandidateReasons.push('wrist-near-mouth')
+  if (wristApproaching) heavyCandidateReasons.push('wrist-approaching')
+  if (mouthOcclusionCandidate) heavyCandidateReasons.push('mouth-occlusion')
+  if (drinkGestureState.phase !== 'idle') heavyCandidateReasons.push(`gesture-${drinkGestureState.phase}`)
+  if (heavyCandidateReasons.length > 0) {
+    markDrinkHeavyDetectionCandidate(heavyCandidateReasons.join('+'))
+  }
   const motionCandidates = [leftMotionCandidate, rightMotionCandidate, mouthOcclusionCandidate].filter(Boolean)
   const hasHandMotionCandidate = !!(leftMotionCandidate || rightMotionCandidate)
 
@@ -4822,6 +4865,8 @@ function detectDrinking (pose, faceLandmarks, detections, holisticResults = null
     resetDrinkGestureState()
     if (isPresent) {
       lastDrinkTime = Date.now()
+      drinkHeavyDetectionUntil = 0
+      drinkHeavyDetectionReason = ''
       logger.info('[DRINK] Drink action confirmed while present, resetting lastDrinkTime')
     } else {
       logHotPath('debug', '[DRINK] Drink action confirmed while absent - ignoring')
@@ -5055,9 +5100,11 @@ function isWorkTime(date = new Date()) {
   return result
 }
 
-function updateWorkTimeDisplay() {
+function updateWorkTimeDisplay({ force = false } = {}) {
+  if (!shouldRunStatusUiUpdate('workTime', { force })) return false
   const worktime = worktimeTracker.getSnapshot()
   mainView.setWorkTimeStatus(`正常：${formatDuration(worktime.dailyWorkTime, 'm')}\n加班：${formatDuration(worktime.dailyOvertime, 'm')}`)
+  return true
 }
 
 function updateActivityDisplay() {
@@ -5066,7 +5113,8 @@ function updateActivityDisplay() {
   mainView.setActivityStatus(`最后进入：${lastEnter}\n最后离开：${lastLeave}`)
 }
 
-function updateDrinkStatus() {
+function updateDrinkStatus({ force = false } = {}) {
+  if (!shouldRunStatusUiUpdate('drink', { force })) return
   if (isNightEnvironment()) {
     mainView.setDrinkStatus('-')
     return

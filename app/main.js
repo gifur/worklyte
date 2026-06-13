@@ -956,6 +956,17 @@ ipcMain.handle('show-notification', async (ipcEvent, payload) => {
     const { title, body, options = {} } = normalizedPayload
     const actions = Array.isArray(options.actions) ? options.actions : []
     const notificationId = options.notificationId || `main-${Date.now()}-${++nextNotificationId}`
+    if (dndManager) {
+      try {
+        const systemDndActive = await dndManager.checkNow()
+        if (systemDndActive) {
+          logger.info('[MAIN] Notification muted by system DND:', { notificationId, title })
+          return { success: false, muted: true, reason: 'system-dnd', notificationId }
+        }
+      } catch (err) {
+        logger.warn('[MAIN] System DND check before notification failed:', err)
+      }
+    }
     logger.info('[MAIN] Creating notification:', { notificationId, title, body, actions })
     const notification = new Notification({
       title,

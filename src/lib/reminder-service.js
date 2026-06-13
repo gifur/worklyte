@@ -11,15 +11,19 @@ export function createReminderService({
   let nextNotificationId = 0
   const pendingActions = new Map()
 
+  function cleanupPendingAction(notificationId) {
+    const pending = notificationId ? pendingActions.get(notificationId) : null
+    if (!pending) return
+    clearTimeout(pending.cleanupTimer)
+    pendingActions.delete(notificationId)
+  }
+
   function executeAction(notificationId, actionLabel, fallbackActions = []) {
     const pending = notificationId ? pendingActions.get(notificationId) : null
     const actions = pending?.actions || fallbackActions
     const matchedAction = actions.find(a => a.label === actionLabel)
 
-    if (pending) {
-      clearTimeout(pending.cleanupTimer)
-      pendingActions.delete(notificationId)
-    }
+    cleanupPendingAction(notificationId)
 
     if (matchedAction?.callback) {
       logger.info('[NOTIFY] Executing action callback for:', actionLabel)
@@ -60,6 +64,9 @@ export function createReminderService({
           notificationId
         })
         logger.info('[NOTIFY] External notification result:', result)
+        if (notificationId && (!result?.success || result?.muted)) {
+          cleanupPendingAction(notificationId)
+        }
         if (result?.success && result?.action) {
           logger.info('[NOTIFY] External notification result:', result)
           logger.info('[NOTIFY] Available actions:', actions.map(a => ({ label: a.label, hasCallback: !!a.callback })))

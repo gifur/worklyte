@@ -74,6 +74,7 @@ export function createDetectionLoopController({
   getObjectDetectorUnavailable,
   getDrinkTrainingActive,
   getDrinkActionTemplatesCount,
+  getDrinkHeavyDetectionActive = () => true,
   getLastRawHasFace,
   getIsPresent,
   getPrimaryLockEnabled,
@@ -346,14 +347,17 @@ export function createDetectionLoopController({
         const poseIntervalMs = currentSchedule.poseIntervalMs
         const objectIntervalMs = currentSchedule.objectIntervalMs
         const holisticIntervalMs = drinkTrainingActive ? detectionIntervalMs : currentSchedule.holisticIntervalMs
+        const drinkHeavyDetectionActive = drinkTrainingActive || getDrinkHeavyDetectionActive(tickStartedAt)
         const needsPose = capabilities.poseNeeded && currentSchedule.allowPose
-        const needsHolistic = capabilities.holisticNeeded && (drinkTrainingActive || currentSchedule.allowHolistic)
-        const needsObjectDetector = capabilities.objectDetectorNeeded && shouldUseObjectDetector() && currentSchedule.allowObject
+        const shouldWarmHolistic = capabilities.holisticNeeded && (drinkTrainingActive || currentSchedule.allowHolistic)
+        const shouldWarmObjectDetector = capabilities.objectDetectorNeeded && shouldUseObjectDetector() && currentSchedule.allowObject
+        const needsHolistic = shouldWarmHolistic && (drinkTrainingActive || drinkHeavyDetectionActive)
+        const needsObjectDetector = shouldWarmObjectDetector && drinkHeavyDetectionActive
         const modelState = getModelState()
 
         if (needsPose && !getPoseDetector() && !modelState.poseLoadPromise && !getPoseDetectorUnavailable()) void ensurePoseModelLoaded()
-        if (needsHolistic && !getHolistic() && !modelState.holisticLoadPromise && !getHolisticUnavailable()) void ensureHolisticModelLoaded()
-        if (needsObjectDetector && !getObjectDetector() && !modelState.objectLoadPromise && !getObjectDetectorUnavailable()) void ensureObjectDetectorLoaded()
+        if (shouldWarmHolistic && !getHolistic() && !modelState.holisticLoadPromise && !getHolisticUnavailable()) void ensureHolisticModelLoaded()
+        if (shouldWarmObjectDetector && !getObjectDetector() && !modelState.objectLoadPromise && !getObjectDetectorUnavailable()) void ensureObjectDetectorLoaded()
 
         let detections = []
         const objectDetector = getObjectDetector()

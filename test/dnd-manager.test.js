@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import DndManager from '../app/dndManager.js'
+import DndManager, { DND_POLL_INTERVAL_MS } from '../app/dndManager.js'
 
 function createDeferred() {
   let resolve
@@ -24,6 +24,17 @@ class TestDndManager extends DndManager {
   }
 }
 
+class ImmediateDndManager extends DndManager {
+  constructor(states) {
+    super({ get: () => false })
+    this.states = [...states]
+  }
+
+  _doNotDisturb() {
+    return Promise.resolve(this.states.shift() ?? false)
+  }
+}
+
 describe('DndManager polling', () => {
   it('does not start another DND check while the previous check is pending', async () => {
     vi.useFakeTimers()
@@ -33,17 +44,16 @@ describe('DndManager polling', () => {
       manager.on('dndStarted', started)
 
       manager.start()
-      await vi.advanceTimersByTimeAsync(1000)
       expect(manager.calls).toBe(1)
 
-      await vi.advanceTimersByTimeAsync(3000)
+      await vi.advanceTimersByTimeAsync(DND_POLL_INTERVAL_MS)
       expect(manager.calls).toBe(1)
 
       manager.deferred[0].resolve(true)
       await Promise.resolve()
       expect(started).toHaveBeenCalledTimes(1)
 
-      await vi.advanceTimersByTimeAsync(999)
+      await vi.advanceTimersByTimeAsync(DND_POLL_INTERVAL_MS - 1)
       expect(manager.calls).toBe(1)
       await vi.advanceTimersByTimeAsync(1)
       expect(manager.calls).toBe(2)
@@ -62,18 +72,34 @@ describe('DndManager polling', () => {
       manager.on('dndStarted', started)
 
       manager.start()
-      await vi.advanceTimersByTimeAsync(1000)
       expect(manager.calls).toBe(1)
 
       manager.stop()
       manager.deferred[0].resolve(true)
       await Promise.resolve()
-      await vi.advanceTimersByTimeAsync(3000)
+      await vi.advanceTimersByTimeAsync(DND_POLL_INTERVAL_MS)
 
       expect(started).not.toHaveBeenCalled()
       expect(manager.calls).toBe(1)
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('checkNow updates state and emits DND transitions immediately', async () => {
+    const manager = new ImmediateDndManager([true, false])
+    const started = vi.fn()
+    const finished = vi.fn()
+    manager.monitorDnd = true
+    manager.on('dndStarted', started)
+    manager.on('dndFinished', finished)
+
+    await expect(manager.checkNow()).resolves.toBe(true)
+    expect(manager.isOnDnd).toBe(true)
+    expect(started).toHaveBeenCalledTimes(1)
+
+    await expect(manager.checkNow()).resolves.toBe(false)
+    expect(manager.isOnDnd).toBe(false)
+    expect(finished).toHaveBeenCalledTimes(1)
   })
 })

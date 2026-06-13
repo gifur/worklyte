@@ -267,6 +267,41 @@ describe('detection loop controller', () => {
     controller.stop()
   })
 
+  it('gates heavy drink models while keeping pose-based drink sentinels active', async () => {
+    const { deps, controller } = createDeps({
+      getDrinkHeavyDetectionActive: () => false,
+      getObjectDetector: () => null,
+      getHolistic: () => null,
+      getDetectionCapabilities: () => ({
+        faceMeshNeeded: true,
+        blinkEnabled: true,
+        drinkEnabled: true,
+        sittingEnabled: true,
+        poseNeeded: true,
+        objectDetectorNeeded: true,
+        holisticNeeded: true,
+        focusEnabled: true
+      })
+    })
+
+    controller.start()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(deps.poseDetector.estimatePoses).toHaveBeenCalledTimes(1)
+    expect(deps.objectDetector.detect).not.toHaveBeenCalled()
+    expect(deps.holistic.send).not.toHaveBeenCalled()
+    expect(deps.ensureObjectDetectorLoaded).toHaveBeenCalledTimes(1)
+    expect(deps.ensureHolisticModelLoaded).toHaveBeenCalledTimes(1)
+    expect(deps.detectDrinking).toHaveBeenCalledWith(
+      { keypoints: [] },
+      { face: true },
+      [],
+      null
+    )
+
+    controller.stop()
+  })
+
   it('does not load or run pose when only FaceMesh-level dimensions are enabled', async () => {
     const { deps, controller } = createDeps({
       poseDetector: null,

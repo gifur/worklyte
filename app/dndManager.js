@@ -6,6 +6,8 @@ import { exec } from 'node:child_process'
 import { promisify } from 'node:util'
 import { readFile } from 'node:fs/promises'
 
+export const DND_POLL_INTERVAL_MS = 3000
+
 class DndManager extends EventEmitter {
   constructor (settings) {
     super()
@@ -47,6 +49,30 @@ class DndManager extends EventEmitter {
       this.__sessionBus = null
     }
     log.info('stopping Do Not Disturb monitoring')
+  }
+
+  async checkNow () {
+    if (!this.monitorDnd) return false
+
+    let doNotDisturb = false
+    try {
+      doNotDisturb = await this._doNotDisturb()
+    } catch (e) {
+      this._logErrorOnce('check-now', e)
+      doNotDisturb = false
+    }
+
+    if (!this.monitorDnd) return false
+
+    if (!this.isOnDnd && doNotDisturb) {
+      this.isOnDnd = true
+      this.emit('dndStarted')
+    } else if (this.isOnDnd && !doNotDisturb) {
+      this.isOnDnd = false
+      this.emit('dndFinished')
+    }
+
+    return this.isOnDnd
   }
 
   get _desktopEnviroment () {
@@ -229,10 +255,10 @@ class DndManager extends EventEmitter {
         this.emit('dndFinished')
       }
 
-      this.timer = setTimeout(poll, 1000)
+      this.timer = setTimeout(poll, DND_POLL_INTERVAL_MS)
     }
 
-    this.timer = setTimeout(poll, 1000)
+    void poll()
   }
 }
 
