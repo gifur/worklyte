@@ -9,15 +9,20 @@ const __dirname = path.dirname(__filename)
 const projectRoot = path.resolve(__dirname, '..')
 
 function runElectronBuilder({ variant, publish }) {
-  const binaryName = process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'
-  const localCommand = path.join(projectRoot, 'node_modules', '.bin', binaryName)
-  const command = fs.existsSync(localCommand) ? localCommand : binaryName
+  const builderCli = path.join(projectRoot, 'node_modules', 'electron-builder', 'cli.js')
+  if (!fs.existsSync(builderCli)) {
+    throw new Error('Missing electron-builder CLI. Run npm install before building.')
+  }
+
   const args = ['--win']
-  args.push('-c.artifactName=Worklyte-${version}-win32-${arch}.${ext}')
+  const artifactName = variant?.variant === 'spec'
+    ? 'Worklyte-${version}-spec-win32-${arch}.${ext}'
+    : 'Worklyte-${version}-win32-${arch}.${ext}'
+  args.push(`-c.artifactName=${artifactName}`)
   if (publish) args.push('--publish', 'always')
   if (variant?.variant === 'spec') args.push(`-c.extraMetadata.author=${variant.author}`)
 
-  const child = spawn(command, args, {
+  const child = spawn(process.execPath, [builderCli, ...args], {
     cwd: projectRoot,
     env: {
       ...process.env,
