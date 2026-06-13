@@ -1495,8 +1495,10 @@ async function saveSettings ({
     if (updateAutoStart) updateAutoStartStatus()
     hasUnsavedSettingsChanges = false
     logger.info('Settings saved successfully')
+    return true
   } catch (err) {
     logger.warn('settings save failed, fallback to localStorage', err)
+    return false
   }
 }
 
@@ -2311,15 +2313,7 @@ function attachEvents () {
 
   settingsPageController.attachSubmit(async (event) => {
     event.preventDefault()
-    applySettingsFromForm()
-    await saveSettings()
-    // apply focus confirm frames dynamically
-    try {
-      if (focusStateDetector && settings.focusConfirmFrames) focusStateDetector.setConfirmFrames(settings.focusConfirmFrames)
-    } catch (err) {
-      logger.warn('Failed to update focusStateDetector confirmFrames', err)
-    }
-    showTimedStatusMessage('已保存')
+    await saveSettingsFromForm({ showStatus: true })
   })
 
   settingsPageController.attachRestoreDefaults(async () => {
@@ -2569,6 +2563,19 @@ const populateSettingsForm = () => {
 }
 const updateAutoStartStatus = settingsPageController.updateAutoStartStatus
 
+async function saveSettingsFromForm({ showStatus = false } = {}) {
+  applySettingsFromForm()
+  const saved = await saveSettings()
+  if (!saved) return false
+  try {
+    if (focusStateDetector && settings.focusConfirmFrames) focusStateDetector.setConfirmFrames(settings.focusConfirmFrames)
+  } catch (err) {
+    logger.warn('Failed to update focusStateDetector confirmFrames', err)
+  }
+  if (showStatus) showTimedStatusMessage('已保存')
+  return true
+}
+
 function handleSettingsPageSelected() {
   hideInteractiveLoadingOverlays()
   populateSettingsForm()
@@ -2657,13 +2664,19 @@ const navigationController = createNavigation({
   hasUnsavedChanges: () => hasUnsavedSettingsChanges,
   confirmDiscardChanges: () => showModalDialog({
     title: '未保存的设置',
-    message: '还有设置没保存。现在切换页面的话，这些改动会丢掉。继续吗？',
+    message: '还有设置没保存。现在切换页面的话，可以先保存再切换，也可以直接继续并丢弃改动。',
     buttons: [
       { label: '取消', class: 'secondary' },
+      { label: '保存并切换', class: 'primary' },
       { label: '继续切换', class: 'danger' }
     ],
     showCheckbox: false
-  }).then(result => result.response === 1),
+  }).then(async result => {
+    if (result.response === 1) {
+      return saveSettingsFromForm({ showStatus: true })
+    }
+    return result.response === 2
+  }),
   onSettingsPageSelected: handleSettingsPageSelected,
   onStatsPageSelected: () => {
     void initStatsPage()
